@@ -139,9 +139,19 @@ pub fn encrypt_file(src: &Path, password: &str, dest_dir: Option<&Path>) -> AppR
     if password.chars().count() < MIN_PASSWORD_LEN {
         return Err(err(format!("Use a password of at least {MIN_PASSWORD_LEN} characters.")));
     }
-    let md = std::fs::metadata(src)?;
+    let md = std::fs::symlink_metadata(src)?;
+    if crate::safety::metadata_is_link_like(&md) {
+        return Err(err("Refusing to encrypt a symlink or reparse point."));
+    }
     if !md.is_file() {
         return Err(err("Not a regular file."));
+    }
+    if let Some(d) = dest_dir {
+        if let Ok(dmd) = std::fs::symlink_metadata(d) {
+            if crate::safety::metadata_is_link_like(&dmd) || !dmd.is_dir() {
+                return Err(err("Refusing to write vault to a symlink or non-directory."));
+            }
+        }
     }
     if src.extension().map(|e| e.eq_ignore_ascii_case(VAULT_EXT)).unwrap_or(false) {
         return Err(err("File is already in the vault."));
@@ -219,6 +229,10 @@ pub fn encrypt_file(src: &Path, password: &str, dest_dir: Option<&Path>) -> AppR
 }
 
 fn open_vault(path: &Path, password: &str) -> AppResult<(BufReader<File>, Aes256Gcm, Vec<u8>, [u8; 7], VaultMeta)> {
+    let md = std::fs::symlink_metadata(path)?;
+    if crate::safety::metadata_is_link_like(&md) || !md.is_file() {
+        return Err(err("Refusing to open a symlink or non-regular vault file."));
+    }
     let mut input = BufReader::new(File::open(path)?);
     let mut header = vec![0u8; HEADER_LEN];
     input.read_exact(&mut header).map_err(|_| err("Not a SWEEPR vault file."))?;
@@ -315,15 +329,19 @@ pub fn decrypt_file(path: &Path, password: &str, dest_dir: Option<&Path>) -> App
 
 /// Lists `.swvault` files in `dir` (non-recursive) and, with a password, their original names.
 pub fn list_vault(dir: &Path, password: Option<&str>) -> AppResult<Vec<VaultEntry>> {
+    let dir_md = std::fs::symlink_metadata(dir)?;
+    if crate::safety::metadata_is_link_like(&dir_md) || !dir_md.is_dir() {
+        return Err(err("Refusing to list a symlink or non-directory vault."));
+    }
     let mut out = Vec::new();
     for e in std::fs::read_dir(dir)?.flatten() {
         let p = e.path();
         if !p.extension().map(|x| x.eq_ignore_ascii_case(VAULT_EXT)).unwrap_or(false) {
             continue;
         }
-        let md = match e.metadata() {
-            Ok(m) => m,
-            Err(_) => continue,
+        let md = match std::fs::symlink_metadata(&p) {
+            Ok(m) if !crate::safety::metadata_is_link_like(&m) && m.is_file() => m,
+            _ => continue,
         };
         let fallback = VaultEntry {
             vault_path: p.to_string_lossy().to_string(),
@@ -379,6 +397,52 @@ mod tests {
         std::fs::write(&vault, &bytes[..bytes.len() - 40]).unwrap();
         assert!(decrypt_file(&vault, "correct horse", None).is_err());
         assert!(encrypt_file(&src, "short", None).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn vault_rejects_symlink_inputs_and_skips_symlink_entries() {
+        let dir = tmp_dir("sym");
+        let real_dir = dir.join("real");
+        let link_dir = dir.join("link_dir");
+        std::fs::create_dir_all(&real_dir).unwrap();
+        let src = real_dir.join("doc.txt");
+        std::fs::write(&src, b"confidential").unwrap();
+        let entry = encrypt_file(&src, "correct horse", Some(&real_dir)).unwrap();
+        let vault_file = PathBuf::from(&entry.vault_path);
+
+        #[cfg(windows)]
+        let dir_link_ok = std::os::windows::fs::symlink_dir(&real_dir, &link_dir).is_ok()
+            || std::process::Command::new("cmd")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &link_dir.to_string_lossy(),
+                    &real_dir.to_string_lossy(),
+                ])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+        #[cfg(unix)]
+        let dir_link_ok = std::os::unix::fs::symlink(&real_dir, &link_dir).is_ok();
+        assert!(dir_link_ok);
+        assert!(list_vault(&link_dir, None).is_err());
+        assert!(encrypt_file(&src, "correct horse", Some(&link_dir)).is_err());
+
+        // If OS allows file symlinks (Unix or Windows Developer Mode), verify file symlink rejection & list skipping
+        let link_file = dir.join("linked.swvault");
+        #[cfg(windows)]
+        let file_link_ok = std::os::windows::fs::symlink_file(&vault_file, &link_file).is_ok();
+        #[cfg(unix)]
+        let file_link_ok = std::os::unix::fs::symlink(&vault_file, &link_file).is_ok();
+        if file_link_ok {
+            assert!(peek_file(&link_file, "correct horse").is_err());
+            assert!(decrypt_file(&link_file, "correct horse", Some(&real_dir)).is_err());
+            let entries = list_vault(&dir, None).unwrap();
+            assert!(!entries.iter().any(|e| Path::new(&e.vault_path) == link_file));
+        }
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

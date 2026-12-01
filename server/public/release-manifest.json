@@ -13,5 +13,25 @@
   "dmg": {
     "bytes": 7420734,
     "sha256": "88F3DF54147B629AFBC636274B215871871C8BB510BFFCC7095956E790EBE952"
+  },
+  "linux": {
+    "deb": {
+      "filename": "SWEEPRCleaner_0.1.0_amd64.deb",
+      "url": "https://github.com/BenCook1996/sweepr-desktop/releases/download/v0.1.0/SWEEPRCleaner_0.1.0_amd64.deb",
+      "bytes": 3994914,
+      "sha256": "bb2f4fab80a87e391679171a76bcce557e6184b7fd4c847217f671cfebf6ed37"
+    },
+    "rpm": {
+      "filename": "SWEEPRCleaner-0.1.0-1.x86_64.rpm",
+      "url": "https://github.com/BenCook1996/sweepr-desktop/releases/download/v0.1.0/SWEEPRCleaner-0.1.0-1.x86_64.rpm",
+      "bytes": 3995493,
+      "sha256": "ad68f1e93069f588fbded9513c642274cf0b8bd383c3a90446f11eb8b24e2eac"
+    },
+    "appImage": {
+      "filename": "SWEEPRCleaner_0.1.0_amd64.AppImage",
+      "url": "https://github.com/BenCook1996/sweepr-desktop/releases/download/v0.1.0/SWEEPRCleaner_0.1.0_amd64.AppImage",
+      "bytes": 82495992,
+      "sha256": "02dcdddc7ba1e9fddaf20a4fc2de43674788846ef2f5a5ee37532467b21affe9"
+    }
   }
 }

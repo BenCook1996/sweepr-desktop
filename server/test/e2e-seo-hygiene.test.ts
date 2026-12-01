@@ -1201,3 +1201,66 @@ describe("E2E SEO Hygiene Track — Milestone M3 Remediation Verification (R1, R
     }
   });
 });
+
+describe("E2E SEO Hygiene Track — Tier 5: RFC 9309 robots.txt AI-Bot Stanza Enforcement", () => {
+  test("TC-T5-ROBOTS-01: Every User-agent stanza (* and AI bots) enforces all private Disallow prefixes alongside Allow: /", async () => {
+    const res = await app.request("/robots.txt");
+    assert.equal(res.status, 200);
+    const body = await res.text();
+
+    const stanzas = new Map<string, { allows: string[]; disallows: string[] }>();
+    let currentAgents: string[] = [];
+    for (const rawLine of body.split(/\r?\n/)) {
+      const line = rawLine.replace(/#.*$/, "").trim();
+      if (!line) {
+        currentAgents = [];
+        continue;
+      }
+      const colonIdx = line.indexOf(":");
+      if (colonIdx < 0) continue;
+      const key = line.slice(0, colonIdx).trim().toLowerCase();
+      const val = line.slice(colonIdx + 1).trim();
+      if (key === "user-agent") {
+        if (!stanzas.has(val)) stanzas.set(val, { allows: [], disallows: [] });
+        currentAgents.push(val);
+      } else if (key === "allow") {
+        for (const ua of currentAgents) stanzas.get(ua)?.allows.push(val);
+      } else if (key === "disallow") {
+        for (const ua of currentAgents) stanzas.get(ua)?.disallows.push(val);
+      }
+    }
+
+    const expectedAgents = ["*", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot", "Applebot-Extended"];
+    const requiredDisallows = [
+      "/dashboard",
+      "/admin",
+      "/crm",
+      "/checkout/",
+      "/order",
+      "/login",
+      "/download?",
+      "/download/",
+      "/*?*currency=",
+      "/*?*country=",
+      "/share/",
+      "/ios-app",
+      "/r/",
+      "/api/",
+      "/dev/",
+      "/pair",
+      "/delete-account",
+    ];
+
+    for (const ua of expectedAgents) {
+      const stanza = stanzas.get(ua);
+      assert.ok(stanza, `robots.txt missing User-agent stanza: ${ua}`);
+      assert.ok(stanza.allows.includes("/"), `User-agent ${ua} must include Allow: /`);
+      for (const dis of requiredDisallows) {
+        assert.ok(
+          stanza.disallows.includes(dis),
+          `User-agent ${ua} missing Disallow: ${dis} (RFC 9309 bypass)`
+        );
+      }
+    }
+  });
+});

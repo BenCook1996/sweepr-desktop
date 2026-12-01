@@ -1853,6 +1853,14 @@
           path2: 'Leftover files from deleted Mac apps and old system logs',
           path3: 'Extra copies of identical photos and files in Pictures & Downloads'
         },
+        linux: {
+          badge: 'For Linux & SteamOS (.deb / .rpm / .AppImage)',
+          ctaLabel: 'Download Free for Linux',
+          href: '/download?platform=linux',
+          path1: 'Old temporary files and leftover Chrome, Firefox & Brave browser clutter',
+          path2: 'Mesa/Vulkan/Proton shader caches, Flatpak & Snap leftover caches',
+          path3: 'Extra copies of identical photos and files in Pictures & Downloads'
+        },
         ios: {
           badge: 'For iPhone & iPad (Web Companion & TestFlight)',
           ctaLabel: 'Open iOS Companion / TestFlight',
@@ -1890,7 +1898,9 @@
           return 'ios';
         }
         if (/android/.test(ua) || uaPlatform === 'android') return 'android';
+        if (/cros/.test(ua)) return 'windows';
         if (/macintosh|mac os x/.test(ua) || uaPlatform === 'macos') return 'mac';
+        if (/linux|x11/.test(ua) || uaPlatform === 'linux' || platform.indexOf('linux') !== -1) return 'linux';
         return 'windows';
       }
 

@@ -1063,7 +1063,7 @@ function buildCleanCtrTitle(
       avg_position: snapshot?.pre_avg_position ?? row.actual_avg_position ?? null,
     };
 
-    const telemetry = getActiveTelemetryTruthForSlug(slugLower);
+    const telemetry = getActiveTelemetryTruthForSlug(slugLower, store);
     const spaceLabel = telemetry?.qualifies_k_anonymity
       ? `${telemetry.median_gb} GB`
       : cleanItem?.avgSpace?.split("–")[0]?.trim() || "4.5 GB";

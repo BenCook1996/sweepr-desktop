@@ -4,10 +4,12 @@ use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::State;
 
 static BACKUP_SEQ: AtomicU64 = AtomicU64::new(1);
+static REGISTRY_BACKUPS_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Serialize, Clone)]
 pub struct RegistryIssue {
@@ -31,7 +33,7 @@ fn backups_file(data_dir: &Path) -> PathBuf {
     data_dir.join("registry_backups.json")
 }
 
-pub fn load_backups(data_dir: &Path) -> Vec<RegistryBackupEntry> {
+fn load_backups_unlocked(data_dir: &Path) -> Vec<RegistryBackupEntry> {
     let file = backups_file(data_dir);
     let Ok(raw) = std::fs::read_to_string(file) else {
         return Vec::new();
@@ -39,13 +41,23 @@ pub fn load_backups(data_dir: &Path) -> Vec<RegistryBackupEntry> {
     serde_json::from_str(&raw).unwrap_or_default()
 }
 
-pub fn save_backups(data_dir: &Path, entries: &[RegistryBackupEntry]) -> std::io::Result<()> {
+pub fn load_backups(data_dir: &Path) -> Vec<RegistryBackupEntry> {
+    let _guard = REGISTRY_BACKUPS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_backups_unlocked(data_dir)
+}
+
+fn save_backups_unlocked(data_dir: &Path, entries: &[RegistryBackupEntry]) -> std::io::Result<()> {
     std::fs::create_dir_all(data_dir)?;
     let json = serde_json::to_string_pretty(entries).unwrap_or_else(|_| "[]".into());
     let path = backups_file(data_dir);
-    std::fs::write(&path, json)?;
+    crate::safety::atomic_write(&path, json.as_bytes())?;
     crate::safety::restrict_file_permissions(&path);
     Ok(())
+}
+
+pub fn save_backups(data_dir: &Path, entries: &[RegistryBackupEntry]) -> std::io::Result<()> {
+    let _guard = REGISTRY_BACKUPS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    save_backups_unlocked(data_dir, entries)
 }
 
 pub fn record_backup(data_dir: &Path, key: &str, name: &str, issue_type: &str, value: &str) -> std::io::Result<RegistryBackupEntry> {
@@ -54,7 +66,8 @@ pub fn record_backup(data_dir: &Path, key: &str, name: &str, issue_type: &str, v
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let seq = BACKUP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let mut entries = load_backups(data_dir);
+    let _guard = REGISTRY_BACKUPS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut entries = load_backups_unlocked(data_dir);
     let id = format!("reg_{ts}_{seq}");
     let entry = RegistryBackupEntry {
         id,
@@ -66,17 +79,18 @@ pub fn record_backup(data_dir: &Path, key: &str, name: &str, issue_type: &str, v
     };
     entries.insert(0, entry.clone());
     entries.truncate(200);
-    save_backups(data_dir, &entries)?;
+    save_backups_unlocked(data_dir, &entries)?;
     Ok(entry)
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn remove_backup_by_id(data_dir: &Path, id: &str) {
-    let mut entries = load_backups(data_dir);
+    let _guard = REGISTRY_BACKUPS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut entries = load_backups_unlocked(data_dir);
     let before = entries.len();
     entries.retain(|e| e.id != id);
     if entries.len() != before {
-        let _ = save_backups(data_dir, &entries);
+        let _ = save_backups_unlocked(data_dir, &entries);
     }
 }
 
@@ -279,7 +293,8 @@ fn restore_backup_blocking(data_dir: &Path, backup_id: &str) -> AppResult<()> {
     use winreg::RegKey;
     use winreg::enums::*;
 
-    let mut backups = load_backups(data_dir);
+    let _guard = REGISTRY_BACKUPS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut backups = load_backups_unlocked(data_dir);
     let idx = backups
         .iter()
         .position(|b| b.id == backup_id)
@@ -306,7 +321,7 @@ fn restore_backup_blocking(data_dir: &Path, backup_id: &str) -> AppResult<()> {
     }
 
     backups.remove(idx);
-    let _ = save_backups(data_dir, &backups);
+    let _ = save_backups_unlocked(data_dir, &backups);
     Ok(())
 }
 
@@ -415,6 +430,68 @@ mod tests {
             // Snapshot remains intact in registry_backups.json
             assert!(load_backups(&dir).iter().any(|b| b.id == snap.id));
         }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn concurrent_record_and_remove_backups_are_serialized_without_data_loss() {
+        let dir = std::env::temp_dir().join(format!(
+            "sweepr-reg-backup-concurrent-test-{}-{}",
+            std::process::id(),
+            BACKUP_SEQ.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // 1. Concurrent record_backup across 8 threads x 10 entries = 80 entries (under 200 cap)
+        let threads = 8usize;
+        let per_thread = 10usize;
+        let mut handles = Vec::with_capacity(threads);
+        for t in 0..threads {
+            let d = dir.clone();
+            handles.push(std::thread::spawn(move || {
+                for i in 0..per_thread {
+                    record_backup(
+                        &d,
+                        &format!("Run\\ConcurrentApp_{t}_{i}"),
+                        &format!("ConcurrentApp_{t}_{i}"),
+                        "Orphaned Startup Registry",
+                        "C:\\missing\\app.exe",
+                    )
+                    .expect("record_backup should succeed under concurrent lock");
+                }
+            }));
+        }
+        for h in handles {
+            h.join().expect("record thread panicked");
+        }
+
+        let recorded = load_backups(&dir);
+        assert_eq!(
+            recorded.len(),
+            threads * per_thread,
+            "All 80 concurrent record_backup entries must be retained without lost updates"
+        );
+
+        // 2. Concurrent remove_backup_by_id across all recorded IDs -> 0 remaining / 0 resurrected
+        let ids: Vec<String> = recorded.iter().map(|e| e.id.clone()).collect();
+        let mut rm_handles = Vec::with_capacity(ids.len());
+        for id in ids {
+            let d = dir.clone();
+            rm_handles.push(std::thread::spawn(move || {
+                remove_backup_by_id(&d, &id);
+            }));
+        }
+        for h in rm_handles {
+            h.join().expect("remove thread panicked");
+        }
+
+        let remaining = load_backups(&dir);
+        assert!(
+            remaining.is_empty(),
+            "Concurrent remove_backup_by_id must leave 0 entries, found {}",
+            remaining.len()
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }

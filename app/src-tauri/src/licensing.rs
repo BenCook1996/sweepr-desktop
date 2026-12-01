@@ -522,28 +522,178 @@ pub fn classify_activation_token(raw: &str) -> Option<ActivationTokenKind> {
     None
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EnterprisePolicy {
+    pub token: Option<String>,
+    pub disable_telemetry: Option<bool>,
+    pub disable_updates: Option<bool>,
+    pub quarantine_budget_gb: Option<u64>,
+    pub disable_scheduled_clean: Option<bool>,
+}
+
+#[allow(dead_code)]
+fn parse_policy_bool_value(v: &serde_json::Value) -> Option<bool> {
+    match v {
+        serde_json::Value::Bool(b) => Some(*b),
+        serde_json::Value::Number(n) => match n.as_u64() {
+            Some(0) => Some(false),
+            Some(1) => Some(true),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+#[allow(dead_code)]
+pub fn parse_macos_managed_prefs_json(raw: &str) -> EnterprisePolicy {
+    let Ok(serde_json::Value::Object(map)) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return EnterprisePolicy::default();
+    };
+
+    let token = ["LicenseToken", "ActivationToken"]
+        .iter()
+        .find_map(|key| {
+            map.get(*key)
+                .and_then(|v| v.as_str())
+                .and_then(|s| normalize_policy_token(Some(s)))
+        });
+
+    EnterprisePolicy {
+        token,
+        disable_telemetry: map.get("DisableTelemetry").and_then(parse_policy_bool_value),
+        disable_updates: map.get("DisableUpdates").and_then(parse_policy_bool_value),
+        quarantine_budget_gb: map.get("QuarantineBudgetGB").and_then(|v| v.as_u64()),
+        disable_scheduled_clean: map
+            .get("DisableScheduledClean")
+            .and_then(parse_policy_bool_value),
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn sanitize_macos_username(raw: &str) -> Option<&str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains("..")
+        || trimmed.contains('\0')
+    {
+        return None;
+    }
+    Some(trimmed)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn merge_enterprise_policy(primary: &mut EnterprisePolicy, fallback: EnterprisePolicy) {
+    if primary.token.is_none() {
+        primary.token = fallback.token;
+    }
+    if primary.disable_telemetry.is_none() {
+        primary.disable_telemetry = fallback.disable_telemetry;
+    }
+    if primary.disable_updates.is_none() {
+        primary.disable_updates = fallback.disable_updates;
+    }
+    if primary.quarantine_budget_gb.is_none() {
+        primary.quarantine_budget_gb = fallback.quarantine_budget_gb;
+    }
+    if primary.disable_scheduled_clean.is_none() {
+        primary.disable_scheduled_clean = fallback.disable_scheduled_clean;
+    }
+}
+
 #[cfg(windows)]
-pub fn read_enterprise_policy_token() -> Option<String> {
+pub fn read_enterprise_policy() -> EnterprisePolicy {
     use winreg::enums::{HKEY_LOCAL_MACHINE, KEY_READ};
     use winreg::RegKey;
 
     let hklm = RegKey::predef(HKEY_LOCAL_MACHINE);
-    let key = hklm
-        .open_subkey_with_flags(r"Software\Policies\SWEEPRCleaner", KEY_READ)
-        .ok()?;
+    let Ok(key) = hklm.open_subkey_with_flags(r"Software\Policies\SWEEPRCleaner", KEY_READ) else {
+        return EnterprisePolicy::default();
+    };
+
+    let mut policy = EnterprisePolicy::default();
     for name in ["LicenseToken", "ActivationToken"] {
         if let Ok(val) = key.get_value::<String, _>(name) {
             if let Some(norm) = normalize_policy_token(Some(&val)) {
-                return Some(norm);
+                policy.token = Some(norm);
+                break;
             }
         }
     }
-    None
+    policy.disable_telemetry = key.get_value::<u32, _>("DisableTelemetry").ok().map(|v| v != 0);
+    policy.disable_updates = key.get_value::<u32, _>("DisableUpdates").ok().map(|v| v != 0);
+    policy.quarantine_budget_gb = key
+        .get_value::<u32, _>("QuarantineBudgetGB")
+        .ok()
+        .map(|v| v as u64);
+    policy.disable_scheduled_clean = key
+        .get_value::<u32, _>("DisableScheduledClean")
+        .ok()
+        .map(|v| v != 0);
+    policy
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn read_enterprise_policy() -> EnterprisePolicy {
+    let mut candidates: Vec<PathBuf> = Vec::with_capacity(4);
+    let user = std::env::var("USER")
+        .ok()
+        .and_then(|u| sanitize_macos_username(&u).map(str::to_string));
+
+    if let Some(ref u) = user {
+        candidates.push(
+            PathBuf::from("/Library/Managed Preferences")
+                .join(u)
+                .join("com.sweepr.cleaner.plist"),
+        );
+    }
+    candidates.push(PathBuf::from(
+        "/Library/Managed Preferences/com.sweepr.cleaner.plist",
+    ));
+    if let Some(ref u) = user {
+        candidates.push(
+            PathBuf::from("/Library/Managed Preferences")
+                .join(u)
+                .join("com.sweepr.app.plist"),
+        );
+    }
+    candidates.push(PathBuf::from(
+        "/Library/Managed Preferences/com.sweepr.app.plist",
+    ));
+
+    let mut merged = EnterprisePolicy::default();
+    for path in candidates {
+        if !path.is_file() {
+            continue;
+        }
+        let Ok(output) = std::process::Command::new("/usr/bin/plutil")
+            .args(["-convert", "json", "-o", "-"])
+            .arg(&path)
+            .output()
+        else {
+            continue;
+        };
+        if !output.status.success() {
+            continue;
+        }
+        if let Ok(json_str) = std::str::from_utf8(&output.stdout) {
+            let parsed = parse_macos_managed_prefs_json(json_str);
+            merge_enterprise_policy(&mut merged, parsed);
+        }
+    }
+    merged
+}
+
+#[cfg(all(not(windows), not(target_os = "macos")))]
+pub fn read_enterprise_policy() -> EnterprisePolicy {
+    EnterprisePolicy::default()
+}
+
 pub fn read_enterprise_policy_token() -> Option<String> {
-    None
+    read_enterprise_policy().token
 }
 
 fn sha256_hex(input: &str) -> String {
@@ -758,7 +908,9 @@ impl Licensing {
                 || st.token.is_some()
                 || self.data_dir.join("account.json").is_file()
                 || self.data_dir.join("entitlement.jws").is_file();
-            if !crate::commands::is_telemetry_enabled(&self.data_dir) && !has_local_identity {
+            let telemetry_allowed = crate::commands::is_telemetry_enabled(&self.data_dir)
+                && read_enterprise_policy().disable_telemetry != Some(true);
+            if !telemetry_allowed && !has_local_identity {
                 return Ok(LicenseStatus {
                     active: false,
                     status: "free".into(),
@@ -917,7 +1069,7 @@ impl Licensing {
         }
         if let Some(p) = plan
             .map(str::trim)
-            .filter(|p| matches!(*p, "monthly" | "six_month" | "6month" | "annual"))
+            .filter(|p| matches!(*p, "monthly" | "six_month" | "6month" | "annual" | "solo_annual" | "lifetime"))
         {
             map.insert("plan".into(), serde_json::Value::String(p.to_string()));
         }
@@ -1394,7 +1546,7 @@ impl Licensing {
                 .await
                 .ok()
                 .and_then(|e| e.message)
-                .unwrap_or_else(|| "Maximum of 5 linked devices reached.".into());
+                .unwrap_or_else(|| "Device limit reached for your subscription plan. Remove an existing device in the Customer Portal to link this one.".into());
             return Err(AppError::License(msg));
         }
         let mut parsed = resp
@@ -1893,5 +2045,91 @@ mod tests {
         );
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn parses_macos_managed_prefs_json_and_enforces_precedence() {
+        // 1. All 6 keys with LicenseToken taking precedence over ActivationToken
+        let json_all = r#"{
+            "LicenseToken": "  \"aaa.bbb.ccc\"  ",
+            "ActivationToken": "ptk_abcdefghijklmnopqrstuvwx",
+            "DisableTelemetry": true,
+            "DisableUpdates": 1,
+            "QuarantineBudgetGB": 8,
+            "DisableScheduledClean": 0
+        }"#;
+        let parsed = parse_macos_managed_prefs_json(json_all);
+        assert_eq!(parsed.token.as_deref(), Some("aaa.bbb.ccc"));
+        assert_eq!(parsed.disable_telemetry, Some(true));
+        assert_eq!(parsed.disable_updates, Some(true));
+        assert_eq!(parsed.quarantine_budget_gb, Some(8));
+        assert_eq!(parsed.disable_scheduled_clean, Some(false));
+
+        // 2. Empty/whitespace LicenseToken falls back to ActivationToken; integer 0/1 vs bool
+        let json_fallback = r#"{
+            "LicenseToken": "   ",
+            "ActivationToken": "ptk_abcdefghijklmnopqrstuvwx",
+            "DisableTelemetry": 0,
+            "DisableUpdates": false,
+            "QuarantineBudgetGB": 0,
+            "DisableScheduledClean": true
+        }"#;
+        let fallback = parse_macos_managed_prefs_json(json_fallback);
+        assert_eq!(
+            fallback.token.as_deref(),
+            Some("ptk_abcdefghijklmnopqrstuvwx")
+        );
+        assert_eq!(fallback.disable_telemetry, Some(false));
+        assert_eq!(fallback.disable_updates, Some(false));
+        assert_eq!(fallback.quarantine_budget_gb, Some(0));
+        assert_eq!(fallback.disable_scheduled_clean, Some(true));
+
+        // 3. Invalid token values, out-of-type fields, and negative numbers
+        let json_invalid_fields = r#"{
+            "LicenseToken": 12345,
+            "ActivationToken": "\"\"",
+            "DisableTelemetry": 2,
+            "DisableUpdates": "true",
+            "QuarantineBudgetGB": -4,
+            "DisableScheduledClean": null
+        }"#;
+        assert_eq!(
+            parse_macos_managed_prefs_json(json_invalid_fields),
+            EnterprisePolicy::default()
+        );
+
+        // 4. Malformed JSON and non-object JSON return default policy cleanly
+        assert_eq!(
+            parse_macos_managed_prefs_json("{not valid json"),
+            EnterprisePolicy::default()
+        );
+        assert_eq!(
+            parse_macos_managed_prefs_json("[1, 2, 3]"),
+            EnterprisePolicy::default()
+        );
+
+        // 5. Merge precedence & macOS username sanitization
+        let mut primary = parse_macos_managed_prefs_json(r#"{"DisableUpdates": false}"#);
+        let machine = parse_macos_managed_prefs_json(
+            r#"{"ActivationToken": "ptk_abcdefghijklmnopqrstuvwx", "DisableUpdates": true, "QuarantineBudgetGB": 6}"#,
+        );
+        merge_enterprise_policy(&mut primary, machine);
+        assert_eq!(
+            primary.token.as_deref(),
+            Some("ptk_abcdefghijklmnopqrstuvwx")
+        );
+        assert_eq!(primary.disable_updates, Some(false));
+        assert_eq!(primary.quarantine_budget_gb, Some(6));
+
+        assert_eq!(sanitize_macos_username("alice"), Some("alice"));
+        assert_eq!(sanitize_macos_username("../root"), None);
+        assert_eq!(sanitize_macos_username("a/b"), None);
+        assert_eq!(sanitize_macos_username("a\\b"), None);
+        assert_eq!(sanitize_macos_username(".."), None);
+        assert_eq!(sanitize_macos_username("bad\0user"), None);
+        assert_eq!(sanitize_macos_username("   "), None);
+
+        // 6. read_enterprise_policy() runs cleanly without panicking on host OS
+        let _ = read_enterprise_policy();
     }
 }

@@ -13,7 +13,10 @@ use crate::memory;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Mutex;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+
+static BATTERY_CONFIG_LOCK: Mutex<()> = Mutex::new(());
 
 const CONFIG_FILE: &str = "battery_care.json";
 /// Typical Li-ion wear: ~20% capacity lost over ~1000 full cycles.
@@ -133,7 +136,7 @@ struct RawBattery {
 // Config persistence
 // ---------------------------------------------------------------------------
 
-pub fn load_config(data_dir: &Path) -> BatteryCareConfig {
+fn load_config_unlocked(data_dir: &Path) -> BatteryCareConfig {
     std::fs::read_to_string(data_dir.join(CONFIG_FILE))
         .ok()
         .and_then(|s| serde_json::from_str::<BatteryCareConfig>(&s).ok())
@@ -144,11 +147,33 @@ pub fn load_config(data_dir: &Path) -> BatteryCareConfig {
         .unwrap_or_default()
 }
 
-fn save_config(data_dir: &Path, cfg: &BatteryCareConfig) -> AppResult<()> {
+pub fn load_config(data_dir: &Path) -> BatteryCareConfig {
+    let _guard = BATTERY_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_config_unlocked(data_dir)
+}
+
+fn save_config_unlocked(data_dir: &Path, cfg: &BatteryCareConfig) -> AppResult<()> {
     let _ = std::fs::create_dir_all(data_dir);
     let json = serde_json::to_string_pretty(cfg).map_err(|e| AppError::Other(e.to_string()))?;
-    std::fs::write(data_dir.join(CONFIG_FILE), json)
+    crate::safety::atomic_write(&data_dir.join(CONFIG_FILE), json.as_bytes())
         .map_err(|e| AppError::Other(format!("Could not save Battery Care settings: {e}")))
+}
+
+#[cfg(test)]
+fn save_config(data_dir: &Path, cfg: &BatteryCareConfig) -> AppResult<()> {
+    let _guard = BATTERY_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    save_config_unlocked(data_dir, cfg)
+}
+
+fn update_config(
+    data_dir: &Path,
+    mutate: impl FnOnce(&mut BatteryCareConfig),
+) -> AppResult<BatteryCareConfig> {
+    let _guard = BATTERY_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut cfg = load_config_unlocked(data_dir);
+    mutate(&mut cfg);
+    save_config_unlocked(data_dir, &cfg)?;
+    Ok(cfg)
 }
 
 fn clamp_limit(p: u8) -> u8 {
@@ -667,20 +692,19 @@ fn apply_hardware_charge_limit(enabled: bool, limit: u8, manufacturer: &str) -> 
 }
 
 pub fn set_charge_limit(data_dir: &Path, enabled: bool, limit_percent: u8) -> AppResult<BatteryCareConfig> {
-    let mut cfg = load_config(data_dir);
     let limit = clamp_limit(limit_percent);
     let raw = read_raw_battery();
     if enabled && !raw.present {
         return Err(AppError::Other("No battery detected — the charge limiter only applies to laptops.".into()));
     }
     let (applied, method, message) = apply_hardware_charge_limit(enabled, limit, &raw.manufacturer);
-    cfg.charge_limit_enabled = enabled;
-    cfg.charge_limit_percent = limit;
-    cfg.charge_limit_hardware_applied = applied && enabled;
-    cfg.charge_limit_method = if enabled { method } else { "none".into() };
-    cfg.charge_limit_message = message;
-    save_config(data_dir, &cfg)?;
-    Ok(cfg)
+    update_config(data_dir, |cfg| {
+        cfg.charge_limit_enabled = enabled;
+        cfg.charge_limit_percent = limit;
+        cfg.charge_limit_hardware_applied = applied && enabled;
+        cfg.charge_limit_method = if enabled { method } else { "none".into() };
+        cfg.charge_limit_message = message;
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -717,9 +741,9 @@ fn cap_turbo(enabled: bool) -> bool {
 }
 
 pub fn set_thermal_throttling(data_dir: &Path, enabled: bool) -> AppResult<ThermalThrottleResult> {
-    let mut cfg = load_config(data_dir);
-    cfg.thermal_throttling_enabled = enabled;
-    save_config(data_dir, &cfg)?;
+    update_config(data_dir, |cfg| {
+        cfg.thermal_throttling_enabled = enabled;
+    })?;
 
     let turbo_capped = cap_turbo(enabled) && enabled;
     let mut throttled_apps = Vec::new();
@@ -753,11 +777,13 @@ pub fn set_thermal_throttling(data_dir: &Path, enabled: bool) -> AppResult<Therm
 // ---------------------------------------------------------------------------
 
 pub fn hibernate_browser_tabs(data_dir: &Path, auto_enabled: Option<bool>) -> AppResult<HibernateTabsResult> {
-    let mut cfg = load_config(data_dir);
-    if let Some(a) = auto_enabled {
-        cfg.auto_hibernate_tabs = a;
-        save_config(data_dir, &cfg)?;
-    }
+    let cfg = if let Some(a) = auto_enabled {
+        update_config(data_dir, |cfg| {
+            cfg.auto_hibernate_tabs = a;
+        })?
+    } else {
+        load_config(data_dir)
+    };
     let r = memory::tame_browser_memory(None, cfg.auto_hibernate_tabs)?;
     let raw = read_raw_battery();
     let wh = raw.full_mwh.map(|m| m as f32 / 1000.0).unwrap_or(50.0);
@@ -1284,5 +1310,79 @@ mod tests {
         assert!(tooltip.contains("82%"));
         assert!(status_line.contains("Unplug at 80%"));
         assert!(limit_line.contains("80%"));
+    }
+
+    #[test]
+    fn concurrent_battery_config_rmw_preserves_all_flags() {
+        let dir = std::env::temp_dir().join(format!("sweepr-battery-rmw-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        for round in 0..50 {
+            save_config(&dir, &BatteryCareConfig::default()).unwrap();
+            let barrier = std::sync::Arc::new(std::sync::Barrier::new(4));
+
+            std::thread::scope(|s| {
+                let b0 = barrier.clone();
+                let d0 = &dir;
+                s.spawn(move || {
+                    b0.wait();
+                    update_config(d0, |c| {
+                        c.charge_limit_enabled = true;
+                        c.charge_limit_percent = 80;
+                        c.charge_limit_method = "software_guard".into();
+                        c.charge_limit_message = "Alert at 80%".into();
+                    })
+                    .expect("charge_limit update_config must succeed");
+                });
+
+                let b1 = barrier.clone();
+                let d1 = &dir;
+                s.spawn(move || {
+                    b1.wait();
+                    update_config(d1, |c| {
+                        c.thermal_throttling_enabled = true;
+                    })
+                    .expect("thermal update_config must succeed");
+                });
+
+                let b2 = barrier.clone();
+                let d2 = &dir;
+                s.spawn(move || {
+                    b2.wait();
+                    update_config(d2, |c| {
+                        c.auto_hibernate_tabs = true;
+                    })
+                    .expect("hibernate update_config must succeed");
+                });
+
+                let b3 = barrier.clone();
+                let d3 = &dir;
+                s.spawn(move || {
+                    b3.wait();
+                    let _ = load_config(d3);
+                });
+            });
+
+            let raw_json = std::fs::read_to_string(dir.join(CONFIG_FILE))
+                .expect("battery_care.json must exist");
+            let persisted: BatteryCareConfig = serde_json::from_str(&raw_json)
+                .unwrap_or_else(|e| panic!("round {round}: invalid JSON: {e}"));
+            assert!(
+                persisted.charge_limit_enabled,
+                "round {round}: lost charge_limit_enabled"
+            );
+            assert_eq!(persisted.charge_limit_percent, 80);
+            assert!(
+                persisted.thermal_throttling_enabled,
+                "round {round}: lost thermal_throttling_enabled"
+            );
+            assert!(
+                persisted.auto_hibernate_tabs,
+                "round {round}: lost auto_hibernate_tabs"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

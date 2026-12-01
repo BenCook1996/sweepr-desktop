@@ -131,9 +131,9 @@ If you find 15GB+ of junk and want to purge it yourself:
 Like many of you, I got sick of legacy PC cleaners that turned into bloated 80MB adware suites running background telemetry daemons, pushing sketchy registry cleaners, and bugging you with tray popups.
 
 I wrote **SWEEPR Cleaner** ([sweeprcleaner.com](https://sweeprcleaner.com/clean/app/nvidia-dxcache)) as an ultra-lightweight, transparent utility:
-- **6.5 MB Native Rust Binary:** Uses under 40 MB of RAM while scanning and finishes in under 60 seconds.
+- **6.76 MB Native Rust Binary:** Uses under 40 MB of RAM while scanning and finishes in under 60 seconds.
 - **0 Background Processes:** No background services, no startup tray daemons, no telemetry. When closed, its RAM footprint is 0 MB.
 - **7-Day Undo Quarantine:** Any cleared cache is moved to a local recovery isolation folder for 7 days so you can roll back with 1 click if anything ever misbehaves.
-- **Free Scan & Clean:** Scans and cleans shader caches, Steam staging, and 370+ Windows cache paths for free.
+- **Free Scan & Clean:** Unlimited Free Temp & Browser Cache Clean to OS Recycle Bin; Pro unlocks GPU shader & game caches across 71 rules (455 patterns).
 
 If you test the PowerShell script, drop your total GB in the comments—curious to see who has the biggest shader cache hoarding record!

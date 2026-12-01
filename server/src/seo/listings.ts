@@ -133,6 +133,9 @@ export function extractVersionAndRatingFromHtml(html: string): {
   detected_rating: string | null;
   has_unsigned_flag: boolean;
 } {
+  if (typeof html !== "string") {
+    return { detected_version: null, detected_rating: null, has_unsigned_flag: false };
+  }
   let detectedVersion: string | null = null;
   let detectedRating: string | null = null;
 
@@ -308,7 +311,12 @@ export async function checkDirectoryListings(
   let tasksCreated = 0;
 
   for (const row of all) {
-    if (!opts.customHtmlByPlatform?.[row.platform_id] && row.version_status === "requires_payment" && row.crm_task_status === "resolved") {
+    const rawInjected = opts.customHtmlByPlatform?.[row.platform_id];
+    const injected =
+      rawInjected && typeof rawInjected === "object" && !Array.isArray(rawInjected) && typeof rawInjected.html === "string"
+        ? rawInjected
+        : undefined;
+    if (!injected && row.version_status === "requires_payment" && row.crm_task_status === "resolved") {
       results.push(row);
       continue;
     }
@@ -320,7 +328,6 @@ export async function checkDirectoryListings(
     let foundHref: string | null = row.found_href;
     let httpStatus: number | null = row.http_status;
 
-    const injected = opts.customHtmlByPlatform?.[row.platform_id];
     if (injected) {
       const parsed = extractVersionAndRatingFromHtml(injected.html);
       detectedVersion = parsed.detected_version;

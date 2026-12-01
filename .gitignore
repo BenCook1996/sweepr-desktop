@@ -23,6 +23,7 @@ mobile/android/.idea/
 *.pem
 *.key
 *Secrets*.xcconfig
+mobile/ios/Config/Secrets.xcconfig
 
 
 # Google Cloud Service Account keys

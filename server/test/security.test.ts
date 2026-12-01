@@ -2080,6 +2080,78 @@ test("/download crawler & scraper burst guard blocks bot telemetry and binary st
   assert.equal(sessionsAfterBurst[0].platform, "windows");
 });
 
+test("Tier-5 Round 10: punctuation-stripper middleware never emits protocol-relative Location: // redirects", async () => {
+  const { serve } = await import("@hono/node-server");
+  const http = await import("node:http");
+  const { app, repo } = setup();
+
+  const server = serve({ fetch: app.fetch, port: 0, hostname: "127.0.0.1" });
+  const port = await new Promise<number>((resolvePort, rejectPort) => {
+    server.once("listening", () => {
+      const addr = server.address();
+      if (addr && typeof addr === "object") resolvePort(addr.port);
+      else rejectPort(new Error("Failed to bind ephemeral port"));
+    });
+    server.once("error", rejectPort);
+  });
+
+  const rawGet = (path: string) =>
+    new Promise<{ status: number; location: string | null }>((resolveReq, rejectReq) => {
+      const req = http.request(
+        { hostname: "127.0.0.1", port, path, method: "GET" },
+        (res) => {
+          res.resume();
+          resolveReq({
+            status: res.statusCode ?? 0,
+            location: typeof res.headers.location === "string" ? res.headers.location : null,
+          });
+        }
+      );
+      req.on("error", rejectReq);
+      req.end();
+    });
+
+  try {
+    const evilPaths = [
+      "//evil.com)",
+      "//evil.com]",
+      "//evil.com,",
+      "//evil.com.",
+      "//evil.com/path)",
+      "///evil.com)",
+      "//)",
+      "/\\evil.com)",
+    ];
+
+    for (const path of evilPaths) {
+      const appRes = await app.request(path, { redirect: "manual" });
+      const appLoc = appRes.headers.get("location");
+      if (appLoc !== null) {
+        assert.equal(appLoc.startsWith("//"), false, `app.request(${path}) leaked protocol-relative Location: ${appLoc}`);
+        assert.equal(/^\/[\\]|^\/%2[f5c]/i.test(appLoc), false, `app.request(${path}) leaked slash-backslash Location: ${appLoc}`);
+      }
+
+      const liveRes = await rawGet(path);
+      if (liveRes.location !== null) {
+        assert.equal(liveRes.location.startsWith("//"), false, `Live HTTP ${path} leaked protocol-relative Location: ${liveRes.location}`);
+        assert.equal(/^\/[\\]|^\/%2[f5c]/i.test(liveRes.location), false, `Live HTTP ${path} leaked slash-backslash Location: ${liveRes.location}`);
+      }
+    }
+
+    // Legitimate trailing-punctuation redirect still strips punctuation to same-origin path
+    const legitAppRes = await app.request("/pricing)", { redirect: "manual" });
+    assert.equal(legitAppRes.status, 301);
+    assert.equal(legitAppRes.headers.get("location"), "/pricing");
+
+    const legitLiveRes = await rawGet("/pricing)");
+    assert.equal(legitLiveRes.status, 301);
+    assert.equal(legitLiveRes.location, "/pricing");
+  } finally {
+    await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    try { repo.db.close(); } catch {}
+  }
+});
+
 
 
 

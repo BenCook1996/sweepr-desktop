@@ -21,10 +21,12 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const REPO_ROOT = path.resolve(__dirname, "../..");
+const REPO_ROOT = process.env.SWEEPR_REPO_ROOT
+  ? path.resolve(process.env.SWEEPR_REPO_ROOT)
+  : path.resolve(__dirname, "../..");
 const PAD_XML_PATH = path.join(REPO_ROOT, "server/public/pad.xml");
 const EXE_PATH = path.join(REPO_ROOT, "server/public/SWEEPRCleaner.exe");
 const EXE_SIG_PATH = path.join(REPO_ROOT, "server/public/SWEEPRCleaner.exe.sig");
@@ -127,7 +129,15 @@ function readArtifactsJson(argPath) {
   return parsed && typeof parsed === "object" ? parsed : {};
 }
 
-function main() {
+export function computeReleaseSizeLabels({ exeBytes, msiBytes, dmgBytes, apkBytes }) {
+  const sizeMb = exeBytes ? (exeBytes / (1024 * 1024)).toFixed(2) : "6.76";
+  const dmgSizeMb = dmgBytes ? (dmgBytes / (1024 * 1024)).toFixed(2) : "7.08";
+  const msiSizeMb = msiBytes ? (msiBytes / (1024 * 1024)).toFixed(2) : "3.81";
+  const apkSizeMb = apkBytes ? (apkBytes / (1024 * 1024)).toFixed(2) : "3.23";
+  return { sizeMb, dmgSizeMb, msiSizeMb, apkSizeMb };
+}
+
+export function main() {
   const verArg = process.argv.find((a) => a.startsWith("--version="));
   const artifactsArg = process.argv.find((a) => a.startsWith("--artifacts-json="));
   const dryRun = process.argv.includes("--dry-run");
@@ -135,7 +145,7 @@ function main() {
     if (!dryRun) fs.writeFileSync(targetPath, content, "utf8");
   };
   const tauriConf = fs.existsSync(TAURI_CONF_PATH)
-    ? JSON.parse(fs.readFileSync(TAURI_CONF_PATH, "utf8"))
+    ? JSON.parse(fs.readFileSync(TAURI_CONF_PATH, "utf8").replace(/^\uFEFF/, ""))
     : { version: "0.1.0" };
   const version = (verArg ? verArg.slice("--version=".length) : tauriConf.version || "0.1.0")
     .replace(/^v/i, "")
@@ -180,10 +190,12 @@ function main() {
   const year = String(now.getUTCFullYear());
   const month = String(now.getUTCMonth() + 1).padStart(2, "0");
   const day = String(now.getUTCDate()).padStart(2, "0");
-  const sizeMb = (exeInfo.bytes / (1024 * 1024)).toFixed(2);
-  const dmgSizeMb = dmgInfo?.bytes ? (dmgInfo.bytes / (1024 * 1024)).toFixed(2) : "7.07";
-  const msiSizeMb = (msiInfo.bytes / (1024 * 1024)).toFixed(2);
-  const apkSizeMb = apkInfo?.bytes ? (apkInfo.bytes / (1024 * 1024)).toFixed(2) : "3.23";
+  const { sizeMb, dmgSizeMb, msiSizeMb, apkSizeMb } = computeReleaseSizeLabels({
+    exeBytes: exeInfo.bytes,
+    msiBytes: msiInfo.bytes,
+    dmgBytes: dmgInfo?.bytes,
+    apkBytes: apkInfo?.bytes,
+  });
 
   // 1. Update server/public/pad.xml (only bump release date if version or byte size changed)
   if (fs.existsSync(PAD_XML_PATH)) {
@@ -346,4 +358,6 @@ function main() {
   );
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main();
+}

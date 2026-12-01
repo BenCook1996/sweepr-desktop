@@ -23,9 +23,9 @@ This document provides turnkey submission specifications, editorial pitches, met
   - *File Size:* `3,993,600 bytes` (3.81 MB)
   - *SHA-256:* `33E5427E84AB8FC4F3D01DFD17404F7CB38B70B9731A8C2CCFBB62876711933A`
   - *Silent Switch:* `/qn /norestart`
-- **License Model:** `Freemium` (Unlimited Free Temp & Browser Cache Clean to OS Recycle Bin; optional Pro upgrade at £1.99 1st-mo intro or £49.99/yr for 5 devices unlocking Deep GPU/AI/Dev Caches, SHA-256 Duplicates, Batch Uninstaller, Scheduler & 7-Day Undo Quarantine)
+- **License Model:** `Freemium` (Unlimited Free Temp & Browser Cache Clean to OS Recycle Bin; optional Pro upgrade at £1.99 1st-mo intro / £49.99/yr for 5 devices, £29.99/yr Solo 1-Device Annual, or £79.99 Lifetime v1.x — 30-day money-back guarantee on Annual/Solo/6-Mo/Lifetime, 14-day on Monthly — unlocking Deep GPU/AI/Dev Caches, SHA-256 Duplicates, Batch Uninstaller, Scheduler & 7-Day Undo Quarantine)
 - **Supported Operating Systems:** `Windows 11`, `Windows 10` (64-bit architectures)
-- **System Requirements:** Windows 10/11 64-bit, 50 MB RAM, 25 MB free disk space
+- **System Requirements:** Windows 10/11 64-bit, 50 MB RAM, 20 MB free disk space
 - **Visual Assets:**
   - *App Icon (32x32):* `https://sweeprcleaner.com/icon-32x32.png`
   - *App Icon (192x192):* `https://sweeprcleaner.com/icon-192.png`
@@ -83,7 +83,7 @@ Key Highlights & Features:
   - *Program Title:* `SWEEPR Cleaner`
   - *Version:* `0.1.0`
   - *License:* `Freemium` (Unlimited Free Temp & Browser Cache Clean; Pro upgrades available)
-  - *Price:* `£1.99 1st-mo intro / £49.99/yr (5 devices)`
+  - *Price:* `£1.99 1st-mo intro / £49.99/yr (5 devices) · £29.99/yr Solo (1 device) · £79.99 Lifetime`
   - *PAD URL:* `https://sweeprcleaner.com/pad.xml`
   - *Download URL:* `https://sweeprcleaner.com/SWEEPRCleaner.exe`
   - *Publisher Name:* `Benjamin Cook`
@@ -103,7 +103,7 @@ Key Highlights & Features:
 - **Submission Method:** Direct Editorial Email to MajorGeeks Editors
 - **Editorial Contacts:** `tim@majorgeeks.com`, `jim@majorgeeks.com`
 - **Email Subject:**
-  `Software Submission: SWEEPR Cleaner v0.1.0 (6.76MB Native Rust PC Cleaner)`
+  `Software Submission: SWEEPR Cleaner v0.1.0 (6.76 MB Native Rust PC Cleaner)`
 - **Email Body:**
 ```text
 Hi Tim & Jim,
@@ -129,7 +129,7 @@ Submission & File Details:
 • MSI Installer: https://sweeprcleaner.com/Sweepr_Setup.msi
 • Live PAD XML Feed: https://sweeprcleaner.com/pad.xml
 • Website: https://sweeprcleaner.com
-• License: Freemium (Unlimited Free Temp & Browser Cache clean to Recycle Bin; optional £1.99 1st-mo intro / £49.99/yr 5-device Pro)
+• License: Freemium (Unlimited Free Temp & Browser Cache clean to Recycle Bin; optional £1.99 1st-mo intro / £49.99/yr 5-device Pro, £29.99/yr Solo 1-Device, £79.99 Lifetime v1.x; 30-day money-back guarantee on Annual/Solo/6-Mo/Lifetime)
 • Author: Benjamin Cook t/a SWEEPR Cleaner (support@sweeprcleaner.com)
 
 Thank you for your time and for everything you do for the Windows community!
@@ -199,14 +199,28 @@ https://sweeprcleaner.com
   - *Product Name:* `SWEEPR Cleaner`
   - *Vendor / Company Name:* `Benjamin Cook t/a SWEEPR Cleaner`
   - *Official Website:* `https://sweeprcleaner.com`
-  - *Pricing:* Unlimited Free Temp & Browser Cache clean to Recycle Bin · Pro plans starting at £1.99 1st-mo intro / £49.99/yr (5 devices)
+  - *Pricing:* Unlimited Free Temp & Browser Cache clean to Recycle Bin · Pro plans starting at £1.99 1st-mo intro / £49.99/yr (5 devices), £29.99/yr Solo (1 device), or £79.99 Lifetime (30-day money-back guarantee on Annual/Solo/6-Mo/Lifetime)
   - *Operating System:* Windows 11, Windows 10, macOS, Linux
   - *Download URL:* `https://sweeprcleaner.com/SWEEPRCleaner.exe`
   - *Alternatives:* Tagged against `CCleaner`, `BleachBit`, `CleanMyMac`
 
 ---
 
-## 4. Re-Syndication & Version Update Workflow
+## 4. Submission & Blocker Status (2026-11-30)
+
+| Portal | URL | Status | Evidence / Exact Blocker |
+| --- | --- | --- | --- |
+| **Softpedia** | `https://www.softpedia.com/get/Tweak/System-Tweak/SWEEPR-Cleaner.shtml` | Live | Existing listing active |
+| **SourceForge** | `https://sourceforge.net/software/product/SWEEPR-Cleaner/` | Live | Existing listing active |
+| **MajorGeeks** | `tim@majorgeeks.com`, `jim@majorgeeks.com` | Dispatched (SMTP) | Sent `2026-11-30T04:58:21.009Z` via `smtp.gmail.com:465`, `messageId`: `<a3471e8f-663b-7d96-6032-f94f9b630af3@gmail.com>` (`250 2.0.0 OK`) |
+| **FileHorse** | `https://www.filehorse.com/send-software/` & `/contact/` | Blocked | `/send-software/` returned HTTP `404`; `/contact/` returned HTTP `200` gated by Google reCAPTCHA |
+| **SnapFiles** | `https://www.snapfiles.com/feedback/` (`softwaresuggest`) | Submitted (Web Form) | Submitted `2026-11-30` via open non-CAPTCHA `/feedback/send_feedback.php` (`HTTP 200` `#thankyoubox` confirmation); `/dev/` (`devadmin_login.php`) requires existing `DeveloperID` + `Password` and `/developer/submit.php` is `404` |
+| **Uptodown** | `https://developers.uptodown.com/` (`https://www.uptodown.dev/`) | Blocked (Login) | HTTP `200`; Developer Console gated behind Google/GitHub OAuth or email/password account registration |
+| **FileHippo** | `https://filehippo.com/info/contact/` | No Web Form | Raw HTTP fetch returns `412`; browser loads HTTP `200`, `/info/contact/` lists editorial email `contact@filehippo.com` only (no web submission form) |
+
+---
+
+## 5. Re-Syndication & Version Update Workflow
 
 Whenever a new minor version (e.g. `0.2.0`) is published:
 1. Update `Program_Version` and `Program_Release_Date` in `server/public/pad.xml`.

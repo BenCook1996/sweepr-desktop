@@ -1,0 +1,374 @@
+name: "iOS Release (Archive & TestFlight)"
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload_testflight:
+        description: "Upload exported IPA to TestFlight (requires App Store Connect API secrets)"
+        type: boolean
+        default: false
+      marketing_version:
+        description: "Optional MARKETING_VERSION override (defaults to project.yml)"
+        type: string
+        default: ""
+      build_number:
+        description: "Optional CURRENT_PROJECT_VERSION override (defaults to project.yml)"
+        type: string
+        default: ""
+  push:
+    tags:
+      - "ios-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-release:
+    name: "iOS Archive, Export & Optional TestFlight"
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/ios
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Check signing, App Store Connect API & RevenueCat secrets
+        id: secrets
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_IOS_CERTIFICATE_BASE64: ${{ secrets.APPLE_IOS_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_IOS_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_IOS_CERTIFICATE_PASSWORD }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_PRIVATE_KEY: ${{ secrets.APPLE_ASC_PRIVATE_KEY }}
+          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
+        run: |
+          set -euo pipefail
+          CERT_B64="${APPLE_IOS_CERTIFICATE_BASE64:-${APPLE_CERTIFICATE_BASE64:-}}"
+          CERT_PASS="${APPLE_IOS_CERTIFICATE_PASSWORD:-${APPLE_CERTIFICATE_PASSWORD:-}}"
+
+          missing_signing=()
+          [ -z "${APPLE_TEAM_ID:-}" ] && missing_signing+=("APPLE_TEAM_ID")
+          [ -z "$CERT_B64" ] && missing_signing+=("APPLE_IOS_CERTIFICATE_BASE64 (or APPLE_CERTIFICATE_BASE64)")
+          [ -z "$CERT_PASS" ] && missing_signing+=("APPLE_IOS_CERTIFICATE_PASSWORD (or APPLE_CERTIFICATE_PASSWORD)")
+          [ -z "${APPLE_PROVISIONING_PROFILE_BASE64:-}" ] && missing_signing+=("APPLE_PROVISIONING_PROFILE_BASE64")
+
+          missing_asc=()
+          [ -z "${APPLE_ASC_KEY_ID:-}" ] && missing_asc+=("APPLE_ASC_KEY_ID")
+          [ -z "${APPLE_ASC_ISSUER_ID:-}" ] && missing_asc+=("APPLE_ASC_ISSUER_ID")
+          [ -z "${APPLE_ASC_PRIVATE_KEY:-}" ] && missing_asc+=("APPLE_ASC_PRIVATE_KEY")
+
+          if [ ${#missing_signing[@]} -eq 0 ]; then
+            echo "has_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ ${#missing_asc[@]} -eq 0 ]; then
+            echo "has_asc_api=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_asc_api=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if [ -n "${REVENUECAT_API_KEY:-}" ]; then
+            echo "has_revenuecat=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_revenuecat=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          {
+            echo "## iOS Release Secret Preflight"
+            if [ ${#missing_signing[@]} -eq 0 ]; then
+              echo "- Signing secrets: **configured**"
+            else
+              echo "- Signing secrets: **missing** (${missing_signing[*]}) — running unsigned preflight build & dry-run archive only."
+            fi
+
+            if [ ${#missing_asc[@]} -eq 0 ]; then
+              echo "- App Store Connect API secrets: **configured**"
+            else
+              echo "- App Store Connect API secrets: **missing** (${missing_asc[*]}) — TestFlight upload skipped."
+            fi
+
+            if [ -n "${REVENUECAT_API_KEY:-}" ]; then
+              if [[ "$REVENUECAT_API_KEY" == appl_* ]]; then
+                echo "- RevenueCat SDK key: **configured (\`appl_...\`)**"
+              else
+                echo "- RevenueCat SDK key: **configured (warning: lacks \`appl_\` prefix; Release purchases disabled by \`SweeprApp.swift\`)**"
+              fi
+            else
+              echo "- RevenueCat SDK key: **missing (\`REVENUECAT_API_KEY\`)** — Release builds will disable in-app purchases and TestFlight upload is blocked until set."
+            fi
+
+            if [ ${#missing_signing[@]} -gt 0 ] || [ ${#missing_asc[@]} -gt 0 ] || [ -z "${REVENUECAT_API_KEY:-}" ]; then
+              echo ""
+              echo "Setup guide: \`docs/ios-release-checklist.md\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install XcodeGen & validate XML plists
+        run: |
+          set -euo pipefail
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          plutil -lint ExportOptions.plist Sources/PrivacyInfo.xcprivacy Sources/Sweepr.entitlements
+
+      - name: Write optional Secrets.xcconfig & generate Xcode project
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -n "${REVENUECAT_API_KEY:-}" ] || [ -n "${APPLE_TEAM_ID:-}" ]; then
+            {
+              echo "// Generated transiently by GitHub Actions ios-release.yml"
+              if [ -n "${REVENUECAT_API_KEY:-}" ]; then
+                if [[ "$REVENUECAT_API_KEY" != appl_* ]]; then
+                  echo "::warning::REVENUECAT_API_KEY does not start with appl_; SweeprApp.swift disables purchases in Release builds without an appl_ key."
+                fi
+                printf 'REVENUECAT_API_KEY = %s\n' "$REVENUECAT_API_KEY"
+              fi
+              if [ -n "${APPLE_TEAM_ID:-}" ]; then
+                printf 'DEVELOPMENT_TEAM = %s\n' "$APPLE_TEAM_ID"
+              fi
+            } > Config/Secrets.xcconfig
+          fi
+          xcodegen generate
+
+      - name: Preflight Simulator build & unsigned Release archive dry-run
+        if: steps.secrets.outputs.has_signing != 'true'
+        env:
+          INPUT_MARKETING_VERSION: ${{ inputs.marketing_version }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          echo "::notice::Apple iOS signing secrets are not configured yet; running Simulator build + unsigned Release archive dry-run. See docs/ios-release-checklist.md."
+
+          VERSION_ARGS=()
+          if [ -n "${INPUT_MARKETING_VERSION:-}" ]; then
+            VERSION_ARGS+=("MARKETING_VERSION=${INPUT_MARKETING_VERSION}")
+          fi
+          if [ -n "${INPUT_BUILD_NUMBER:-}" ]; then
+            VERSION_ARGS+=("CURRENT_PROJECT_VERSION=${INPUT_BUILD_NUMBER}")
+          fi
+
+          xcodebuild \
+            -project Sweepr.xcodeproj \
+            -scheme Sweepr \
+            -destination "generic/platform=iOS Simulator" \
+            CODE_SIGNING_ALLOWED=NO \
+            ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"} \
+            build
+
+          xcodebuild \
+            -project Sweepr.xcodeproj \
+            -scheme Sweepr \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "${RUNNER_TEMP}/Sweepr-unsigned.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"} \
+            archive
+
+          APP_IN_ARCHIVE="${RUNNER_TEMP}/Sweepr-unsigned.xcarchive/Products/Applications/Sweepr.app"
+          test -f "${APP_IN_ARCHIVE}/PrivacyInfo.xcprivacy"
+          test ! -f "${APP_IN_ARCHIVE}/Sweepr.entitlements"
+          rm -rf "${RUNNER_TEMP}/Sweepr-unsigned.xcarchive"
+
+      - name: Signed Release Archive & IPA Export
+        if: steps.secrets.outputs.has_signing == 'true'
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_IOS_CERTIFICATE_BASE64: ${{ secrets.APPLE_IOS_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_IOS_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_IOS_CERTIFICATE_PASSWORD }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
+          HAS_REVENUECAT: ${{ steps.secrets.outputs.has_revenuecat }}
+          INPUT_MARKETING_VERSION: ${{ inputs.marketing_version }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_REVENUECAT:-false}" != "true" ]; then
+            echo "::warning::REVENUECAT_API_KEY secret is not configured; exported IPA will have in-app purchases disabled and TestFlight upload will be blocked."
+          fi
+
+          CERT_B64="${APPLE_IOS_CERTIFICATE_BASE64:-${APPLE_CERTIFICATE_BASE64:-}}"
+          CERT_PASS="${APPLE_IOS_CERTIFICATE_PASSWORD:-${APPLE_CERTIFICATE_PASSWORD:-}}"
+
+          KEYCHAIN_PATH="${RUNNER_TEMP}/sweepr-ios-build.keychain-db"
+          CERT_P12="${RUNNER_TEMP}/sweepr-ios-dist.p12"
+          PROFILE_TMP="${RUNNER_TEMP}/sweepr-appstore.mobileprovision"
+          PROFILE_PLIST="${RUNNER_TEMP}/sweepr-profile.plist"
+          EXPORT_PLIST="${RUNNER_TEMP}/ExportOptions.plist"
+          INSTALLED_PROFILE=""
+
+          cleanup() {
+            rm -f "$CERT_P12" "$PROFILE_TMP" "$PROFILE_PLIST" "$EXPORT_PLIST" Config/Secrets.xcconfig
+            if [ -n "$INSTALLED_PROFILE" ] && [ -f "$INSTALLED_PROFILE" ]; then
+              rm -f "$INSTALLED_PROFILE"
+            fi
+            if [ -f "$KEYCHAIN_PATH" ]; then
+              security delete-keychain "$KEYCHAIN_PATH" || true
+            fi
+          }
+          trap cleanup EXIT
+
+          KEYCHAIN_PASS="sweepr-ios-$(date +%s)-$$"
+          printf '%s' "$CERT_B64" | base64 --decode > "$CERT_P12"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_P12" -k "$KEYCHAIN_PATH" -P "$CERT_PASS" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          printf '%s' "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_TMP"
+          security cms -D -i "$PROFILE_TMP" > "$PROFILE_PLIST"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print :UUID" "$PROFILE_PLIST")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c "Print :Name" "$PROFILE_PLIST")
+
+          mkdir -p "${HOME}/Library/MobileDevice/Provisioning Profiles"
+          INSTALLED_PROFILE="${HOME}/Library/MobileDevice/Provisioning Profiles/${PROFILE_UUID}.mobileprovision"
+          cp "$PROFILE_TMP" "$INSTALLED_PROFILE"
+
+          # Scope Manual signing and REVENUECAT_API_KEY to the Sweepr target via Config/Secrets.xcconfig
+          # (included by Config/Base.xcconfig) so SwiftPM resource bundles (e.g. RevenueCat_RevenueCat)
+          # do not inherit PROVISIONING_PROFILE_SPECIFIER or CODE_SIGN_STYLE=Manual.
+          {
+            echo "// Generated transiently by GitHub Actions ios-release.yml (signed archive)"
+            printf 'CODE_SIGN_STYLE = Manual\n'
+            printf 'DEVELOPMENT_TEAM = %s\n' "$APPLE_TEAM_ID"
+            printf 'CODE_SIGN_IDENTITY = Apple Distribution\n'
+            printf 'PROVISIONING_PROFILE_SPECIFIER = %s\n' "$PROFILE_UUID"
+            if [ -n "${REVENUECAT_API_KEY:-}" ]; then
+              printf 'REVENUECAT_API_KEY = %s\n' "$REVENUECAT_API_KEY"
+            fi
+          } > Config/Secrets.xcconfig
+
+          cp ExportOptions.plist "$EXPORT_PLIST"
+          EXPORT_PLIST="$EXPORT_PLIST" \
+          APPLE_TEAM_ID="$APPLE_TEAM_ID" \
+          PROFILE_NAME="$PROFILE_NAME" \
+          python3 - <<'PY'
+          import os
+          import plistlib
+
+          export_plist = os.environ["EXPORT_PLIST"]
+          with open(export_plist, "rb") as f:
+              data = plistlib.load(f)
+
+          data["teamID"] = os.environ["APPLE_TEAM_ID"]
+          data["signingStyle"] = "manual"
+          data["signingCertificate"] = "Apple Distribution"
+          profiles = data.get("provisioningProfiles")
+          if not isinstance(profiles, dict):
+              profiles = {}
+          profiles["com.sweepr.app"] = os.environ["PROFILE_NAME"]
+          data["provisioningProfiles"] = profiles
+
+          with open(export_plist, "wb") as f:
+              plistlib.dump(data, f, sort_keys=False)
+          PY
+          plutil -lint "$EXPORT_PLIST"
+
+          VERSION_ARGS=()
+          if [ -n "${INPUT_MARKETING_VERSION:-}" ]; then
+            VERSION_ARGS+=("MARKETING_VERSION=${INPUT_MARKETING_VERSION}")
+          fi
+          if [ -n "${INPUT_BUILD_NUMBER:-}" ]; then
+            VERSION_ARGS+=("CURRENT_PROJECT_VERSION=${INPUT_BUILD_NUMBER}")
+          fi
+
+          xcodebuild \
+            -project Sweepr.xcodeproj \
+            -scheme Sweepr \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "${RUNNER_TEMP}/Sweepr.xcarchive" \
+            ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"} \
+            archive
+
+          APP_IN_ARCHIVE="${RUNNER_TEMP}/Sweepr.xcarchive/Products/Applications/Sweepr.app"
+          test -f "${APP_IN_ARCHIVE}/PrivacyInfo.xcprivacy"
+          test ! -f "${APP_IN_ARCHIVE}/Sweepr.entitlements"
+          if [ "${HAS_REVENUECAT:-false}" = "true" ]; then
+            APP_IN_ARCHIVE="$APP_IN_ARCHIVE" python3 - <<'PY'
+          import os
+          import plistlib
+          import sys
+
+          plist_path = os.path.join(os.environ["APP_IN_ARCHIVE"], "Info.plist")
+          with open(plist_path, "rb") as f:
+              info = plistlib.load(f)
+          rc_key = info.get("REVENUECAT_API_KEY", "")
+          if not isinstance(rc_key, str) or not rc_key.startswith("appl_"):
+              print("::error::Archived Sweepr.app/Info.plist REVENUECAT_API_KEY is missing or does not start with 'appl_'.", file=sys.stderr)
+              sys.exit(1)
+          print("Verified archived Sweepr.app/Info.plist embeds a production appl_* REVENUECAT_API_KEY.")
+          PY
+          fi
+
+          xcodebuild \
+            -exportArchive \
+            -archivePath "${RUNNER_TEMP}/Sweepr.xcarchive" \
+            -exportPath "${RUNNER_TEMP}/export" \
+            -exportOptionsPlist "$EXPORT_PLIST"
+
+      - name: Upload signed IPA artifact
+        if: steps.secrets.outputs.has_signing == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sweepr-ios-ipa
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: error
+
+      - name: Upload IPA to TestFlight
+        if: steps.secrets.outputs.has_signing == 'true' && steps.secrets.outputs.has_asc_api == 'true' && (inputs.upload_testflight == true || startsWith(github.ref, 'refs/tags/ios-v'))
+        env:
+          APPLE_ASC_KEY_ID: ${{ secrets.APPLE_ASC_KEY_ID }}
+          APPLE_ASC_ISSUER_ID: ${{ secrets.APPLE_ASC_ISSUER_ID }}
+          APPLE_ASC_PRIVATE_KEY: ${{ secrets.APPLE_ASC_PRIVATE_KEY }}
+          REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
+          HAS_REVENUECAT: ${{ steps.secrets.outputs.has_revenuecat }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_REVENUECAT:-false}" != "true" ] || [[ "${REVENUECAT_API_KEY:-}" != appl_* ]]; then
+            echo "::error::TestFlight upload blocked: REVENUECAT_API_KEY secret (starting with 'appl_') is required so Release builds do not ship with IAP disabled. See docs/ios-release-checklist.md." >&2
+            exit 1
+          fi
+
+          KEYS_DIR="${HOME}/.appstoreconnect/private_keys"
+          KEY_PATH="${KEYS_DIR}/AuthKey_${APPLE_ASC_KEY_ID}.p8"
+
+          cleanup_asc() {
+            rm -f "$KEY_PATH"
+          }
+          trap cleanup_asc EXIT
+
+          mkdir -p "$KEYS_DIR"
+          printf '%s\n' "$APPLE_ASC_PRIVATE_KEY" > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+          IPA_PATH=$(find "${RUNNER_TEMP}/export" -maxdepth 1 -name "*.ipa" -type f | head -n 1)
+          if [ -z "$IPA_PATH" ]; then
+            echo "Error: No .ipa found in ${RUNNER_TEMP}/export" >&2
+            exit 1
+          fi
+
+          xcrun altool --upload-app \
+            --type ios \
+            --file "$IPA_PATH" \
+            --apiKey "$APPLE_ASC_KEY_ID" \
+            --apiIssuer "$APPLE_ASC_ISSUER_ID"

@@ -1964,46 +1964,46 @@ export class SeoStore {
            updated_at = excluded.updated_at`
       )
       .run(
-        entry.slug.toLowerCase(),
-        entry.target_path,
-        entry.primary_keyword.toLowerCase(),
-        entry.cluster || "general",
-        entry.action_type || "create_pseo_app",
-        entry.status || "forecasted",
-        entry.source_competitor_domain ?? null,
-        entry.source_competitor_url ?? null,
-        JSON.stringify(entry.replicated_patterns || []),
-        entry.transactional_tier,
-        entry.buyer_stage,
-        entry.difficulty_tier,
-        entry.forecast_opportunity_score,
-        entry.forecast_demand_score,
-        entry.forecast_low_comp_score,
-        entry.forecast_kd,
-        entry.forecast_est_days_to_top10,
-        entry.forecast_est_days_to_top3,
-        entry.forecast_monthly_volume,
-        entry.forecast_monthly_clicks,
-        entry.forecast_target_position,
-        entry.forecast_transactional_score,
-        entry.forecast_cvr_pct,
-        entry.forecast_monthly_downloads,
-        entry.forecast_monthly_conversions,
-        entry.published_at ?? null,
-        entry.baseline_captured_at ?? null,
-        entry.pre_impressions_28d ?? 0,
-        entry.pre_clicks_28d ?? 0,
-        entry.pre_ctr_28d ?? 0,
-        entry.pre_avg_position ?? null,
-        entry.pre_downloads_28d ?? 0,
-        entry.actual_impressions_28d ?? 0,
-        entry.actual_clicks_28d ?? 0,
-        entry.actual_ctr_28d ?? 0,
-        entry.actual_avg_position ?? null,
-        entry.outcome_verdict || "pending_data",
-        entry.optimization_count ?? 0,
-        entry.last_optimization_type ?? null,
-        entry.notes ?? null,
+        String(entry.slug || "custom-target").toLowerCase(),
+        String(entry.target_path || `/clean/app/${String(entry.slug || "custom-target")}`),
+        String(entry.primary_keyword || entry.slug || "windows 11 cleaner").toLowerCase(),
+        typeof entry.cluster === "string" && entry.cluster.trim() ? entry.cluster : "general",
+        typeof entry.action_type === "string" && entry.action_type.trim() ? entry.action_type : "create_pseo_app",
+        typeof entry.status === "string" && entry.status.trim() ? entry.status : "forecasted",
+        typeof entry.source_competitor_domain === "string" && entry.source_competitor_domain.trim() ? entry.source_competitor_domain : null,
+        typeof entry.source_competitor_url === "string" && entry.source_competitor_url.trim() ? entry.source_competitor_url : null,
+        JSON.stringify(Array.isArray(entry.replicated_patterns) ? entry.replicated_patterns.map(String) : []),
+        typeof entry.transactional_tier === "string" && entry.transactional_tier.trim() ? entry.transactional_tier : "BOFU_Tool_Intent",
+        entry.buyer_stage === "MOFU" || entry.buyer_stage === "TOFU" ? entry.buyer_stage : "BOFU",
+        entry.difficulty_tier === "very_easy" || entry.difficulty_tier === "moderate" || entry.difficulty_tier === "hard" ? entry.difficulty_tier : "easy",
+        Number.isFinite(Number(entry.forecast_opportunity_score)) ? Number(entry.forecast_opportunity_score) : 85,
+        Number.isFinite(Number(entry.forecast_demand_score)) ? Number(entry.forecast_demand_score) : 75,
+        Number.isFinite(Number(entry.forecast_low_comp_score)) ? Number(entry.forecast_low_comp_score) : 82,
+        Number.isFinite(Number(entry.forecast_kd)) ? Number(entry.forecast_kd) : 22,
+        Number.isFinite(Number(entry.forecast_est_days_to_top10)) ? Number(entry.forecast_est_days_to_top10) : 21,
+        Number.isFinite(Number(entry.forecast_est_days_to_top3)) ? Number(entry.forecast_est_days_to_top3) : 42,
+        Number.isFinite(Number(entry.forecast_monthly_volume)) ? Number(entry.forecast_monthly_volume) : 650,
+        Number.isFinite(Number(entry.forecast_monthly_clicks)) ? Number(entry.forecast_monthly_clicks) : 48,
+        Number.isFinite(Number(entry.forecast_target_position)) ? Number(entry.forecast_target_position) : 3.5,
+        Number.isFinite(Number(entry.forecast_transactional_score)) ? Number(entry.forecast_transactional_score) : 1.38,
+        Number.isFinite(Number(entry.forecast_cvr_pct)) ? Number(entry.forecast_cvr_pct) : 4.1,
+        Number.isFinite(Number(entry.forecast_monthly_downloads)) ? Number(entry.forecast_monthly_downloads) : 2.0,
+        Number.isFinite(Number(entry.forecast_monthly_conversions)) ? Number(entry.forecast_monthly_conversions) : 0.3,
+        typeof entry.published_at === "number" && Number.isFinite(entry.published_at) ? entry.published_at : null,
+        typeof entry.baseline_captured_at === "number" && Number.isFinite(entry.baseline_captured_at) ? entry.baseline_captured_at : null,
+        Number.isFinite(Number(entry.pre_impressions_28d)) ? Number(entry.pre_impressions_28d) : 0,
+        Number.isFinite(Number(entry.pre_clicks_28d)) ? Number(entry.pre_clicks_28d) : 0,
+        Number.isFinite(Number(entry.pre_ctr_28d)) ? Number(entry.pre_ctr_28d) : 0,
+        entry.pre_avg_position !== undefined && entry.pre_avg_position !== null && Number.isFinite(Number(entry.pre_avg_position)) ? Number(entry.pre_avg_position) : null,
+        Number.isFinite(Number(entry.pre_downloads_28d)) ? Number(entry.pre_downloads_28d) : 0,
+        Number.isFinite(Number(entry.actual_impressions_28d)) ? Number(entry.actual_impressions_28d) : 0,
+        Number.isFinite(Number(entry.actual_clicks_28d)) ? Number(entry.actual_clicks_28d) : 0,
+        Number.isFinite(Number(entry.actual_ctr_28d)) ? Number(entry.actual_ctr_28d) : 0,
+        entry.actual_avg_position !== undefined && entry.actual_avg_position !== null && Number.isFinite(Number(entry.actual_avg_position)) ? Number(entry.actual_avg_position) : null,
+        typeof entry.outcome_verdict === "string" && entry.outcome_verdict.trim() ? entry.outcome_verdict : "pending_data",
+        Number.isFinite(Number(entry.optimization_count)) ? Number(entry.optimization_count) : 0,
+        typeof entry.last_optimization_type === "string" && entry.last_optimization_type.trim() ? entry.last_optimization_type : null,
+        typeof entry.notes === "string" && entry.notes.trim() ? entry.notes : null,
         t,
         t
       );
@@ -2449,8 +2449,12 @@ export class SeoStore {
     const rows = this.db
       .prepare("SELECT * FROM seo_strategy_forecast_ledger ORDER BY id ASC")
       .all() as unknown as StrategyForecastLedgerRow[];
+    const validOverrides = (Array.isArray(opts?.actuals_override) ? opts.actuals_override : []).filter(
+      (o): o is NonNullable<NonNullable<typeof opts>["actuals_override"]>[number] =>
+        Boolean(o && typeof o === "object" && !Array.isArray(o))
+    );
     const overrideMap = new Map(
-      (opts?.actuals_override || []).map((o) => [String(o.slug || "").toLowerCase(), o])
+      validOverrides.map((o) => [String(o.slug || "").toLowerCase(), o])
     );
 
     // Pull recent conversion events (last 28 days) from analytics_events & download_recovery_sessions if present
@@ -3018,9 +3022,14 @@ export class SeoStore {
   // ---------- SEO Changelog (M5 / R6) ----------
   addChangelogEntry(entry: SeoChangelogInput): SeoChangelogRow {
     const t = this.now();
-    const dateStr = entry.date ? String(entry.date).trim().slice(0, 30) : new Date(t * 1000).toISOString().slice(0, 10);
-    const projectId = (entry.project_id || "cleaner").toLowerCase().trim();
-    const status = entry.status || "completed";
+    const dateStr =
+      typeof entry.date === "string" && entry.date.trim()
+        ? entry.date.trim().slice(0, 30)
+        : new Date(t * 1000).toISOString().slice(0, 10);
+    const projectId = (typeof entry.project_id === "string" && entry.project_id.trim() ? entry.project_id : "cleaner")
+      .toLowerCase()
+      .trim();
+    const status = typeof entry.status === "string" && entry.status.trim() ? entry.status.trim() : "completed";
     const impact = String(entry.impact || entry.impact_area || "").trim();
     const impactArea = String(entry.impact_area || entry.impact || "").trim();
     const author = String(entry.author || "Benjamin Cook").trim();
@@ -3030,9 +3039,12 @@ export class SeoStore {
       : typeof entry.target_urls === "string"
         ? entry.target_urls
         : null;
-    const metadataJson = entry.metadata
-      ? JSON.stringify(entry.metadata)
-      : (entry.metadata_json || "{}");
+    const metadataJson =
+      entry.metadata && typeof entry.metadata === "object"
+        ? JSON.stringify(entry.metadata)
+        : typeof entry.metadata_json === "string" && entry.metadata_json.trim()
+          ? entry.metadata_json
+          : "{}";
 
     const res = this.db
       .prepare(
@@ -3043,9 +3055,9 @@ export class SeoStore {
       .run(
         projectId,
         dateStr,
-        entry.category,
-        entry.title,
-        entry.description,
+        String(entry.category || "technical_seo"),
+        String(entry.title || ""),
+        String(entry.description || ""),
         impact,
         impactArea,
         author,

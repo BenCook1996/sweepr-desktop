@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Complete Your SWEEPR Cleaner Pro Order — Official Checkout</title>
-  <meta name="description" content="Activate SWEEPR Cleaner Pro to clean up to 5 devices. Instant license activation, 256-bit encrypted Stripe checkout, and a 14-day money-back guarantee.">
+  <meta name="description" content="Activate SWEEPR Cleaner Pro to clean up to 5 devices (or 1 device on Solo). Instant license activation, 256-bit encrypted Stripe checkout, flat renewals, and a 30-day money-back guarantee on Annual, 6-Month, Solo Annual &amp; Lifetime plans (14-day on Monthly).">
   <meta name="robots" content="noindex, follow">
   <link rel="canonical" href="https://sweeprcleaner.com/order">
   <link rel="preconnect" href="https://js.stripe.com">
@@ -15,14 +15,14 @@
   <meta property="og:site_name" content="SWEEPR Cleaner">
   <meta property="og:url" content="https://sweeprcleaner.com/order">
   <meta property="og:title" content="Complete Your SWEEPR Cleaner Pro Order — Official Checkout">
-  <meta property="og:description" content="Activate SWEEPR Cleaner Pro to clean up to 5 devices with a 14-day money-back guarantee.">
+  <meta property="og:description" content="Activate SWEEPR Cleaner Pro to clean up to 5 devices with a 30-day money-back guarantee on Annual, 6-Month, Solo Annual &amp; Lifetime plans (14-day on Monthly).">
   <meta property="og:image" content="https://sweeprcleaner.com/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:url" content="https://sweeprcleaner.com/order">
   <meta name="twitter:title" content="Complete Your SWEEPR Cleaner Pro Order — Official Checkout">
-  <meta name="twitter:description" content="Activate SWEEPR Cleaner Pro to clean up to 5 devices with a 14-day money-back guarantee.">
+  <meta name="twitter:description" content="Activate SWEEPR Cleaner Pro to clean up to 5 devices with a 30-day money-back guarantee on Annual, 6-Month, Solo Annual &amp; Lifetime plans (14-day on Monthly).">
   <meta name="twitter:image" content="https://sweeprcleaner.com/og-image.png">
   <script type="application/ld+json">
   {
@@ -32,7 +32,7 @@
         "@type": "CheckoutPage",
         "@id": "https://sweeprcleaner.com/order#webpage",
         "name": "Complete Your SWEEPR Cleaner Pro Order",
-        "description": "Secure 256-bit SSL encrypted checkout for SWEEPR Cleaner Pro. Clean up to 5 devices instantly with a 14-day money-back guarantee.",
+        "description": "Secure 256-bit SSL encrypted checkout for SWEEPR Cleaner Pro. Clean up to 5 devices instantly with a 30-day money-back guarantee on Annual, 6-Month, Solo Annual & Lifetime plans (14-day on Monthly).",
         "url": "https://sweeprcleaner.com/order",
         "provider": { "@id": "https://sweeprcleaner.com/#software" },
         "publisher": { "@id": "https://sweeprcleaner.com/#organization" }
@@ -246,11 +246,15 @@
       --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1);
     }
     #planCardAnnual,
+    #planCardSoloAnnual,
     #planCardSixMonth,
     #planCardMonthly,
+    #planCardLifetime,
     #o2MobilePlanAnnual,
+    #o2MobilePlanSoloAnnual,
     #o2MobilePlanSixMonth,
     #o2MobilePlanMonthly,
+    #o2MobilePlanLifetime,
     #batteryCareBumpCard,
     #cloudVaultBumpCard,
     #o2MobileBatCard,
@@ -261,11 +265,15 @@
       will-change: transform;
     }
     #planCardAnnual:active:not(:disabled),
+    #planCardSoloAnnual:active:not(:disabled),
     #planCardSixMonth:active:not(:disabled),
     #planCardMonthly:active:not(:disabled),
+    #planCardLifetime:active:not(:disabled),
     #o2MobilePlanAnnual:active:not(:disabled),
+    #o2MobilePlanSoloAnnual:active:not(:disabled),
     #o2MobilePlanSixMonth:active:not(:disabled),
     #o2MobilePlanMonthly:active:not(:disabled),
+    #o2MobilePlanLifetime:active:not(:disabled),
     #paymentLogoStripBar button:active:not(:disabled),
     #expressPaymentRow button:active:not(:disabled) {
       transform: scale(0.975);
@@ -342,7 +350,7 @@
           <span>Encrypted Payment</span>
         </span>
         <span class="text-gray-300">·</span>
-        <span>14-Day Full Refund Guarantee</span>
+        <span id="orderHeaderRefundBadge">30-Day Full Refund Guarantee</span>
       </div>
     </div>
     <!-- Hidden Legacy IDs kept for script compatibility -->
@@ -357,18 +365,26 @@
     <div class="lg:bg-white lg:border lg:border-[#e5e7e4] lg:rounded-2xl lg:p-7">
 
       <!-- Desktop Segmented Plan Switcher Bar (Visible on Desktop O1; on Mobile, O2 places it right below Express Wallets) -->
-      <div class="hidden lg:grid bg-[#eff1ee] rounded-xl p-1.5 border border-[#e5e7e4] mb-6 grid-cols-3 gap-1.5">
-        <button type="button" id="planCardAnnual" onclick="selectOrderPlan('annual')" class="py-2.5 px-3 rounded-lg bg-[#0c0f0e] text-white font-extrabold text-xs sm:text-sm cursor-pointer transition-all">
+      <div class="hidden lg:grid bg-[#eff1ee] rounded-xl p-1.5 border border-[#e5e7e4] mb-6 grid-cols-5 gap-1.5">
+        <button type="button" id="planCardAnnual" onclick="selectOrderPlan('annual')" class="py-2.5 px-2 rounded-lg bg-[#0c0f0e] text-white font-extrabold text-xs cursor-pointer transition-all">
           <input type="radio" id="radioPlanAnnual" name="orderPlan" class="hidden" checked />
-          <span id="planTabAnnualText">Yearly Plan — £4.16/mo (Save 58%)</span>
+          <span id="planTabAnnualText">★ Annual — £4.16/mo (Save 58%)</span>
         </button>
-        <button type="button" id="planCardSixMonth" onclick="selectOrderPlan('six_month')" class="py-2.5 px-3 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs sm:text-sm cursor-pointer transition-all">
+        <button type="button" id="planCardSoloAnnual" onclick="selectOrderPlan('solo_annual')" class="py-2.5 px-2 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs cursor-pointer transition-all">
+          <input type="radio" id="radioPlanSoloAnnual" name="orderPlan" class="hidden" />
+          <span id="planTabSoloAnnualText">Solo (1 Dev) — £29.99/yr</span>
+        </button>
+        <button type="button" id="planCardSixMonth" onclick="selectOrderPlan('six_month')" class="py-2.5 px-2 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs cursor-pointer transition-all">
           <input type="radio" id="radioPlanSixMonth" name="orderPlan" class="hidden" />
           <span id="planTabSixMonthText">6-Month — £6.50/mo (Save 35%)</span>
         </button>
-        <button type="button" id="planCardMonthly" onclick="selectOrderPlan('monthly')" class="py-2.5 px-3 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs sm:text-sm cursor-pointer transition-all">
+        <button type="button" id="planCardMonthly" onclick="selectOrderPlan('monthly')" class="py-2.5 px-2 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs cursor-pointer transition-all">
           <input type="radio" id="radioPlanMonthly" name="orderPlan" class="hidden" />
-          <span id="planTabMonthlyText">Monthly Plan — £9.99/mo</span>
+          <span id="planTabMonthlyText">Monthly — £9.99/mo</span>
+        </button>
+        <button type="button" id="planCardLifetime" onclick="selectOrderPlan('lifetime')" class="py-2.5 px-2 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs cursor-pointer transition-all">
+          <input type="radio" id="radioPlanLifetime" name="orderPlan" class="hidden" />
+          <span id="planTabLifetimeText">Lifetime v1.x — £79.99 once</span>
         </button>
       </div>
       <!-- Desktop First-Time User Intro Trial Rescue Bar (Wired to monthlyIntroLabel) -->
@@ -413,12 +429,15 @@
                 </span>
               </div>
 
-              <h2 class="text-xl font-extrabold text-[#0c0f0e] tracking-tight leading-snug">Clean up to 5 devices</h2>
+              <h2 id="orderPlanDeviceHeading" class="text-xl font-extrabold text-[#0c0f0e] tracking-tight leading-snug">Clean up to 5 devices</h2>
               <p id="productSubtitle" class="text-xs text-[#3f4743] mt-1 leading-relaxed">
                 Clears leftover junk files, removes duplicate photos, and speeds up slow startup times safely.
               </p>
               <div id="annualPerDeviceCallout" class="mt-2 px-2.5 py-1.5 rounded-lg bg-[#e6f4ee] border border-[#cde6db] text-[11px] font-bold text-[#073825] leading-snug">
-                Covers 5 PCs, Macs &amp; Phones — just £0.83 per device/month (vs $39.95/yr for 1 Mac on CleanMyMac)
+                Covers 5 PCs, Macs &amp; Phones — just £0.83 per device/month · Flat Renewal — No 5× Price Spike
+              </div>
+              <div id="orderTcoBanner" class="mt-2 px-2.5 py-1.5 rounded-lg bg-[#fef3c7] border border-[#fcd34d] text-[11px] text-[#78350f] leading-snug">
+                <strong>Flat Renewal — No 5× Price Spike:</strong> Competitors like Total Cleaner / TotalAV jump 5.2× ($19→$99/yr, £19→£99/yr). With <code class="font-mono font-bold">WELCOME20</code> (20% off Yr 1), SWEEPR costs <strong>$116.98 / £89.98</strong> over 2 yrs (vs $118 / £118) and <strong>$181.97 / £139.97</strong> over 3 yrs (vs $217 / £217).
               </div>
             </div>
 
@@ -458,7 +477,7 @@
           </div>
 
           <!-- 3. O1 Full-Row Add-On Cards (+£9.99/yr each) -->
-          <div class="space-y-2.5">
+          <div id="desktopAddonSection" class="space-y-2.5">
             <div class="text-xs font-bold text-[#3f4743]">Optional protection add-ons (Click to include)</div>
 
             <div id="batteryCareBumpCard" onclick="toggleBatteryCareAddon()" class="bg-white rounded-xl px-4 py-3 border border-[#e5e7e4] cursor-pointer transition-all select-none">
@@ -504,6 +523,26 @@
                 </div>
               </div>
             </div>
+          </div>
+          <div id="desktopLifetimeAddonNote" class="hidden rounded-xl px-4 py-3 border border-[#e5e7e4] bg-[#eff1ee] text-xs text-[#3f4743]">
+            <strong>One-Time Lifetime v1.x:</strong> Covers 5 devices with zero recurring renewals. Recurring add-ons are not available on one-time Lifetime licenses.
+          </div>
+
+          <!-- 3b. Promo / First-Order Coupon Box (WELCOME20) -->
+          <div id="desktopPromoBox" class="bg-white rounded-xl p-3.5 border border-[#e5e7e4] space-y-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-xs font-bold text-[#0c0f0e]">Promo Code (First Order: <code class="font-mono text-[#0d6847]">WELCOME20</code> for 20% off)</span>
+              <button type="button" id="applyWelcome20Chip" onclick="applyOrderCoupon('WELCOME20')" class="px-2.5 py-1 rounded-lg bg-[#fef3c7] hover:bg-[#fde68a] border border-[#f59e0b] text-[#78350f] text-[11px] font-extrabold cursor-pointer transition-all">
+                Apply WELCOME20 (-20%)
+              </button>
+            </div>
+            <div class="flex gap-2">
+              <input type="text" id="promoCodeInput" placeholder="Enter code (e.g. WELCOME20)" class="flex-1 px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button type="button" id="promoCodeApplyBtn" onclick="applyOrderCoupon(document.getElementById('promoCodeInput')?.value)" class="px-3 py-1.5 rounded-lg bg-[#0c0f0e] hover:bg-black text-white text-xs font-bold cursor-pointer">
+                Apply
+              </button>
+            </div>
+            <div id="promoCodeStatus" class="hidden text-[11px] font-semibold"></div>
           </div>
 
           <!-- 4. O1 Live Itemized Receipt Summary -->
@@ -565,7 +604,7 @@
           <!-- MOBILE-ONLY (O2): Header Row inside the Single-Column Express Sheet -->
           <div class="lg:hidden flex items-center justify-between border-b border-[#eceee9] pb-3.5 mb-4">
             <strong class="text-base font-extrabold text-[#0c0f0e]">Sweepr Cleaner Pro</strong>
-            <span class="text-xs font-bold text-[#073825] bg-[#e6f4ee] px-2.5 py-1 rounded-full">Clean up to 5 devices</span>
+            <span id="o2MobileDeviceHeaderBadge" class="text-xs font-bold text-[#073825] bg-[#e6f4ee] px-2.5 py-1 rounded-full">Clean up to 5 devices</span>
           </div>
 
           <!-- Order Form -->
@@ -677,23 +716,31 @@
 
           <!-- MOBILE-ONLY (O2 Single-Column Express Sheet): 1. Choose Billing Cycle & 2. Optional Add-Ons -->
           <div class="lg:hidden space-y-4 pt-1">
-            <!-- Step 1: 3-Card Responsive Billing Cycle Selector (Annual, 6-Month Decoy, Monthly) -->
+            <!-- Step 1: 5-Card Responsive Billing Cycle Selector (Annual, Solo 1-Device, 6-Month, Monthly, Lifetime) -->
             <div>
-              <div class="text-xs font-bold text-[#3f4743] mb-2">1. Choose Billing Cycle (5 Devices Included)</div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div id="o2MobileCycleHeading" class="text-xs font-bold text-[#3f4743] mb-2">1. Choose Plan &amp; Billing Cycle (Flat Renewal — No 5× Spike)</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button type="button" id="o2MobilePlanAnnual" onclick="selectOrderPlan('annual')" class="p-3 rounded-xl border-2 border-[#0d6847] bg-[#eff1ee] text-left cursor-pointer transition-all relative">
                   <div id="o2MobileAnnualSaveBadge" class="inline-block px-2 py-0.5 rounded-full bg-[#0d6847] text-white text-[10px] font-extrabold uppercase tracking-wide">Most Popular — Save 58%</div>
                   <div class="flex items-baseline justify-between gap-2 mt-1">
-                    <div class="font-extrabold text-sm text-[#0c0f0e]">Annual Pro</div>
+                    <div class="font-extrabold text-sm text-[#0c0f0e]">Annual Pro (5 Dev)</div>
                     <div id="o2MobileAnnualPerMo" class="font-black text-base text-[#0d6847] tabular-nums">£4.16/mo</div>
                   </div>
                   <div id="o2MobileAnnualPrice" class="text-[11px] text-[#3f4743] tabular-nums mt-0.5"><span class="line-through opacity-60">£119.88</span> · £49.99 / year</div>
-                  <div id="o2MobileAnnualPerDevice" class="text-[10px] font-semibold text-[#073825] mt-1 leading-tight">Covers 5 PCs, Macs &amp; Phones — just £0.83 per device/month (vs $39.95/yr for 1 Mac on CleanMyMac)</div>
+                  <div id="o2MobileAnnualPerDevice" class="text-[10px] font-semibold text-[#073825] mt-1 leading-tight">Covers 5 PCs, Macs &amp; Phones — just £0.83 per device/month · Flat Renewal</div>
+                </button>
+                <button type="button" id="o2MobilePlanSoloAnnual" onclick="selectOrderPlan('solo_annual')" class="p-3 rounded-xl border border-[#e5e7e4] bg-white text-left cursor-pointer transition-all relative">
+                  <div class="inline-block px-2 py-0.5 rounded-full bg-[#e1f3ec] text-[#073825] text-[10px] font-bold">1 Device · Solo</div>
+                  <div class="flex items-baseline justify-between gap-2 mt-1">
+                    <div class="font-extrabold text-sm text-[#0c0f0e]">Solo Annual</div>
+                    <div id="o2MobileSoloPerMo" class="font-black text-base text-[#0c0f0e] tabular-nums">£2.49/mo</div>
+                  </div>
+                  <div id="o2MobileSoloPrice" class="text-[11px] text-[#3f4743] tabular-nums mt-0.5">£29.99 / year · 1 PC or Mac</div>
                 </button>
                 <button type="button" id="o2MobilePlanSixMonth" onclick="selectOrderPlan('six_month')" class="p-3 rounded-xl border border-[#e5e7e4] bg-white text-left cursor-pointer transition-all relative">
                   <div id="o2MobileSixSaveBadge" class="inline-block px-2 py-0.5 rounded-full bg-[#e1f3ec] text-[#073825] text-[10px] font-bold">Smart 6-Month — Save 35%</div>
                   <div class="flex items-baseline justify-between gap-2 mt-1">
-                    <div class="font-extrabold text-sm text-[#0c0f0e]">6-Month</div>
+                    <div class="font-extrabold text-sm text-[#0c0f0e]">6-Month (5 Dev)</div>
                     <div id="o2MobileSixPerMo" class="font-black text-base text-[#0c0f0e] tabular-nums">£6.50/mo</div>
                   </div>
                   <div id="o2MobileSixMonthPrice" class="text-[11px] text-[#3f4743] tabular-nums mt-0.5"><span class="line-through opacity-60">£59.94</span> · £38.99 / 6 months</div>
@@ -704,10 +751,25 @@
                     <span id="monthlyIntroPill" class="hidden inline-block px-2 py-0.5 rounded-full bg-[#0d6847] text-white text-[10px] font-extrabold uppercase tracking-wide">1st Month Intro Offer</span>
                   </div>
                   <div class="flex items-baseline justify-between gap-2 mt-1">
-                    <div class="font-extrabold text-sm text-[#0c0f0e]">Monthly</div>
+                    <div class="font-extrabold text-sm text-[#0c0f0e]">Monthly (5 Dev)</div>
                     <div id="o2MobileMonthlyPerMo" class="font-black text-base text-[#0c0f0e] tabular-nums">£9.99/mo</div>
                   </div>
                   <div id="o2MobileMonthlyPrice" class="text-[11px] text-[#3f4743] tabular-nums mt-0.5">Billed £9.99 / month</div>
+                </button>
+                <button type="button" id="o2MobilePlanLifetime" onclick="selectOrderPlan('lifetime')" class="sm:col-span-2 p-3 rounded-xl border border-[#e5e7e4] bg-white text-left cursor-pointer transition-all relative">
+                  <div class="inline-block px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold uppercase tracking-wide">One-Time Payment · Never Renews</div>
+                  <div class="flex items-baseline justify-between gap-2 mt-1">
+                    <div class="font-extrabold text-sm text-[#0c0f0e]">Lifetime v1.x (5 Devices)</div>
+                    <div id="o2MobileLifetimePrice" class="font-black text-base text-[#0d6847] tabular-nums">£79.99 once</div>
+                  </div>
+                  <div class="text-[11px] text-[#3f4743] mt-0.5">Pay once for all v1.x updates across 5 devices · 30-day money-back guarantee</div>
+                </button>
+              </div>
+              <!-- Mobile WELCOME20 Promo Bar -->
+              <div class="mt-2.5 px-3 py-2 rounded-xl border border-[#fcd34d] bg-[#fef3c7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#78350f]">
+                <span><strong>First-Order Code:</strong> <code class="font-mono font-bold">WELCOME20</code> (20% off)</span>
+                <button type="button" id="o2MobileWelcomeBtn" onclick="applyOrderCoupon('WELCOME20')" class="px-2.5 py-1 rounded-lg bg-white border border-[#b45309] text-[#92400e] font-extrabold text-[11px] cursor-pointer">
+                  Apply WELCOME20
                 </button>
               </div>
               <!-- First-Time User Intro Trial Rescue Offer Bar (Wired to monthlyIntroLabel) -->
@@ -736,7 +798,7 @@
             </div>
 
             <!-- Step 2: Compact 1-Tap Optional Add-Ons -->
-            <div class="space-y-2">
+            <div id="o2MobileAddonSection" class="space-y-2">
               <div class="text-xs font-bold text-[#3f4743]">2. Optional Add-Ons (Tap to include)</div>
               <label id="o2MobileBatCard" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-[#e5e7e4] bg-white cursor-pointer select-none">
                 <input type="checkbox" id="o2MobileBatCheckbox" onchange="toggleBatteryCareAddon(this.checked)" class="w-4 h-4 rounded accent-[#0d6847] shrink-0" />
@@ -892,8 +954,8 @@
                 <input type="text" id="ibanInput" name="iban" placeholder="DE89 3704 0044 0532 0130 00" maxlength="38"
                   class="w-full p-2.5 sm:p-3 rounded-lg border border-gray-300 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all">
               </div>
-              <p class="text-[11px] text-gray-500 leading-snug">
-                By providing your IBAN, you authorize SWEEPR Cleaner and Stripe to send instructions to your bank to debit your account for automatic subscription renewals. Protected by the 14-day refund guarantee &amp; SEPA Direct Debit Guarantee.
+              <p id="sepaRefundNote" class="text-[11px] text-gray-500 leading-snug">
+                By providing your IBAN, you authorize SWEEPR Cleaner and Stripe to send instructions to your bank to debit your account for automatic subscription renewals. Protected by the 30-day refund guarantee (14-day Monthly) &amp; SEPA Direct Debit Guarantee.
               </p>
             </div>
           </div>
@@ -932,7 +994,7 @@
           <div class="bg-[#f0fdf4] border border-emerald-200/90 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-700 shadow-2xs">
             <span class="inline-flex items-center gap-1.5 font-extrabold text-emerald-900">
               <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-              14-Day 100% Money-Back Guarantee
+              <span id="orderTrustRefundText">30-Day 100% Money-Back Guarantee</span>
             </span>
             <span class="inline-flex items-center gap-2 text-emerald-800 font-semibold">
               <span class="inline-flex items-center gap-1">
@@ -1076,7 +1138,7 @@
   <!-- CHECKOUT CLIENT SCRIPT -->
   <script>
     // State
-    let selectedPlan = 'annual'; // 'annual' | 'six_month' | 'monthly'
+    let selectedPlan = 'annual'; // 'annual' | 'solo_annual' | 'six_month' | 'monthly' | 'lifetime'
     let isDiscountApplied = false;
     let isBatteryAddonSelected = false;
     let isCloudVaultAddonSelected = false;
@@ -1088,8 +1150,47 @@
       GOTD50: 50,
       SWEEPR50: 50
     };
-    const activeCoupon = Object.prototype.hasOwnProperty.call(COUPON_DISCOUNTS, rawUrlCoupon) ? rawUrlCoupon : '';
-    const activeCouponPct = activeCoupon ? COUPON_DISCOUNTS[activeCoupon] : 0;
+    let activeCoupon = Object.prototype.hasOwnProperty.call(COUPON_DISCOUNTS, rawUrlCoupon) ? rawUrlCoupon : '';
+    let activeCouponPct = activeCoupon ? COUPON_DISCOUNTS[activeCoupon] : 0;
+
+    function applyOrderCoupon(rawCode) {
+      const clean = String(rawCode || '').trim().toUpperCase();
+      const statusEl = document.getElementById('promoCodeStatus');
+      const inputEl = document.getElementById('promoCodeInput');
+      if (!clean) {
+        activeCoupon = '';
+        activeCouponPct = 0;
+        if (statusEl) statusEl.classList.add('hidden');
+        selectOrderPlan(selectedPlan);
+        return;
+      }
+      if (!Object.prototype.hasOwnProperty.call(COUPON_DISCOUNTS, clean)) {
+        if (statusEl) {
+          statusEl.textContent = `Code "${clean}" is not recognized. Try WELCOME20 for 20% off.`;
+          statusEl.className = 'text-[11px] font-semibold text-red-600';
+          statusEl.classList.remove('hidden');
+        }
+        return;
+      }
+      if (clean === activeCoupon && activeCouponPct > 0 && arguments[1] === true) {
+        activeCoupon = '';
+        activeCouponPct = 0;
+      } else {
+        activeCoupon = clean;
+        activeCouponPct = COUPON_DISCOUNTS[clean];
+      }
+      if (inputEl && activeCoupon) inputEl.value = activeCoupon;
+      if (statusEl) {
+        if (activeCoupon) {
+          statusEl.textContent = `✓ Promo code ${activeCoupon} (${activeCouponPct}% off) applied!`;
+          statusEl.className = 'text-[11px] font-semibold text-[#0d6847]';
+          statusEl.classList.remove('hidden');
+        } else {
+          statusEl.classList.add('hidden');
+        }
+      }
+      selectOrderPlan(selectedPlan);
+    }
     let stripe = null;
     let elements = null;
     let cardElements = null;
@@ -1170,8 +1271,9 @@
     }
 
     function getBatteryAddonPence(plan = selectedPlan) {
+      if (plan === 'lifetime') return 0;
       const p = checkoutConfig && checkoutConfig.pricing;
-      if (plan === 'annual') return p?.batteryCareAnnualAmount ?? 999;
+      if (plan === 'annual' || plan === 'solo_annual') return p?.batteryCareAnnualAmount ?? 999;
       if (plan === 'six_month') return p?.batteryCareSixMonthAmount ?? 699;
       return p?.batteryCareMonthlyAmount ?? 199;
     }
@@ -1179,6 +1281,8 @@
     function getBasePlanPence(plan = selectedPlan) {
       const p = checkoutConfig && checkoutConfig.pricing;
       if (plan === 'annual') return p?.annualAmount ?? 4999;
+      if (plan === 'solo_annual') return p?.soloAnnualAmount ?? 2999;
+      if (plan === 'lifetime') return p?.lifetimeAmount ?? 7999;
       if (plan === 'six_month') return p?.sixMonthAmount ?? 3899;
       return isDiscountApplied ? (p?.introMonthlyAmount ?? 199) : (p?.monthlyAmount ?? 999);
     }
@@ -1197,8 +1301,17 @@
     function getSubtotalBeforeCouponPence(plan = selectedPlan) {
       const p = checkoutConfig && checkoutConfig.pricing;
       const base = activeCouponPct > 0
-        ? (plan === 'annual' ? (p?.annualAmount ?? 4999) : plan === 'six_month' ? (p?.sixMonthAmount ?? 3899) : (p?.monthlyAmount ?? 999))
+        ? (plan === 'annual'
+          ? (p?.annualAmount ?? 4999)
+          : plan === 'solo_annual'
+          ? (p?.soloAnnualAmount ?? 2999)
+          : plan === 'lifetime'
+          ? (p?.lifetimeAmount ?? 7999)
+          : plan === 'six_month'
+          ? (p?.sixMonthAmount ?? 3899)
+          : (p?.monthlyAmount ?? 999))
         : getBasePlanPence(plan);
+      if (plan === 'lifetime') return base;
       const batteryAddon = isBatteryAddonSelected ? getBatteryAddonPence(plan) : 0;
       const cloudAddon = isCloudVaultAddonSelected ? getBatteryAddonPence(plan) : 0;
       return base + batteryAddon + cloudAddon;
@@ -1215,6 +1328,7 @@
     }
 
     function getSelectedAddonsList() {
+      if (selectedPlan === 'lifetime') return [];
       const list = [];
       if (isBatteryAddonSelected) list.push('battery_care');
       if (isCloudVaultAddonSelected) list.push('cloud_vault');
@@ -1279,6 +1393,10 @@
           total: {
             label: selectedPlan === 'annual'
               ? 'SWEEPR Cleaner Pro (Annual)'
+              : selectedPlan === 'solo_annual'
+              ? 'SWEEPR Cleaner Solo (1-Device Annual)'
+              : selectedPlan === 'lifetime'
+              ? 'SWEEPR Cleaner Pro (Lifetime v1.x)'
               : selectedPlan === 'six_month'
               ? 'SWEEPR Cleaner Pro (6-Month)'
               : 'SWEEPR Cleaner Pro Subscription',
@@ -1292,32 +1410,65 @@
       selectedPlan = plan;
       try { sessionStorage.setItem('sweepr_selected_plan', plan); } catch (e) {}
 
+      const isLifetime = plan === 'lifetime';
+      const isSolo = plan === 'solo_annual';
+      if (isLifetime) {
+        isBatteryAddonSelected = false;
+        isCloudVaultAddonSelected = false;
+        ['batteryCareCheckbox', 'o2MobileBatCheckbox', 'cloudVaultCheckbox', 'o2MobileCloudCheckbox'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) { el.checked = false; el.disabled = true; }
+        });
+      } else {
+        ['batteryCareCheckbox', 'o2MobileBatCheckbox', 'cloudVaultCheckbox', 'o2MobileCloudCheckbox'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.disabled = false;
+        });
+      }
+      document.getElementById('desktopAddonSection')?.classList.toggle('hidden', isLifetime);
+      document.getElementById('o2MobileAddonSection')?.classList.toggle('hidden', isLifetime);
+      document.getElementById('desktopLifetimeAddonNote')?.classList.toggle('hidden', !isLifetime);
+
       const cardAnnual = document.getElementById('planCardAnnual');
+      const cardSoloAnnual = document.getElementById('planCardSoloAnnual');
       const cardSixMonth = document.getElementById('planCardSixMonth');
       const cardMonthly = document.getElementById('planCardMonthly');
+      const cardLifetime = document.getElementById('planCardLifetime');
       const radioAnnual = document.getElementById('radioPlanAnnual');
+      const radioSoloAnnual = document.getElementById('radioPlanSoloAnnual');
       const radioSixMonth = document.getElementById('radioPlanSixMonth');
       const radioMonthly = document.getElementById('radioPlanMonthly');
+      const radioLifetime = document.getElementById('radioPlanLifetime');
 
-      const selectedClass = 'py-2.5 px-3 rounded-lg bg-[#0c0f0e] text-white font-extrabold text-xs sm:text-sm cursor-pointer transition-all';
-      const normalClass = 'py-2.5 px-3 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs sm:text-sm cursor-pointer transition-all';
+      const selectedClass = 'py-2.5 px-2 rounded-lg bg-[#0c0f0e] text-white font-extrabold text-xs cursor-pointer transition-all';
+      const normalClass = 'py-2.5 px-2 rounded-lg bg-transparent hover:bg-white/60 text-[#3f4743] font-bold text-xs cursor-pointer transition-all';
 
       if (cardAnnual) cardAnnual.className = plan === 'annual' ? selectedClass : normalClass;
+      if (cardSoloAnnual) cardSoloAnnual.className = isSolo ? selectedClass : normalClass;
       if (cardSixMonth) cardSixMonth.className = plan === 'six_month' ? selectedClass : normalClass;
       if (cardMonthly) cardMonthly.className = plan === 'monthly' ? selectedClass : normalClass;
+      if (cardLifetime) cardLifetime.className = isLifetime ? selectedClass : normalClass;
 
       const mobAnnualBtn = document.getElementById('o2MobilePlanAnnual');
+      const mobSoloBtn = document.getElementById('o2MobilePlanSoloAnnual');
       const mobSixMonthBtn = document.getElementById('o2MobilePlanSixMonth');
       const mobMonthlyBtn = document.getElementById('o2MobilePlanMonthly');
+      const mobLifetimeBtn = document.getElementById('o2MobilePlanLifetime');
       const mobSelectedClass = 'p-3 rounded-xl border-2 border-[#0d6847] bg-[#eff1ee] text-left cursor-pointer transition-all relative';
       const mobNormalClass = 'p-3 rounded-xl border border-[#e5e7e4] bg-white text-left cursor-pointer transition-all relative';
+      const mobLifeSelectedClass = 'sm:col-span-2 p-3 rounded-xl border-2 border-[#0d6847] bg-[#eff1ee] text-left cursor-pointer transition-all relative';
+      const mobLifeNormalClass = 'sm:col-span-2 p-3 rounded-xl border border-[#e5e7e4] bg-white text-left cursor-pointer transition-all relative';
       if (mobAnnualBtn) mobAnnualBtn.className = plan === 'annual' ? mobSelectedClass : mobNormalClass;
+      if (mobSoloBtn) mobSoloBtn.className = isSolo ? mobSelectedClass : mobNormalClass;
       if (mobSixMonthBtn) mobSixMonthBtn.className = plan === 'six_month' ? mobSelectedClass : mobNormalClass;
       if (mobMonthlyBtn) mobMonthlyBtn.className = plan === 'monthly' ? mobSelectedClass : mobNormalClass;
+      if (mobLifetimeBtn) mobLifetimeBtn.className = isLifetime ? mobLifeSelectedClass : mobLifeNormalClass;
 
       if (radioAnnual) radioAnnual.checked = (plan === 'annual');
+      if (radioSoloAnnual) radioSoloAnnual.checked = isSolo;
       if (radioSixMonth) radioSixMonth.checked = (plan === 'six_month');
       if (radioMonthly) radioMonthly.checked = (plan === 'monthly');
+      if (radioLifetime) radioLifetime.checked = isLifetime;
 
       const p = checkoutConfig && checkoutConfig.pricing;
       const annualFmt = p?.annualFormatted ?? '£49.99';
@@ -1325,6 +1476,10 @@
       const annualRegTotal = p?.annualRegularTotalFormatted ?? '£119.88';
       const annualSavAmt = p?.annualSavingsAmountFormatted ?? '£69.89';
       const annualSavPct = p?.annualSavingsPercent ?? 58;
+      const soloFmt = p?.soloAnnualFormatted ?? '£29.99';
+      const soloMoEq = p?.soloAnnualMonthlyEqFormatted ?? '£2.49';
+      const soloSavPct = p?.soloAnnualSavingsPercent ?? 75;
+      const lifetimeFmt = p?.lifetimeFormatted ?? '£79.99';
       const sixFmt = p?.sixMonthFormatted ?? '£38.99';
       const sixMoEq = p?.sixMonthMonthlyEqFormatted ?? '£6.50';
       const sixRegTotal = p?.sixMonthRegularTotalFormatted ?? '£59.94';
@@ -1335,14 +1490,44 @@
       const introSavFmt = p?.introSavingsFormatted ?? '£8.00';
 
       const tabAnnualText = document.getElementById('planTabAnnualText');
+      const tabSoloText = document.getElementById('planTabSoloAnnualText');
       const tabSixText = document.getElementById('planTabSixMonthText');
       const tabMonthlyText = document.getElementById('planTabMonthlyText');
+      const tabLifetimeText = document.getElementById('planTabLifetimeText');
       if (tabAnnualText) tabAnnualText.textContent = `★ Annual — ${annualMoEq}/mo (Save ${annualSavPct}%)`;
+      if (tabSoloText) tabSoloText.textContent = `Solo (1 Dev) — ${soloFmt}/yr`;
       if (tabSixText) tabSixText.textContent = `6-Month — ${sixMoEq}/mo (Save ${sixSavPct}%)`;
       if (tabMonthlyText) {
         tabMonthlyText.textContent = isDiscountApplied && plan === 'monthly'
           ? `Monthly — ${introFmt} 1st mo`
           : `Monthly — ${monthlyFmt}/mo`;
+      }
+      if (tabLifetimeText) tabLifetimeText.textContent = `Lifetime v1.x — ${lifetimeFmt} once`;
+
+      // Dynamic 30-day vs 14-day refund badges (leave #discountModal at 14-Day)
+      const refundDays = plan === 'monthly' ? 14 : 30;
+      const headerRefund = document.getElementById('orderHeaderRefundBadge');
+      const trustRefund = document.getElementById('orderTrustRefundText');
+      const sepaRefund = document.getElementById('sepaRefundNote');
+      if (headerRefund) headerRefund.textContent = `${refundDays}-Day Full Refund Guarantee`;
+      if (trustRefund) trustRefund.textContent = `${refundDays}-Day 100% Money-Back Guarantee`;
+      if (sepaRefund) {
+        sepaRefund.textContent = isLifetime
+          ? 'Protected by the 30-day refund guarantee & SEPA Direct Debit Guarantee.'
+          : `By providing your IBAN, you authorize SWEEPR Cleaner and Stripe to send instructions to your bank to debit your account for automatic subscription renewals. Protected by the ${refundDays}-day refund guarantee & SEPA Direct Debit Guarantee.`;
+      }
+
+      const deviceHeading = document.getElementById('orderPlanDeviceHeading');
+      const mobDevBadge = document.getElementById('o2MobileDeviceHeaderBadge');
+      if (deviceHeading) {
+        deviceHeading.textContent = isSolo
+          ? 'Clean 1 device (Solo License)'
+          : isLifetime
+          ? 'Clean up to 5 devices · Lifetime v1.x'
+          : 'Clean up to 5 devices';
+      }
+      if (mobDevBadge) {
+        mobDevBadge.textContent = isSolo ? '1 device (Solo)' : isLifetime ? '5 devices · Lifetime' : 'Clean up to 5 devices';
       }
 
       // Sync exit-intent modal & discount rows to localized currency
@@ -1390,15 +1575,33 @@
       }
 
       const perDevMoFmt = formatLocalAmount(Math.floor((p?.annualAmount ?? 4999) / 60));
-      const perDevText = `Covers 5 PCs, Macs & Phones — just ${perDevMoFmt} per device/month (vs $39.95/yr for 1 Mac on CleanMyMac)`;
+      const perDevText = `Covers 5 PCs, Macs & Phones — just ${perDevMoFmt} per device/month · Flat Renewal — No 5× Price Spike`;
       const annualPerDeviceCallout = document.getElementById('annualPerDeviceCallout');
       if (annualPerDeviceCallout) {
-        annualPerDeviceCallout.textContent = perDevText;
-        if (plan === 'annual') annualPerDeviceCallout.classList.remove('hidden');
-        else annualPerDeviceCallout.classList.add('hidden');
+        if (plan === 'annual') {
+          annualPerDeviceCallout.textContent = perDevText;
+          annualPerDeviceCallout.classList.remove('hidden');
+        } else if (isSolo) {
+          annualPerDeviceCallout.textContent = `1-Device Solo Annual — ${soloMoEq}/mo · Flat Renewal — No 5× Price Spike (vs $39.95/yr CleanMyMac)`;
+          annualPerDeviceCallout.classList.remove('hidden');
+        } else if (isLifetime) {
+          annualPerDeviceCallout.textContent = `One-Time Payment — Never Renews · Covers 5 PCs, Macs & Phones (v1.x)`;
+          annualPerDeviceCallout.classList.remove('hidden');
+        } else {
+          annualPerDeviceCallout.classList.add('hidden');
+        }
       }
       const o2MobPerDevice = document.getElementById('o2MobileAnnualPerDevice');
       if (o2MobPerDevice) o2MobPerDevice.textContent = perDevText;
+
+      const welcomeChip = document.getElementById('applyWelcome20Chip');
+      const mobWelcomeBtn = document.getElementById('o2MobileWelcomeBtn');
+      if (welcomeChip) {
+        welcomeChip.textContent = activeCoupon === 'WELCOME20' ? '✓ WELCOME20 Applied (-20%)' : 'Apply WELCOME20 (-20%)';
+      }
+      if (mobWelcomeBtn) {
+        mobWelcomeBtn.textContent = activeCoupon === 'WELCOME20' ? '✓ WELCOME20 Applied' : 'Apply WELCOME20';
+      }
 
       const productPriceTop = document.getElementById('productPriceTop');
       const productPriceSub = document.getElementById('productPriceSub');
@@ -1416,21 +1619,56 @@
 
       if (plan === 'annual') {
         if (productPriceTop) productPriceTop.textContent = annualFmt;
-        if (productPriceSub) productPriceSub.textContent = `per year (${annualMoEq}/mo)`;
+        if (productPriceSub) productPriceSub.textContent = `per year (${annualMoEq}/mo · flat renewal)`;
         if (productTag) productTag.classList.remove('hidden');
         if (productTagContent) {
           productTagContent.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300';
           productTagContent.innerHTML = `<svg class="w-3 h-3 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M17.707 9.293a1 1 0 010 1.414l-7 7a1 1 0 01-1.414 0l-7-7A.997.997 0 012 10V5a3 3 0 013-3h5c.256 0 .512.098.707.293l7 7zM5 6a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg> Save ${annualSavPct}% vs monthly billing`;
         }
-        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Pro (Annual Plan)';
+        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Pro (Annual Plan · 5 Devices)';
         if (summaryPlanPrice) summaryPlanPrice.textContent = `${annualFmt}/year`;
         if (savingsSummaryRow) savingsSummaryRow.classList.remove('hidden');
         if (savingsSummaryLabel) savingsSummaryLabel.textContent = `Annual Plan Savings (Save ${annualSavPct}%)`;
         if (savingsSummaryAmount) savingsSummaryAmount.textContent = `- ${annualSavAmt}`;
-        if (savingsSummaryNote) savingsSummaryNote.textContent = `Billed annually at ${annualFmt}/year (${annualMoEq}/month equivalent) instead of standard ${annualRegTotal}/year.`;
+        if (savingsSummaryNote) savingsSummaryNote.textContent = `Flat renewal at ${annualFmt}/year (${annualMoEq}/month equivalent) — no 5× renewal spike.`;
         if (discountSummaryRow) discountSummaryRow.classList.add('hidden');
         if (totalTodayText) totalTodayText.textContent = annualFmt;
-        if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${annualFmt} today which will auto renew at ${annualFmt} annually unless I cancel before my next renewal. I can cancel anytime via my online portal. Prices may change with notice.`;
+        if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${annualFmt} today which will auto renew flat at ${annualFmt} annually unless I cancel before my next renewal. Backed by a 30-day money-back guarantee. I can cancel anytime via my online portal.`;
+      } else if (isSolo) {
+        const soloSavAmt = formatLocalAmount((p?.monthlyAmount ?? 999) * 12 - (p?.soloAnnualAmount ?? 2999));
+        if (productPriceTop) productPriceTop.textContent = soloFmt;
+        if (productPriceSub) productPriceSub.textContent = `per year (${soloMoEq}/mo · 1 device)`;
+        if (productTag) productTag.classList.remove('hidden');
+        if (productTagContent) {
+          productTagContent.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300';
+          productTagContent.innerHTML = `<svg class="w-3 h-3 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M17.707 9.293a1 1 0 010 1.414l-7 7a1 1 0 01-1.414 0l-7-7A.997.997 0 012 10V5a3 3 0 013-3h5c.256 0 .512.098.707.293l7 7zM5 6a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg> Solo 1-Device Annual · Save ${soloSavPct}%`;
+        }
+        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Solo (1-Device Annual)';
+        if (summaryPlanPrice) summaryPlanPrice.textContent = `${soloFmt}/year`;
+        if (savingsSummaryRow) savingsSummaryRow.classList.remove('hidden');
+        if (savingsSummaryLabel) savingsSummaryLabel.textContent = `Solo Annual Savings (Save ${soloSavPct}%)`;
+        if (savingsSummaryAmount) savingsSummaryAmount.textContent = `- ${soloSavAmt}`;
+        if (savingsSummaryNote) savingsSummaryNote.textContent = `1-device Solo license, flat renewal at ${soloFmt}/year (${soloMoEq}/month equivalent).`;
+        if (discountSummaryRow) discountSummaryRow.classList.add('hidden');
+        if (totalTodayText) totalTodayText.textContent = soloFmt;
+        if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${soloFmt} today for a 1-device Solo license which will auto renew flat at ${soloFmt} annually unless I cancel before my next renewal. Backed by a 30-day money-back guarantee. I can cancel anytime via my online portal.`;
+      } else if (isLifetime) {
+        if (productPriceTop) productPriceTop.textContent = lifetimeFmt;
+        if (productPriceSub) productPriceSub.textContent = 'one-time payment · never renews';
+        if (productTag) productTag.classList.remove('hidden');
+        if (productTagContent) {
+          productTagContent.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300';
+          productTagContent.innerHTML = `<svg class="w-3 h-3 text-amber-700 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M17.707 9.293a1 1 0 010 1.414l-7 7a1 1 0 01-1.414 0l-7-7A.997.997 0 012 10V5a3 3 0 013-3h5c.256 0 .512.098.707.293l7 7zM5 6a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg> Lifetime v1.x · Never Renews (5 Devices)`;
+        }
+        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Pro (Lifetime v1.x · 5 Devices)';
+        if (summaryPlanPrice) summaryPlanPrice.textContent = `${lifetimeFmt} once`;
+        if (savingsSummaryRow) savingsSummaryRow.classList.remove('hidden');
+        if (savingsSummaryLabel) savingsSummaryLabel.textContent = 'One-Time Payment';
+        if (savingsSummaryAmount) savingsSummaryAmount.textContent = '0 renewals';
+        if (savingsSummaryNote) savingsSummaryNote.textContent = 'One-time payment — never renews. Covers up to 5 devices for all v1.x releases.';
+        if (discountSummaryRow) discountSummaryRow.classList.add('hidden');
+        if (totalTodayText) totalTodayText.textContent = lifetimeFmt;
+        if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${lifetimeFmt} today as a one-time payment for a lifetime v1.x license (5 devices). This plan never renews and carries no recurring charges. Backed by a 30-day money-back guarantee.`;
       } else if (plan === 'six_month') {
         if (productPriceTop) productPriceTop.textContent = sixFmt;
         if (productPriceSub) productPriceSub.textContent = `every 6 months (${sixMoEq}/mo)`;
@@ -1439,7 +1677,7 @@
           productTagContent.className = 'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold text-teal-800 bg-teal-100 border border-teal-300';
           productTagContent.innerHTML = `<svg class="w-3 h-3 text-teal-600 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M17.707 9.293a1 1 0 010 1.414l-7 7a1 1 0 01-1.414 0l-7-7A.997.997 0 012 10V5a3 3 0 013-3h5c.256 0 .512.098.707.293l7 7zM5 6a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/></svg> Save ${sixSavPct}% vs monthly billing`;
         }
-        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Pro (6-Month Plan)';
+        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Pro (6-Month Plan · 5 Devices)';
         if (summaryPlanPrice) summaryPlanPrice.textContent = `${sixFmt}/6 months`;
         if (savingsSummaryRow) savingsSummaryRow.classList.remove('hidden');
         if (savingsSummaryLabel) savingsSummaryLabel.textContent = `6-Month Plan Savings (Save ${sixSavPct}%)`;
@@ -1447,10 +1685,10 @@
         if (savingsSummaryNote) savingsSummaryNote.textContent = `Billed every 6 months at ${sixFmt} (${sixMoEq}/month equivalent) instead of standard ${sixRegTotal}/6-months.`;
         if (discountSummaryRow) discountSummaryRow.classList.add('hidden');
         if (totalTodayText) totalTodayText.textContent = sixFmt;
-        if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${sixFmt} today which will auto renew at ${sixFmt} every 6 months unless I cancel before my next renewal. I can cancel anytime via my online portal. Prices may change with notice.`;
+        if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${sixFmt} today which will auto renew at ${sixFmt} every 6 months unless I cancel before my next renewal. Backed by a 30-day money-back guarantee. I can cancel anytime via my online portal.`;
       } else {
         if (savingsSummaryRow) savingsSummaryRow.classList.add('hidden');
-        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Pro (Monthly Plan)';
+        if (summaryPlanTitle) summaryPlanTitle.textContent = 'SWEEPR Cleaner Pro (Monthly Plan · 5 Devices)';
 
         if (isDiscountApplied) {
           if (productPriceTop) productPriceTop.textContent = introFmt;
@@ -1463,7 +1701,7 @@
           if (summaryPlanPrice) summaryPlanPrice.textContent = `${monthlyFmt}/month`;
           if (discountSummaryRow) discountSummaryRow.classList.remove('hidden');
           if (totalTodayText) totalTodayText.textContent = introFmt;
-          if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${introFmt} today for my 1st month. My subscription will automatically renew at the standard price of ${monthlyFmt} monthly thereafter unless cancelled. The ${introSavFmt} introductory discount applies to month 1 only and never reduces future ${monthlyFmt} renewals. I can cancel anytime via my online portal.`;
+          if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${introFmt} today for my 1st month. My subscription will automatically renew at the standard price of ${monthlyFmt} monthly thereafter unless cancelled. Backed by a 14-day money-back guarantee. I can cancel anytime via my online portal.`;
         } else {
           if (productPriceTop) productPriceTop.textContent = monthlyFmt;
           if (productPriceSub) productPriceSub.textContent = 'per month';
@@ -1471,7 +1709,7 @@
           if (summaryPlanPrice) summaryPlanPrice.textContent = `${monthlyFmt}/month`;
           if (discountSummaryRow) discountSummaryRow.classList.add('hidden');
           if (totalTodayText) totalTodayText.textContent = monthlyFmt;
-          if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${monthlyFmt} today which will auto renew at ${monthlyFmt} monthly unless I cancel before my next renewal. I can cancel anytime via my online portal. Prices may change with notice.`;
+          if (termsConsentLabel) termsConsentLabel.textContent = `I agree to pay ${monthlyFmt} today which will auto renew at ${monthlyFmt} monthly unless I cancel before my next renewal. Backed by a 14-day money-back guarantee. I can cancel anytime via my online portal.`;
         }
       }
 
@@ -1479,12 +1717,13 @@
       const addonBadge = document.getElementById('batteryAddonPriceBadge');
       const addonSummaryRow = document.getElementById('addonSummaryRow');
       const addonSummaryPrice = document.getElementById('addonSummaryPrice');
-      const addonFormatted = plan === 'annual'
+      const isAnnualInterval = plan === 'annual' || isSolo;
+      const addonFormatted = isAnnualInterval
         ? `${p?.batteryCareAnnualFormatted ?? '£9.99'}/yr (${p?.batteryCareAnnualMonthlyEqFormatted ?? '£0.83'}/mo eq.)`
         : plan === 'six_month'
         ? `${p?.batteryCareSixMonthFormatted ?? '£6.99'}/6mo (${p?.batteryCareSixMonthMonthlyEqFormatted ?? '£1.16'}/mo eq.)`
         : `${p?.batteryCareMonthlyFormatted ?? '£1.99'}/mo`;
-      const addonLineFormatted = plan === 'annual'
+      const addonLineFormatted = isAnnualInterval
         ? `+ ${p?.batteryCareAnnualFormatted ?? '£9.99'}/year`
         : plan === 'six_month'
         ? `+ ${p?.batteryCareSixMonthFormatted ?? '£6.99'}/6 months`
@@ -1497,29 +1736,30 @@
       if (cloudBadge) cloudBadge.textContent = `+ ${addonFormatted}`;
       if (cloudSummaryPrice) cloudSummaryPrice.textContent = addonLineFormatted;
 
-      if (isBatteryAddonSelected) {
+      if (!isLifetime && isBatteryAddonSelected) {
         if (addonSummaryRow) addonSummaryRow.classList.remove('hidden');
       } else {
         if (addonSummaryRow) addonSummaryRow.classList.add('hidden');
       }
-      if (isCloudVaultAddonSelected) {
+      if (!isLifetime && isCloudVaultAddonSelected) {
         if (cloudSummaryRow) cloudSummaryRow.classList.remove('hidden');
       } else {
         if (cloudSummaryRow) cloudSummaryRow.classList.add('hidden');
       }
-      if (isBatteryAddonSelected || isCloudVaultAddonSelected) {
+      if (!isLifetime && (isBatteryAddonSelected || isCloudVaultAddonSelected)) {
         const combinedTodayFormatted = formatLocalAmount(getAmountTodayPence());
         if (totalTodayText) totalTodayText.textContent = combinedTodayFormatted;
         if (termsConsentLabel) {
-          if (plan === 'annual') {
-            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today which will auto renew at ${combinedTodayFormatted} annually unless I cancel before my next renewal. I can cancel anytime via my online portal. Prices may change with notice.`;
+          if (plan === 'annual' || isSolo) {
+            const devPhrase = isSolo ? '1-device Solo license' : '5-device Pro license';
+            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today for my ${devPhrase} which will auto renew at ${combinedTodayFormatted} annually unless I cancel before my next renewal. Backed by a 30-day money-back guarantee.`;
           } else if (plan === 'six_month') {
-            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today which will auto renew at ${combinedTodayFormatted} every 6 months unless I cancel before my next renewal. I can cancel anytime via my online portal. Prices may change with notice.`;
+            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today which will auto renew at ${combinedTodayFormatted} every 6 months unless I cancel before my next renewal. Backed by a 30-day money-back guarantee.`;
           } else if (isDiscountApplied) {
             const regularMoTotal = formatLocalAmount((p?.monthlyAmount ?? 999) + (isBatteryAddonSelected ? getBatteryAddonPence('monthly') : 0) + (isCloudVaultAddonSelected ? getBatteryAddonPence('monthly') : 0));
-            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today for my 1st month. My subscription will automatically renew at the standard price of ${regularMoTotal} monthly thereafter unless cancelled. I can cancel anytime via my online portal.`;
+            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today for my 1st month. My subscription will automatically renew at the standard price of ${regularMoTotal} monthly thereafter unless cancelled. Backed by a 14-day money-back guarantee.`;
           } else {
-            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today which will auto renew at ${combinedTodayFormatted} monthly unless I cancel before my next renewal. I can cancel anytime via my online portal. Prices may change with notice.`;
+            termsConsentLabel.textContent = `I agree to pay ${combinedTodayFormatted} today which will auto renew at ${combinedTodayFormatted} monthly unless I cancel before my next renewal. Backed by a 14-day money-back guarantee.`;
           }
         }
       }
@@ -1528,7 +1768,15 @@
         const couponDiscountFmt = formatLocalAmount(getCouponDiscountPence(plan));
         const finalTodayFmt = formatLocalAmount(getAmountTodayPence());
         const regularRenewalFmt = formatLocalAmount(getSubtotalBeforeCouponPence(plan));
-        const basePlanMinor = plan === 'annual' ? (p?.annualAmount ?? 4999) : plan === 'six_month' ? (p?.sixMonthAmount ?? 3899) : (p?.monthlyAmount ?? 999);
+        const basePlanMinor = plan === 'annual'
+          ? (p?.annualAmount ?? 4999)
+          : isSolo
+          ? (p?.soloAnnualAmount ?? 2999)
+          : isLifetime
+          ? (p?.lifetimeAmount ?? 7999)
+          : plan === 'six_month'
+          ? (p?.sixMonthAmount ?? 3899)
+          : (p?.monthlyAmount ?? 999);
         const discountedBasePlanFmt = formatLocalAmount(Math.max(0, basePlanMinor - Math.round(basePlanMinor * (activeCouponPct / 100))));
         if (productPriceTop) productPriceTop.textContent = discountedBasePlanFmt;
         if (productTag) productTag.classList.remove('hidden');
@@ -1543,8 +1791,12 @@
         if (discountNoteText) discountNoteText.textContent = `Promo code ${activeCoupon} (${activeCouponPct}% off) applied to today's total.`;
         if (totalTodayText) totalTodayText.textContent = finalTodayFmt;
         if (termsConsentLabel) {
-          const cycleWord = plan === 'annual' ? 'annually' : plan === 'six_month' ? 'every 6 months' : 'monthly';
-          termsConsentLabel.textContent = `I agree to pay ${finalTodayFmt} today (with ${activeCouponPct}% promo code ${activeCoupon} applied) which will auto renew at ${regularRenewalFmt} ${cycleWord} unless I cancel before my next renewal. I can cancel anytime via my online portal. Prices may change with notice.`;
+          if (isLifetime) {
+            termsConsentLabel.textContent = `I agree to pay ${finalTodayFmt} today (with ${activeCouponPct}% promo code ${activeCoupon} applied) as a one-time payment for a lifetime v1.x license (5 devices). This plan never renews. Backed by a 30-day money-back guarantee.`;
+          } else {
+            const cycleWord = (plan === 'annual' || isSolo) ? 'annually' : plan === 'six_month' ? 'every 6 months' : 'monthly';
+            termsConsentLabel.textContent = `I agree to pay ${finalTodayFmt} today (with ${activeCouponPct}% promo code ${activeCoupon} applied) which will auto renew flat at ${regularRenewalFmt} ${cycleWord} unless I cancel before my next renewal. Backed by a ${refundDays}-day money-back guarantee.`;
+          }
         }
       }
 
@@ -1557,6 +1809,10 @@
       if (mobileStickyPlan) {
         mobileStickyPlan.textContent = plan === 'annual'
           ? 'SWEEPR Pro · Annual Plan'
+          : isSolo
+          ? 'SWEEPR Solo · 1-Device Annual'
+          : isLifetime
+          ? 'SWEEPR Pro · Lifetime v1.x'
           : plan === 'six_month'
           ? 'SWEEPR Pro · 6-Month Plan'
           : 'SWEEPR Pro · Monthly Plan';
@@ -1564,6 +1820,10 @@
       if (mobileStickySave) {
         mobileStickySave.textContent = plan === 'annual'
           ? `Most Popular — Save ${annualSavPct}%`
+          : isSolo
+          ? '1 Device · Flat Renewal'
+          : isLifetime
+          ? 'One-Time · Never Renews'
           : plan === 'six_month'
           ? `Smart 6-Month — Save ${sixSavPct}%`
           : isDiscountApplied
@@ -1574,6 +1834,9 @@
       const o2MobAnnualBadge = document.getElementById('o2MobileAnnualSaveBadge');
       const o2MobAnnualPerMo = document.getElementById('o2MobileAnnualPerMo');
       const o2MobAnnual = document.getElementById('o2MobileAnnualPrice');
+      const o2MobSoloPerMo = document.getElementById('o2MobileSoloPerMo');
+      const o2MobSolo = document.getElementById('o2MobileSoloPrice');
+      const o2MobLife = document.getElementById('o2MobileLifetimePrice');
       const o2MobSixBadge = document.getElementById('o2MobileSixSaveBadge');
       const o2MobSixPerMo = document.getElementById('o2MobileSixPerMo');
       const o2MobSix = document.getElementById('o2MobileSixMonthPrice');
@@ -1585,12 +1848,15 @@
       if (o2MobAnnualBadge) o2MobAnnualBadge.textContent = `Most Popular — Save ${annualSavPct}%`;
       if (o2MobAnnualPerMo) o2MobAnnualPerMo.textContent = `${annualMoEq}/mo`;
       if (o2MobAnnual) o2MobAnnual.innerHTML = `<span class="line-through opacity-60">${annualRegTotal}</span> · ${annualFmt} / year`;
+      if (o2MobSoloPerMo) o2MobSoloPerMo.textContent = `${soloMoEq}/mo`;
+      if (o2MobSolo) o2MobSolo.textContent = `${soloFmt} / year · 1 PC or Mac`;
+      if (o2MobLife) o2MobLife.textContent = `${lifetimeFmt} once`;
       if (o2MobSixBadge) o2MobSixBadge.textContent = `Smart 6-Month — Save ${sixSavPct}%`;
       if (o2MobSixPerMo) o2MobSixPerMo.textContent = `${sixMoEq}/mo`;
       if (o2MobSix) o2MobSix.innerHTML = `<span class="line-through opacity-60">${sixRegTotal}</span> · ${sixFmt} / 6 months`;
       if (o2MobMonthlyPerMo) o2MobMonthlyPerMo.textContent = isDiscountApplied && plan === 'monthly' ? `${introFmt}/1st mo` : `${monthlyFmt}/mo`;
       if (o2MobMonthly) o2MobMonthly.textContent = `Billed ${monthlyFmt} / month`;
-      const shortAddonFmt = plan === 'annual'
+      const shortAddonFmt = isAnnualInterval
         ? `+${p?.batteryCareAnnualFormatted ?? '£9.99'}/yr`
         : plan === 'six_month'
         ? `+${p?.batteryCareSixMonthFormatted ?? '£6.99'}/6mo`
@@ -2083,11 +2349,27 @@
         planParam === 'intro' ||
         variantParam === 'B';
 
+      if (activeCoupon) {
+        const inputEl = document.getElementById('promoCodeInput');
+        const statusEl = document.getElementById('promoCodeStatus');
+        if (inputEl) inputEl.value = activeCoupon;
+        if (statusEl) {
+          statusEl.textContent = `✓ Promo code ${activeCoupon} (${activeCouponPct}% off) applied!`;
+          statusEl.className = 'text-[11px] font-semibold text-[#0d6847]';
+          statusEl.classList.remove('hidden');
+        }
+      }
+
+      const normEffPlan = String(effectivePlan || '').trim().toLowerCase();
       if (explicitIntro || (!planParam && restoredDraft && restoredDraft.isDiscountApplied)) {
         activateDiscountOffer(false);
-      } else if (effectivePlan === 'six_month' || effectivePlan === '6month' || effectivePlan === 'sixmonth') {
+      } else if (normEffPlan === 'solo_annual' || normEffPlan === 'solo' || normEffPlan === 'solo-annual') {
+        selectOrderPlan('solo_annual');
+      } else if (normEffPlan === 'lifetime' || normEffPlan === 'one_time') {
+        selectOrderPlan('lifetime');
+      } else if (normEffPlan === 'six_month' || normEffPlan === '6month' || normEffPlan === 'sixmonth') {
         selectOrderPlan('six_month');
-      } else if (effectivePlan === 'monthly') {
+      } else if (normEffPlan === 'monthly') {
         selectOrderPlan('monthly');
       } else {
         // Default to Annual Plan (£49.99/year — £4.16/mo, Save 58%) with "Most Popular / Best Value" badge
@@ -2268,7 +2550,11 @@
         const firstUnchecked = !termsConsent?.checked ? termsConsent : legalConsent;
         firstUnchecked?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         firstUnchecked?.focus();
-        showError('Please agree to both the recurring subscription terms and our Terms, Privacy & Refund Policies before completing your order.');
+        showError(
+          selectedPlan === 'lifetime'
+            ? 'Please agree to both the one-time Lifetime license terms and our Terms, Privacy & Refund Policies before completing your order.'
+            : 'Please agree to both the recurring subscription terms and our Terms, Privacy & Refund Policies before completing your order.'
+        );
         return false;
       }
       return true;
@@ -2398,6 +2684,10 @@
           total: {
             label: selectedPlan === 'annual'
               ? 'SWEEPR Cleaner Pro (Annual)'
+              : selectedPlan === 'solo_annual'
+              ? 'SWEEPR Cleaner Solo (1-Device Annual)'
+              : selectedPlan === 'lifetime'
+              ? 'SWEEPR Cleaner Pro (Lifetime v1.x)'
               : selectedPlan === 'six_month'
               ? 'SWEEPR Cleaner Pro (6-Month)'
               : 'SWEEPR Cleaner Pro Subscription',

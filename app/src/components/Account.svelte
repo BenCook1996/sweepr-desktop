@@ -20,6 +20,7 @@
   } from "../lib/api";
   import { formatBytes } from "../lib/format";
   import { lang, setLang, LANGUAGES, t, type Lang } from "../lib/i18n";
+  import { createMonotonicSeq } from "../lib/ui-guards";
 
   let {
     license,
@@ -67,15 +68,19 @@
   let installingUpdate = $state(false);
 
   // Scan Exclusions
+  const exclusionsGuard = createMonotonicSeq();
   let exclusions = $state<string[]>([]);
   let newExclusionPath = $state("");
+  let exclusionsBusy = $state(false);
 
   // Privacy (Zero-Telemetry / Offline Mode) & 7-Day Quarantine Budget
   let telemetryEnabled = $state(false);
   const zeroTelemetryMode = $derived(!telemetryEnabled);
   let quarantineBudgetBytes = $state(QUARANTINE_DEFAULT_BUDGET_BYTES);
   const quarantineBudgetGb = $derived(
-    Math.min(10, Math.max(2, Math.round(quarantineBudgetBytes / (1024 * 1024 * 1024))))
+    quarantineBudgetBytes === 0
+      ? 0
+      : Math.min(10, Math.max(2, Math.round(quarantineBudgetBytes / (1024 * 1024 * 1024))))
   );
   let quarantineStatus = $state<QuarantineStatus | null>(null);
   let savingPrefs = $state(false);
@@ -85,11 +90,12 @@
     if (preferences && !prefsInitialized) {
       telemetryEnabled = Boolean(preferences.telemetry_enabled);
       quarantineBudgetBytes =
-        preferences.quarantine_budget_bytes || QUARANTINE_DEFAULT_BUDGET_BYTES;
+        preferences.quarantine_budget_bytes ?? QUARANTINE_DEFAULT_BUDGET_BYTES;
     }
   });
 
   async function setZeroTelemetryMode(enableZeroTelemetry: boolean) {
+    if (savingPrefs) return;
     const nextTelemetryEnabled = !enableZeroTelemetry;
     const prev = telemetryEnabled;
     telemetryEnabled = nextTelemetryEnabled;
@@ -108,6 +114,7 @@
   }
 
   async function setQuarantineBudgetGb(gb: number) {
+    if (savingPrefs) return;
     const clampedGb = Math.min(10, Math.max(2, Math.round(gb)));
     const nextBytes = Math.min(
       QUARANTINE_MAX_BUDGET_BYTES,
@@ -131,35 +138,57 @@
   }
 
   async function addScanExclusion() {
+    if (exclusionsBusy) return;
     const p = newExclusionPath.trim();
     if (!p) return;
+    const seq = exclusionsGuard.next();
+    exclusionsBusy = true;
     error = null;
     try {
-      exclusions = await api.addExclusion(p);
+      const updated = await api.addExclusion(p);
+      if (!exclusionsGuard.isCurrent(seq)) return;
+      exclusions = updated;
       newExclusionPath = "";
     } catch (e) {
       error = errorMessage(e);
+    } finally {
+      exclusionsBusy = false;
     }
   }
 
   async function pickExclusionFolder() {
+    if (exclusionsBusy) return;
+    const seq = exclusionsGuard.next();
+    exclusionsBusy = true;
     error = null;
     try {
       const picked = await api.pickFolder();
+      if (!exclusionsGuard.isCurrent(seq)) return;
       if (picked) {
-        exclusions = await api.addExclusion(picked);
+        const updated = await api.addExclusion(picked);
+        if (!exclusionsGuard.isCurrent(seq)) return;
+        exclusions = updated;
       }
     } catch (e) {
       error = errorMessage(e);
+    } finally {
+      exclusionsBusy = false;
     }
   }
 
   async function removeScanExclusion(path: string) {
+    if (exclusionsBusy) return;
+    const seq = exclusionsGuard.next();
+    exclusionsBusy = true;
     error = null;
     try {
-      exclusions = await api.removeExclusion(path);
+      const updated = await api.removeExclusion(path);
+      if (!exclusionsGuard.isCurrent(seq)) return;
+      exclusions = updated;
     } catch (e) {
       error = errorMessage(e);
+    } finally {
+      exclusionsBusy = false;
     }
   }
 
@@ -247,7 +276,7 @@
         prefsInitialized = true;
         telemetryEnabled = Boolean(prefs.telemetry_enabled);
         quarantineBudgetBytes =
-          prefs.quarantine_budget_bytes || QUARANTINE_DEFAULT_BUDGET_BYTES;
+          prefs.quarantine_budget_bytes ?? QUARANTINE_DEFAULT_BUDGET_BYTES;
         onPreferencesChange?.(prefs);
         if (prefs.telemetry_enabled) {
           api
@@ -261,9 +290,14 @@
       .getQuarantineStatus()
       .then((qs) => (quarantineStatus = qs))
       .catch(() => {});
+    const exSeq = exclusionsGuard.next();
     api
       .listExclusions()
-      .then((ex) => (exclusions = ex))
+      .then((ex) => {
+        if (exclusionsGuard.isCurrent(exSeq)) {
+          exclusions = ex;
+        }
+      })
       .catch(() => {});
   });
 
@@ -436,7 +470,11 @@
           </button>
           <button class="ghost small-btn" disabled={busy} onclick={refresh}>Refresh</button>
         </div>
-        {#if expiry}
+        {#if license.plan === "lifetime"}
+          <div class="muted small">Lifetime v1.x · Never expires · Clean up to 5 devices (log in at sweeprcleaner.com/dashboard to activate another device via QR code)</div>
+        {:else if expiry && license.plan === "solo_annual"}
+          <div class="muted small">Renews {expiry} · 1-device Solo license (manage or unlink your device at sweeprcleaner.com/dashboard)</div>
+        {:else if expiry}
           <div class="muted small">Renews {expiry} · Clean up to 5 devices (log in at sweeprcleaner.com/dashboard to activate another device via QR code)</div>
         {/if}
       {:else}
@@ -643,7 +681,7 @@
       <div class="card box">
         <div class="row" style="justify-content: space-between; gap: 8px; flex-wrap: wrap;">
           <strong>7-Day Undo Quarantine Budget</strong>
-          <span class="badge free">{quarantineBudgetGb} GB limit</span>
+          <span class="badge free">{quarantineBudgetGb === 0 ? "Disabled (OS Recycle Bin)" : `${quarantineBudgetGb} GB limit`}</span>
         </div>
         <div class="row" style="gap: 8px; align-items: center;">
           <input
@@ -688,24 +726,25 @@
       <div class="card box">
         <div class="row" style="justify-content: space-between;">
           <strong>Scan Exclusions ({exclusions.length})</strong>
-          <button class="ghost small-btn" onclick={pickExclusionFolder}>+ Browse Folder</button>
+          <button class="ghost small-btn" disabled={exclusionsBusy} onclick={pickExclusionFolder}>+ Browse Folder</button>
         </div>
         <div class="row" style="gap: 8px; flex-wrap: wrap;">
           <input
             type="text"
             bind:value={newExclusionPath}
             placeholder="Path or folder to skip during scans"
+            disabled={exclusionsBusy}
             style="flex: 1; min-width: 180px; padding: 7px 12px; border-radius: 9999px; border: 1px solid var(--border); font-size: 12.5px;"
-            onkeydown={(e) => e.key === "Enter" && addScanExclusion()}
+            onkeydown={(e) => e.key === "Enter" && !exclusionsBusy && addScanExclusion()}
           />
-          <button class="primary small-btn" onclick={addScanExclusion}>Add</button>
+          <button class="primary small-btn" disabled={exclusionsBusy} onclick={addScanExclusion}>Add</button>
         </div>
         {#if exclusions.length > 0}
           <div style="display: flex; flex-direction: column; gap: 6px; max-height: 120px; overflow-y: auto;">
             {#each exclusions as ex (ex)}
               <div class="row" style="justify-content: space-between; padding: 4px 10px; border-radius: 8px; background: var(--panel-2); font-size: 12px;">
                 <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{ex}</span>
-                <button class="ghost small-btn" style="padding: 2px 8px;" onclick={() => removeScanExclusion(ex)}>×</button>
+                <button class="ghost small-btn" style="padding: 2px 8px;" disabled={exclusionsBusy} onclick={() => removeScanExclusion(ex)}>×</button>
               </div>
             {/each}
           </div>

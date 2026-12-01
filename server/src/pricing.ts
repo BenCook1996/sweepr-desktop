@@ -2,6 +2,177 @@ import { isIP } from "node:net";
 import type { Context } from "hono";
 import { getConnInfo } from "@hono/node-server/conninfo";
 
+export type PlanId =
+  | "monthly"
+  | "six_month"
+  | "annual"
+  | "solo_annual"
+  | "lifetime"
+  | "team_10"
+  | "team_25"
+  | "team_100";
+
+export interface PlanMetadata {
+  id: PlanId;
+  name: string;
+  maxDevices: number;
+  billingInterval: "month" | "6 months" | "year" | "one_time";
+  stripeMode: "subscription" | "payment";
+  refundWindowDays: 14 | 30;
+  isRecurring: boolean;
+  unitAmount: number;
+  formatted: string;
+}
+
+export function resolveCanonicalPlanId(raw: unknown): PlanId | null {
+  const s = String(raw ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+  if (!s) return null;
+  if (
+    s === "team_100" ||
+    s === "team-100" ||
+    s === "team100" ||
+    s === "team 100" ||
+    s === "team 100-seat" ||
+    s === "team-100-seat" ||
+    s === "team_100_seat" ||
+    s === "team 100 seat" ||
+    s === "team 100 seats" ||
+    s === "100-seat" ||
+    s === "100 seat" ||
+    s === "100 seats" ||
+    s === "enterprise"
+  ) {
+    return "team_100";
+  }
+  if (
+    s === "team_25" ||
+    s === "team-25" ||
+    s === "team25" ||
+    s === "team 25" ||
+    s === "team 25-seat" ||
+    s === "team-25-seat" ||
+    s === "team_25_seat" ||
+    s === "team 25 seat" ||
+    s === "team 25 seats" ||
+    s === "25-seat" ||
+    s === "25 seat" ||
+    s === "25 seats"
+  ) {
+    return "team_25";
+  }
+  if (
+    s === "team_10" ||
+    s === "team-10" ||
+    s === "team10" ||
+    s === "team 10" ||
+    s === "team 10-seat" ||
+    s === "team-10-seat" ||
+    s === "team_10_seat" ||
+    s === "team 10 seat" ||
+    s === "team 10 seats" ||
+    s === "10-seat" ||
+    s === "10 seat" ||
+    s === "10 seats"
+  ) {
+    return "team_10";
+  }
+  if (
+    s === "solo_annual" ||
+    s === "solo" ||
+    s === "solo-annual" ||
+    s === "soloannual" ||
+    s === "solo annual" ||
+    s === "solo (1-device annual)" ||
+    s === "1-device annual" ||
+    s === "1 device annual"
+  ) {
+    return "solo_annual";
+  }
+  if (
+    s === "lifetime" ||
+    s === "one_time" ||
+    s === "onetime" ||
+    s === "one-time" ||
+    s === "one time" ||
+    s === "lifetime v1.x"
+  ) {
+    return "lifetime";
+  }
+  if (
+    s === "six_month" ||
+    s === "6month" ||
+    s === "sixmonth" ||
+    s === "6-month" ||
+    s === "six-month" ||
+    s === "six month" ||
+    s === "6 month" ||
+    s === "6 months" ||
+    s === "six months"
+  ) {
+    return "six_month";
+  }
+  if (s === "annual" || s === "year" || s === "yearly") {
+    return "annual";
+  }
+  if (s === "monthly" || s === "month") {
+    return "monthly";
+  }
+  return null;
+}
+
+export function normalizePlanId(raw: unknown, defaultPlan: PlanId = "monthly"): PlanId {
+  return resolveCanonicalPlanId(raw) ?? defaultPlan;
+}
+
+export function getMaxDevicesForPlan(plan: string | null | undefined, defaultMax = 5): number {
+  const norm = String(plan ?? "").trim().toLowerCase();
+  if (norm === "giveaway_6m") {
+    return 1;
+  }
+  const canonical = resolveCanonicalPlanId(norm);
+  if (canonical === "team_10") {
+    return 10;
+  }
+  if (canonical === "team_25") {
+    return 25;
+  }
+  if (canonical === "team_100") {
+    return 100;
+  }
+  if (canonical === "solo_annual") {
+    return 1;
+  }
+  return Math.max(1, defaultMax || 5);
+}
+
+export function isTeamPlanId(plan: string | null | undefined): boolean {
+  const canonical = resolveCanonicalPlanId(plan);
+  return canonical === "team_10" || canonical === "team_25" || canonical === "team_100";
+}
+
+export function formatPlanDisplayLabel(raw: unknown, fallback = "Pro"): string {
+  const canonical = resolveCanonicalPlanId(raw);
+  if (canonical === "lifetime") return "Lifetime";
+  if (canonical === "solo_annual") return "Solo Annual";
+  if (canonical === "team_10") return "Team 10-Seat";
+  if (canonical === "team_25") return "Team 25-Seat";
+  if (canonical === "team_100") return "Team 100-Seat";
+  if (canonical === "six_month") return "6-Month";
+  if (canonical === "annual") return "Annual";
+  return fallback;
+}
+
+export function getPlanDetails(
+  planId: PlanId | string | null | undefined,
+  localizedPricing: LocalizedPlanPricing
+): PlanMetadata {
+  const id = normalizePlanId(planId);
+  return localizedPricing.plans[id];
+}
+
 export interface RawCurrencyTier {
   currency: string;
   currencyCode: string;
@@ -9,6 +180,11 @@ export interface RawCurrencyTier {
   symbolPosition: "prefix" | "suffix";
   zeroDecimal: boolean;
   annualAmount: number;
+  soloAnnualAmount: number;
+  lifetimeAmount: number;
+  team10Amount: number;
+  team25Amount: number;
+  team100Amount: number;
   sixMonthAmount: number;
   monthlyAmount: number;
   introMonthlyAmount: number;
@@ -32,6 +208,21 @@ export interface LocalizedPlanPricing {
   annualRegularTotalFormatted: string;
   annualSavingsAmountFormatted: string;
   annualSavingsPercent: number;
+  soloAnnualAmount: number;
+  soloAnnualFormatted: string;
+  soloAnnualMonthlyEqFormatted: string;
+  soloAnnualSavingsPercent: number;
+  lifetimeAmount: number;
+  lifetimeFormatted: string;
+  team10Amount: number;
+  team10Formatted: string;
+  team10PerSeatFormatted: string;
+  team25Amount: number;
+  team25Formatted: string;
+  team25PerSeatFormatted: string;
+  team100Amount: number;
+  team100Formatted: string;
+  team100PerSeatFormatted: string;
   sixMonthAmount: number;
   sixMonthFormatted: string;
   sixMonthMonthlyEqFormatted: string;
@@ -60,6 +251,7 @@ export interface LocalizedPlanPricing {
   cloudVaultSixMonthMonthlyEqFormatted: string;
   cloudVaultMonthlyAmount: number;
   cloudVaultMonthlyFormatted: string;
+  plans: Record<PlanId, PlanMetadata>;
 }
 
 export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
@@ -70,6 +262,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 6499,
+    soloAnnualAmount: 3999,
+    lifetimeAmount: 9999,
+    team10Amount: 12999,
+    team25Amount: 25999,
+    team100Amount: 79999,
     sixMonthAmount: 4799,
     monthlyAmount: 1199,
     introMonthlyAmount: 199,
@@ -84,6 +281,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 4999,
+    soloAnnualAmount: 2999,
+    lifetimeAmount: 7999,
+    team10Amount: 9999,
+    team25Amount: 19999,
+    team100Amount: 59999,
     sixMonthAmount: 3899,
     monthlyAmount: 999,
     introMonthlyAmount: 199,
@@ -98,6 +300,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 5999,
+    soloAnnualAmount: 3599,
+    lifetimeAmount: 8999,
+    team10Amount: 11999,
+    team25Amount: 23999,
+    team100Amount: 71999,
     sixMonthAmount: 4499,
     monthlyAmount: 1099,
     introMonthlyAmount: 199,
@@ -112,6 +319,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 8999,
+    soloAnnualAmount: 5499,
+    lifetimeAmount: 13999,
+    team10Amount: 17999,
+    team25Amount: 35999,
+    team100Amount: 107999,
     sixMonthAmount: 6499,
     monthlyAmount: 1599,
     introMonthlyAmount: 299,
@@ -126,6 +338,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 9999,
+    soloAnnualAmount: 5999,
+    lifetimeAmount: 15999,
+    team10Amount: 19999,
+    team25Amount: 39999,
+    team100Amount: 119999,
     sixMonthAmount: 7499,
     monthlyAmount: 1799,
     introMonthlyAmount: 299,
@@ -140,6 +357,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 10999,
+    soloAnnualAmount: 6499,
+    lifetimeAmount: 16999,
+    team10Amount: 21999,
+    team25Amount: 43999,
+    team100Amount: 131999,
     sixMonthAmount: 7999,
     monthlyAmount: 1999,
     introMonthlyAmount: 299,
@@ -154,6 +376,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 5999,
+    soloAnnualAmount: 3599,
+    lifetimeAmount: 8999,
+    team10Amount: 11999,
+    team25Amount: 23999,
+    team100Amount: 71999,
     sixMonthAmount: 4499,
     monthlyAmount: 1099,
     introMonthlyAmount: 199,
@@ -168,6 +395,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "suffix",
     zeroDecimal: false,
     annualAmount: 69999,
+    soloAnnualAmount: 41999,
+    lifetimeAmount: 109999,
+    team10Amount: 139999,
+    team25Amount: 279999,
+    team100Amount: 839999,
     sixMonthAmount: 51999,
     monthlyAmount: 12999,
     introMonthlyAmount: 1999,
@@ -182,6 +414,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "suffix",
     zeroDecimal: false,
     annualAmount: 69999,
+    soloAnnualAmount: 41999,
+    lifetimeAmount: 109999,
+    team10Amount: 139999,
+    team25Amount: 279999,
+    team100Amount: 839999,
     sixMonthAmount: 51999,
     monthlyAmount: 12999,
     introMonthlyAmount: 1999,
@@ -196,6 +433,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "suffix",
     zeroDecimal: false,
     annualAmount: 44999,
+    soloAnnualAmount: 26999,
+    lifetimeAmount: 69999,
+    team10Amount: 89999,
+    team25Amount: 179999,
+    team100Amount: 539999,
     sixMonthAmount: 32999,
     monthlyAmount: 8499,
     introMonthlyAmount: 1499,
@@ -210,6 +452,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "suffix",
     zeroDecimal: false,
     annualAmount: 25999,
+    soloAnnualAmount: 15999,
+    lifetimeAmount: 39999,
+    team10Amount: 51999,
+    team25Amount: 103999,
+    team100Amount: 311999,
     sixMonthAmount: 18999,
     monthlyAmount: 4799,
     introMonthlyAmount: 799,
@@ -224,6 +471,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "suffix",
     zeroDecimal: false,
     annualAmount: 149999,
+    soloAnnualAmount: 89999,
+    lifetimeAmount: 239999,
+    team10Amount: 299999,
+    team25Amount: 599999,
+    team100Amount: 1799999,
     sixMonthAmount: 109999,
     monthlyAmount: 27999,
     introMonthlyAmount: 4999,
@@ -238,6 +490,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "suffix",
     zeroDecimal: false,
     annualAmount: 29999,
+    soloAnnualAmount: 17999,
+    lifetimeAmount: 46999,
+    team10Amount: 59999,
+    team25Amount: 119999,
+    team100Amount: 359999,
     sixMonthAmount: 21999,
     monthlyAmount: 5499,
     introMonthlyAmount: 999,
@@ -252,6 +509,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "suffix",
     zeroDecimal: false,
     annualAmount: 11999,
+    soloAnnualAmount: 6999,
+    lifetimeAmount: 18999,
+    team10Amount: 23999,
+    team25Amount: 47999,
+    team100Amount: 143999,
     sixMonthAmount: 8999,
     monthlyAmount: 2199,
     introMonthlyAmount: 399,
@@ -266,6 +528,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 219999,
+    soloAnnualAmount: 129999,
+    lifetimeAmount: 349999,
+    team10Amount: 439999,
+    team25Amount: 879999,
+    team100Amount: 2639999,
     sixMonthAmount: 164999,
     monthlyAmount: 39999,
     introMonthlyAmount: 6999,
@@ -280,6 +547,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: true,
     annualAmount: 9980,
+    soloAnnualAmount: 5980,
+    lifetimeAmount: 15800,
+    team10Amount: 19800,
+    team25Amount: 39800,
+    team100Amount: 119800,
     sixMonthAmount: 7480,
     monthlyAmount: 1880,
     introMonthlyAmount: 290,
@@ -294,6 +566,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: true,
     annualAmount: 89900,
+    soloAnnualAmount: 54900,
+    lifetimeAmount: 139000,
+    team10Amount: 179000,
+    team25Amount: 359000,
+    team100Amount: 1090000,
     sixMonthAmount: 65900,
     monthlyAmount: 16900,
     introMonthlyAmount: 2900,
@@ -308,6 +585,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 8499,
+    soloAnnualAmount: 4999,
+    lifetimeAmount: 13499,
+    team10Amount: 16999,
+    team25Amount: 33999,
+    team100Amount: 101999,
     sixMonthAmount: 6299,
     monthlyAmount: 1599,
     introMonthlyAmount: 299,
@@ -322,6 +604,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 49999,
+    soloAnnualAmount: 29999,
+    lifetimeAmount: 79999,
+    team10Amount: 99999,
+    team25Amount: 199999,
+    team100Amount: 599999,
     sixMonthAmount: 36999,
     monthlyAmount: 9499,
     introMonthlyAmount: 1599,
@@ -336,6 +623,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 209999,
+    soloAnnualAmount: 124999,
+    lifetimeAmount: 329999,
+    team10Amount: 419999,
+    team25Amount: 839999,
+    team100Amount: 2519999,
     sixMonthAmount: 154999,
     monthlyAmount: 38999,
     introMonthlyAmount: 6499,
@@ -350,6 +642,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 549999,
+    soloAnnualAmount: 329999,
+    lifetimeAmount: 849999,
+    team10Amount: 1099999,
+    team25Amount: 2199999,
+    team100Amount: 6599999,
     sixMonthAmount: 399999,
     monthlyAmount: 99999,
     introMonthlyAmount: 16999,
@@ -364,6 +661,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 34999,
+    soloAnnualAmount: 20999,
+    lifetimeAmount: 54999,
+    team10Amount: 69999,
+    team25Amount: 139999,
+    team100Amount: 419999,
     sixMonthAmount: 25999,
     monthlyAmount: 6499,
     introMonthlyAmount: 999,
@@ -378,6 +680,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 129999,
+    soloAnnualAmount: 77999,
+    lifetimeAmount: 199999,
+    team10Amount: 259999,
+    team25Amount: 519999,
+    team100Amount: 1559999,
     sixMonthAmount: 94999,
     monthlyAmount: 23999,
     introMonthlyAmount: 3999,
@@ -392,6 +699,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 114999,
+    soloAnnualAmount: 68999,
+    lifetimeAmount: 179999,
+    team10Amount: 229999,
+    team25Amount: 459999,
+    team100Amount: 1379999,
     sixMonthAmount: 84999,
     monthlyAmount: 20999,
     introMonthlyAmount: 3499,
@@ -406,6 +718,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 23999,
+    soloAnnualAmount: 14499,
+    lifetimeAmount: 37999,
+    team10Amount: 47999,
+    team25Amount: 95999,
+    team100Amount: 287999,
     sixMonthAmount: 17999,
     monthlyAmount: 4499,
     introMonthlyAmount: 799,
@@ -420,6 +737,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 24499,
+    soloAnnualAmount: 14499,
+    lifetimeAmount: 37999,
+    team10Amount: 48999,
+    team25Amount: 97999,
+    team100Amount: 293999,
     sixMonthAmount: 17999,
     monthlyAmount: 4499,
     introMonthlyAmount: 799,
@@ -434,6 +756,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 24499,
+    soloAnnualAmount: 14499,
+    lifetimeAmount: 37999,
+    team10Amount: 48999,
+    team25Amount: 97999,
+    team100Amount: 293999,
     sixMonthAmount: 17999,
     monthlyAmount: 4499,
     introMonthlyAmount: 799,
@@ -448,6 +775,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 27999,
+    soloAnnualAmount: 16999,
+    lifetimeAmount: 43999,
+    team10Amount: 55999,
+    team25Amount: 111999,
+    team100Amount: 335999,
     sixMonthAmount: 20999,
     monthlyAmount: 5199,
     introMonthlyAmount: 899,
@@ -462,6 +794,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 219999,
+    soloAnnualAmount: 129999,
+    lifetimeAmount: 349999,
+    team10Amount: 439999,
+    team25Amount: 879999,
+    team100Amount: 2639999,
     sixMonthAmount: 159999,
     monthlyAmount: 39999,
     introMonthlyAmount: 6999,
@@ -476,6 +813,11 @@ export const PRICING_BY_CURRENCY: Record<string, RawCurrencyTier> = {
     symbolPosition: "prefix",
     zeroDecimal: false,
     annualAmount: 369999,
+    soloAnnualAmount: 219999,
+    lifetimeAmount: 579999,
+    team10Amount: 739999,
+    team25Amount: 1479999,
+    team100Amount: 4439999,
     sixMonthAmount: 274999,
     monthlyAmount: 68999,
     introMonthlyAmount: 11999,
@@ -610,18 +952,17 @@ export function getPricingForCountryOrCurrency(
   const language = COUNTRY_TO_LANG[normCountry] || "en";
   const countryFlag = countryCodeToFlag(normCountry);
 
-  const annualMonthlyEq = tier.zeroDecimal
-    ? Math.floor(tier.annualAmount / 12)
-    : Math.floor(tier.annualAmount / 12);
+  const annualMonthlyEq = Math.floor(tier.annualAmount / 12);
   const annualRegularTotal = tier.monthlyAmount * 12;
   const annualSavingsAmount = annualRegularTotal - tier.annualAmount;
   const annualSavingsPercent = Math.round((1 - tier.annualAmount / annualRegularTotal) * 100);
 
+  const soloAnnualMonthlyEq = Math.floor(tier.soloAnnualAmount / 12);
+  const soloAnnualSavingsPercent = Math.round((1 - tier.soloAnnualAmount / annualRegularTotal) * 100);
+
   const sixMonthMonthlyEq =
     tier.sixMonthAmount === 3899
       ? 650
-      : tier.zeroDecimal
-      ? Math.floor(tier.sixMonthAmount / 6)
       : Math.floor(tier.sixMonthAmount / 6);
   const sixMonthRegularTotal = tier.monthlyAmount * 6;
   const sixMonthSavingsAmount = sixMonthRegularTotal - tier.sixMonthAmount;
@@ -631,6 +972,109 @@ export function getPricingForCountryOrCurrency(
 
   const batteryCareAnnualMonthlyEq = Math.floor(tier.batteryCareAnnualAmount / 12);
   const batteryCareSixMonthMonthlyEq = Math.floor(tier.batteryCareSixMonthAmount / 6);
+
+  const annualFormatted = formatCurrencyAmount(tier, tier.annualAmount);
+  const soloAnnualFormatted = formatCurrencyAmount(tier, tier.soloAnnualAmount);
+  const lifetimeFormatted = formatCurrencyAmount(tier, tier.lifetimeAmount);
+  const team10Formatted = formatCurrencyAmount(tier, tier.team10Amount);
+  const team25Formatted = formatCurrencyAmount(tier, tier.team25Amount);
+  const team100Formatted = formatCurrencyAmount(tier, tier.team100Amount);
+  const team10PerSeatFormatted = formatCurrencyAmount(tier, Math.floor(tier.team10Amount / 10));
+  const team25PerSeatFormatted = formatCurrencyAmount(tier, Math.floor(tier.team25Amount / 25));
+  const team100PerSeatFormatted = formatCurrencyAmount(tier, Math.floor(tier.team100Amount / 100));
+  const sixMonthFormatted = formatCurrencyAmount(tier, tier.sixMonthAmount);
+  const monthlyFormatted = formatCurrencyAmount(tier, tier.monthlyAmount);
+
+  const plans: Record<PlanId, PlanMetadata> = {
+    annual: {
+      id: "annual",
+      name: "SWEEPR Cleaner Pro (Annual)",
+      maxDevices: 5,
+      billingInterval: "year",
+      stripeMode: "subscription",
+      refundWindowDays: 30,
+      isRecurring: true,
+      unitAmount: tier.annualAmount,
+      formatted: annualFormatted,
+    },
+    solo_annual: {
+      id: "solo_annual",
+      name: "SWEEPR Cleaner Solo (1-Device Annual)",
+      maxDevices: 1,
+      billingInterval: "year",
+      stripeMode: "subscription",
+      refundWindowDays: 30,
+      isRecurring: true,
+      unitAmount: tier.soloAnnualAmount,
+      formatted: soloAnnualFormatted,
+    },
+    six_month: {
+      id: "six_month",
+      name: "SWEEPR Cleaner Pro (6-Month)",
+      maxDevices: 5,
+      billingInterval: "6 months",
+      stripeMode: "subscription",
+      refundWindowDays: 30,
+      isRecurring: true,
+      unitAmount: tier.sixMonthAmount,
+      formatted: sixMonthFormatted,
+    },
+    monthly: {
+      id: "monthly",
+      name: "SWEEPR Cleaner Pro (Monthly)",
+      maxDevices: 5,
+      billingInterval: "month",
+      stripeMode: "subscription",
+      refundWindowDays: 14,
+      isRecurring: true,
+      unitAmount: tier.monthlyAmount,
+      formatted: monthlyFormatted,
+    },
+    lifetime: {
+      id: "lifetime",
+      name: "SWEEPR Cleaner Pro (Lifetime v1.x)",
+      maxDevices: 5,
+      billingInterval: "one_time",
+      stripeMode: "payment",
+      refundWindowDays: 30,
+      isRecurring: false,
+      unitAmount: tier.lifetimeAmount,
+      formatted: lifetimeFormatted,
+    },
+    team_10: {
+      id: "team_10",
+      name: "SWEEPR Cleaner Enterprise Team 10 (10 Seats / Annual)",
+      maxDevices: 10,
+      billingInterval: "year",
+      stripeMode: "subscription",
+      refundWindowDays: 30,
+      isRecurring: true,
+      unitAmount: tier.team10Amount,
+      formatted: team10Formatted,
+    },
+    team_25: {
+      id: "team_25",
+      name: "SWEEPR Cleaner Enterprise Team 25 (25 Seats / Annual)",
+      maxDevices: 25,
+      billingInterval: "year",
+      stripeMode: "subscription",
+      refundWindowDays: 30,
+      isRecurring: true,
+      unitAmount: tier.team25Amount,
+      formatted: team25Formatted,
+    },
+    team_100: {
+      id: "team_100",
+      name: "SWEEPR Cleaner Enterprise Team 100 (100 Seats / Annual)",
+      maxDevices: 100,
+      billingInterval: "year",
+      stripeMode: "subscription",
+      refundWindowDays: 30,
+      isRecurring: true,
+      unitAmount: tier.team100Amount,
+      formatted: team100Formatted,
+    },
+  };
 
   return {
     country: normCountry,
@@ -642,19 +1086,34 @@ export function getPricingForCountryOrCurrency(
     symbolPosition: tier.symbolPosition,
     zeroDecimal: tier.zeroDecimal,
     annualAmount: tier.annualAmount,
-    annualFormatted: formatCurrencyAmount(tier, tier.annualAmount),
+    annualFormatted,
     annualMonthlyEqFormatted: formatCurrencyAmount(tier, annualMonthlyEq),
     annualRegularTotalFormatted: formatCurrencyAmount(tier, annualRegularTotal),
     annualSavingsAmountFormatted: formatCurrencyAmount(tier, annualSavingsAmount),
     annualSavingsPercent,
+    soloAnnualAmount: tier.soloAnnualAmount,
+    soloAnnualFormatted,
+    soloAnnualMonthlyEqFormatted: formatCurrencyAmount(tier, soloAnnualMonthlyEq),
+    soloAnnualSavingsPercent,
+    lifetimeAmount: tier.lifetimeAmount,
+    lifetimeFormatted,
+    team10Amount: tier.team10Amount,
+    team10Formatted,
+    team10PerSeatFormatted,
+    team25Amount: tier.team25Amount,
+    team25Formatted,
+    team25PerSeatFormatted,
+    team100Amount: tier.team100Amount,
+    team100Formatted,
+    team100PerSeatFormatted,
     sixMonthAmount: tier.sixMonthAmount,
-    sixMonthFormatted: formatCurrencyAmount(tier, tier.sixMonthAmount),
+    sixMonthFormatted,
     sixMonthMonthlyEqFormatted: formatCurrencyAmount(tier, sixMonthMonthlyEq),
     sixMonthRegularTotalFormatted: formatCurrencyAmount(tier, sixMonthRegularTotal),
     sixMonthSavingsAmountFormatted: formatCurrencyAmount(tier, sixMonthSavingsAmount),
     sixMonthSavingsPercent,
     monthlyAmount: tier.monthlyAmount,
-    monthlyFormatted: formatCurrencyAmount(tier, tier.monthlyAmount),
+    monthlyFormatted,
     introMonthlyAmount: tier.introMonthlyAmount,
     introMonthlyFormatted: formatCurrencyAmount(tier, tier.introMonthlyAmount),
     introSavingsAmount,
@@ -675,6 +1134,7 @@ export function getPricingForCountryOrCurrency(
     cloudVaultSixMonthMonthlyEqFormatted: formatCurrencyAmount(tier, batteryCareSixMonthMonthlyEq),
     cloudVaultMonthlyAmount: tier.batteryCareMonthlyAmount,
     cloudVaultMonthlyFormatted: formatCurrencyAmount(tier, tier.batteryCareMonthlyAmount),
+    plans,
   };
 }
 

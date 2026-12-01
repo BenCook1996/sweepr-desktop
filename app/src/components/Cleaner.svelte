@@ -83,19 +83,25 @@
   let quarantineBudgetBytes = $state(QUARANTINE_DEFAULT_BUDGET_BYTES);
   const quarantineUsedBytes = $derived(quarantine.reduce((s, q) => s + q.size, 0));
   const quarantineBudgetGb = $derived(
-    Math.min(10, Math.max(2, Math.round(quarantineBudgetBytes / (1024 * 1024 * 1024))))
+    quarantineBudgetBytes === 0
+      ? 0
+      : Math.min(10, Math.max(2, Math.round(quarantineBudgetBytes / (1024 * 1024 * 1024))))
   );
   const quarantineUsagePct = $derived(
-    Math.min(100, Math.round((quarantineUsedBytes / Math.max(1, quarantineBudgetBytes)) * 100))
+    quarantineBudgetBytes === 0
+      ? 0
+      : Math.min(100, Math.round((quarantineUsedBytes / Math.max(1, quarantineBudgetBytes)) * 100))
   );
   let showQuarantine = $state(false);
   let undoSearch = $state("");
   let restoringAll = $state(false);
+  let restoringIds = $state<Record<string, boolean>>({});
   let restoreNotice = $state<string | null>(null);
   let runningConflicts = $state<RunningAppConflict[]>([]);
   let pendingCleanAfterAuth = $state(false);
   let showCleanConfirm = $state(false);
   let confirmCleanForcePro = $state(false);
+  let savingPrefs = $state(false);
 
   // Custom JSON Rules UI state (#13)
   let customRules = $state<CustomRuleView[]>([]);
@@ -127,6 +133,8 @@
   }
 
   async function pickCustomRuleFolder() {
+    if (customRuleBusy) return;
+    customRuleBusy = true;
     try {
       const picked = await api.pickFolder("Select cache or temporary folder for custom rule");
       if (picked && picked.trim()) {
@@ -135,10 +143,13 @@
       }
     } catch {
       // Ignore cancel
+    } finally {
+      customRuleBusy = false;
     }
   }
 
   async function addQuickCustomRule() {
+    if (customRuleBusy) return;
     customRuleError = null;
     customRuleNotice = null;
     const name = customRuleName.trim();
@@ -184,6 +195,7 @@
   }
 
   async function importCustomRulesFromJson() {
+    if (customRuleBusy) return;
     customRuleError = null;
     customRuleNotice = null;
     if (!customRuleJsonText.trim()) {
@@ -204,6 +216,7 @@
   }
 
   async function deleteCustomRule(id: string) {
+    if (customRuleBusy) return;
     customRuleError = null;
     customRuleNotice = null;
     customRuleBusy = true;
@@ -219,14 +232,15 @@
   }
 
   $effect(() => {
-    if (preferences?.quarantine_budget_bytes) {
+    if (preferences?.quarantine_budget_bytes !== undefined) {
       quarantineBudgetBytes = preferences.quarantine_budget_bytes;
-    } else if (info?.preferences?.quarantine_budget_bytes) {
+    } else if (info?.preferences?.quarantine_budget_bytes !== undefined) {
       quarantineBudgetBytes = info.preferences.quarantine_budget_bytes;
     }
   });
 
   async function setQuarantineBudgetGb(gb: number) {
+    if (savingPrefs) return;
     const clampedGb = Math.min(10, Math.max(2, Math.round(gb)));
     const nextBytes = Math.min(
       QUARANTINE_MAX_BUDGET_BYTES,
@@ -234,6 +248,7 @@
     );
     const prev = quarantineBudgetBytes;
     quarantineBudgetBytes = nextBytes;
+    savingPrefs = true;
     try {
       const saved = await api.saveUiPreferences({ quarantineBudgetBytes: nextBytes });
       quarantineBudgetBytes = saved.quarantine_budget_bytes;
@@ -241,6 +256,8 @@
     } catch (e) {
       quarantineBudgetBytes = prev;
       error = errorMessage(e);
+    } finally {
+      savingPrefs = false;
     }
   }
 
@@ -1012,6 +1029,7 @@
   }
 
   async function executeClean(forcePro = false) {
+    if (phase === "scanning" || phase === "cleaning") return;
     const isProActive = Boolean(license?.active || forcePro);
     if (!isProActive) {
       const freeCatsToClean = selectedCats.filter((c) => c.free && c.bytes > 0);
@@ -1224,12 +1242,14 @@
       api.getQuarantineStatus().catch(() => null),
     ]);
     quarantine = qList;
-    if (qStatus?.budget_bytes) {
+    if (qStatus && qStatus.budget_bytes !== undefined) {
       quarantineBudgetBytes = qStatus.budget_bytes;
     }
   }
 
   async function restoreQuarantined(item: QuarantineEntry) {
+    if (restoringAll || restoringIds[item.id]) return;
+    restoringIds = { ...restoringIds, [item.id]: true };
     error = null;
     restoreNotice = null;
     try {
@@ -1238,19 +1258,39 @@
       restoreNotice = `Restored ${item.file_name}`;
     } catch (e) {
       error = errorMessage(e);
+    } finally {
+      const { [item.id]: _, ...rest } = restoringIds;
+      restoringIds = rest;
     }
   }
 
   async function restoreAllQuarantined() {
-    if (!quarantine.length || restoringAll) return;
+    if (!quarantine.length || restoringAll || Object.keys(restoringIds).length > 0) return;
     restoringAll = true;
     error = null;
     restoreNotice = null;
     try {
       const items = [...quarantine];
-      await Promise.allSettled(items.map((item) => api.restoreQuarantineItem(item.id)));
+      let restoredCount = 0;
+      let firstError: unknown = null;
+      for (const item of items) {
+        try {
+          await api.restoreQuarantineItem(item.id);
+          restoredCount += 1;
+        } catch (err) {
+          if (firstError === null) firstError = err;
+        }
+      }
       quarantine = await api.listQuarantine().catch(() => []);
-      restoreNotice = "Restored all files";
+      if (firstError !== null) {
+        error = errorMessage(firstError);
+      }
+      if (restoredCount > 0) {
+        restoreNotice =
+          restoredCount === items.length
+            ? "Restored all files"
+            : `Restored ${restoredCount} of ${items.length} files`;
+      }
     } catch (e) {
       error = errorMessage(e);
     } finally {
@@ -1309,7 +1349,7 @@
     api
       .appInfo()
       .then((inf) => {
-        if (inf.preferences?.quarantine_budget_bytes) {
+        if (inf.preferences?.quarantine_budget_bytes !== undefined) {
           quarantineBudgetBytes = inf.preferences.quarantine_budget_bytes;
         }
         if (!inf.preferences?.telemetry_enabled) {
@@ -1333,7 +1373,7 @@
     api
       .getQuarantineStatus()
       .then((qs) => {
-        if (qs?.budget_bytes) quarantineBudgetBytes = qs.budget_bytes;
+        if (qs && qs.budget_bytes !== undefined) quarantineBudgetBytes = qs.budget_bytes;
       })
       .catch(() => {});
     try {
@@ -2245,7 +2285,9 @@
         {#if quarantine.length > 0}
           {quarantine.length} recently cleaned file{quarantine.length === 1 ? "" : "s"} ({formatBytes(quarantineUsedBytes)} / {formatBytes(quarantineBudgetBytes)} budget) can be put back in 1 click.
         {:else if !license?.active}
-          SWEEPR Free cleans to OS Recycle Bin. Pro unlocks 7-Day Undo Quarantine ({quarantineBudgetGb} GB budget, 2–10 GB configurable).
+          SWEEPR Free cleans to OS Recycle Bin. Pro unlocks 7-Day Undo Quarantine ({quarantineBudgetGb === 0 ? "disabled by enterprise policy" : `${quarantineBudgetGb} GB budget, 2–10 GB configurable`}).
+        {:else if quarantineBudgetGb === 0}
+          Enterprise policy routes cleaned files directly to OS Recycle Bin (7-Day Undo Quarantine disabled).
         {:else}
           All Pro cleaned files are kept in 7-Day Undo Quarantine ({quarantineBudgetGb} GB budget; OS Recycle Bin fallback if file exceeds budget).
         {/if}
@@ -2263,9 +2305,11 @@
   title={confirmIsProRun
     ? `Confirm Cleanup — ${formatBytes(confirmDrawerTotalBytes)}`
     : `Confirm Free Cleanup — ${formatBytes(confirmDrawerTotalBytes)}`}
-  rollback={confirmIsProRun ? "quarantine" : "recycle_bin"}
+  rollback={confirmIsProRun && quarantineBudgetGb > 0 ? "quarantine" : "recycle_bin"}
   rollbackDetail={confirmIsProRun
-    ? `7-Day Undo Quarantine (configurable 2–10 GB disk budget, currently ${quarantineBudgetGb} GB [5 GB default], same-volume O(1) move; OS Recycle Bin fallback if file exceeds budget; excludes shredded files, browser DBs, and registry edits).`
+    ? quarantineBudgetGb === 0
+      ? "Enterprise policy (QuarantineBudgetGB = 0) routes cleaned items directly to OS Recycle Bin."
+      : `7-Day Undo Quarantine (configurable 2–10 GB disk budget, currently ${quarantineBudgetGb} GB [5 GB default], same-volume O(1) move; OS Recycle Bin fallback if file exceeds budget; excludes shredded files, browser DBs, and registry edits).`
     : "SWEEPR Free: Unlimited Temp & Browser Cache Clean (to OS Recycle Bin); Pro unlocks Deep GPU/AI/Dev Caches, SHA-256 Duplicates, Uninstaller, Scheduler & 7-Day Undo Quarantine."}
   secondaryRollbackBadge={confirmDrawerSecondaryBadge}
   categories={confirmDrawerCategories}
@@ -2312,6 +2356,7 @@
                 type="button"
                 class="undo-budget-pill"
                 class:active={quarantineBudgetGb === gb}
+                disabled={savingPrefs}
                 onclick={() => void setQuarantineBudgetGb(gb)}
               >
                 {gb} GB
@@ -2352,9 +2397,10 @@
               <button
                 type="button"
                 class="restore-link"
+                disabled={restoringAll || !!restoringIds[q.id]}
                 onclick={() => restoreQuarantined(q)}
               >
-                Restore
+                {restoringIds[q.id] ? "Restoring…" : "Restore"}
               </button>
             </div>
           {/each}
@@ -2363,7 +2409,7 @@
         <button
           type="button"
           class="primary restore-all-btn"
-          disabled={restoringAll}
+          disabled={restoringAll || Object.keys(restoringIds).length > 0}
           onclick={restoreAllQuarantined}
         >
           {restoringAll ? "Restoring…" : "Restore All"}

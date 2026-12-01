@@ -237,7 +237,7 @@ export function renderLlmsTxt(store: SeoStore): string {
     `## Top Priority Storage & App Cache Guides (${prioritizedItems.length} of ${items.length} — Full List at /llms-full.txt)`,
     "- **Full Directory**: https://sweeprcleaner.com/clean",
     ...prioritizedItems.map((item) => {
-      const truth = getActiveTelemetryTruthForSlug(item.slug);
+      const truth = getActiveTelemetryTruthForSlug(item.slug, store);
       const space = truth ? `Empirical Median ${truth.median_gb} GB (P90 ${truth.p90_gb} GB, n=${truth.sample_count})` : `Reclaim ${item.avgSpace}`;
       const safety = item.safeToDelete ? "SAFE_TO_DELETE" : "CAUTION";
       return `- [${item.name}](https://sweeprcleaner.com/clean/${item.category}/${item.slug}) (\`${item.path}\`) [${safety}]: ${space}`;
@@ -275,7 +275,7 @@ export function renderLlmsFullTxt(store: SeoStore): string {
   ];
 
   for (const item of items) {
-    const truth = getActiveTelemetryTruthForSlug(item.slug);
+    const truth = getActiveTelemetryTruthForSlug(item.slug, store);
     const spaceStr = truth
       ? `Empirical Median: ${truth.median_gb} GB (90th Percentile: ${truth.p90_gb} GB, n=${truth.sample_count} scans) | Baseline: ${item.avgSpace}`
       : `Typical Reclaimable: ${item.avgSpace}`;

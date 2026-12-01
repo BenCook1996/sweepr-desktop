@@ -8,11 +8,17 @@ use crate::error::{AppError, AppResult};
 use crate::safety;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 const CONFIG_FILE: &str = "cloud_sync.json";
 const MAX_FILES_PER_RUN: usize = 200_000;
+
+static CLOUD_SYNC_LOCK: Mutex<()> = Mutex::new(());
+static CLOUD_SYNC_RUN_LOCK: Mutex<()> = Mutex::new(());
+static SYNC_PAIR_SEQ: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct SyncPair {
@@ -43,16 +49,24 @@ fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
-pub fn load_pairs(data_dir: &Path) -> Vec<SyncPair> {
+fn load_pairs_unlocked(data_dir: &Path) -> Vec<SyncPair> {
     std::fs::read_to_string(data_dir.join(CONFIG_FILE))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
 }
 
-fn save_pairs(data_dir: &Path, pairs: &[SyncPair]) -> AppResult<()> {
+pub fn load_pairs(data_dir: &Path) -> Vec<SyncPair> {
+    let _guard = CLOUD_SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_pairs_unlocked(data_dir)
+}
+
+fn save_pairs_unlocked(data_dir: &Path, pairs: &[SyncPair]) -> AppResult<()> {
     std::fs::create_dir_all(data_dir)?;
-    std::fs::write(data_dir.join(CONFIG_FILE), serde_json::to_vec_pretty(pairs)?)?;
+    let path = data_dir.join(CONFIG_FILE);
+    let json = serde_json::to_vec_pretty(pairs)?;
+    safety::atomic_write(&path, &json)?;
+    safety::restrict_file_permissions(&path);
     Ok(())
 }
 
@@ -74,12 +88,14 @@ pub fn add_pair(data_dir: &Path, source: &str, destination: &str) -> AppResult<V
     if safety::is_within(&dst, &src) || safety::is_within(&src, &dst) {
         return Err(AppError::Other("Source and destination must not be inside each other.".into()));
     }
-    let mut pairs = load_pairs(data_dir);
+    let _guard = CLOUD_SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut pairs = load_pairs_unlocked(data_dir);
     if pairs.iter().any(|p| p.source.eq_ignore_ascii_case(source.trim()) && p.destination.eq_ignore_ascii_case(destination.trim())) {
         return Ok(pairs);
     }
+    let seq = SYNC_PAIR_SEQ.fetch_add(1, Ordering::Relaxed);
     pairs.push(SyncPair {
-        id: format!("sync-{}-{}", now_secs(), pairs.len()),
+        id: format!("sync-{}-{seq}", now_secs()),
         source: src.to_string_lossy().to_string(),
         destination: dst.to_string_lossy().to_string(),
         last_run_at: None,
@@ -87,14 +103,15 @@ pub fn add_pair(data_dir: &Path, source: &str, destination: &str) -> AppResult<V
         last_bytes: 0,
         last_error: None,
     });
-    save_pairs(data_dir, &pairs)?;
+    save_pairs_unlocked(data_dir, &pairs)?;
     Ok(pairs)
 }
 
 pub fn remove_pair(data_dir: &Path, id: &str) -> AppResult<Vec<SyncPair>> {
-    let mut pairs = load_pairs(data_dir);
+    let _guard = CLOUD_SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut pairs = load_pairs_unlocked(data_dir);
     pairs.retain(|p| p.id != id);
-    save_pairs(data_dir, &pairs)?;
+    save_pairs_unlocked(data_dir, &pairs)?;
     Ok(pairs)
 }
 
@@ -185,13 +202,24 @@ pub fn run_pair(pair: &SyncPair, include_online_only: bool) -> SyncRunReport {
                     "Destination contains a symlink or junction",
                 ));
             }
-            let tmp = dst.with_file_name(format!(".{}.sweepr-sync", entry.file_name().to_string_lossy()));
-            let n = std::fs::copy(entry.path(), &tmp)?;
-            std::fs::rename(&tmp, &dst).or_else(|_| {
-                let _ = std::fs::remove_file(&dst);
-                std::fs::rename(&tmp, &dst)
-            })?;
-            Ok(n)
+            let seq = SYNC_PAIR_SEQ.fetch_add(1, Ordering::Relaxed);
+            let tmp = dst.with_file_name(format!(
+                ".{}.{}.{seq}.sweepr-sync",
+                entry.file_name().to_string_lossy(),
+                std::process::id()
+            ));
+            let copy_res = (|| -> std::io::Result<u64> {
+                let n = std::fs::copy(entry.path(), &tmp)?;
+                std::fs::rename(&tmp, &dst).or_else(|_| {
+                    let _ = std::fs::remove_file(&dst);
+                    std::fs::rename(&tmp, &dst)
+                })?;
+                Ok(n)
+            })();
+            if copy_res.is_err() {
+                let _ = std::fs::remove_file(&tmp);
+            }
+            copy_res
         })();
         match result {
             Ok(n) => {
@@ -208,19 +236,46 @@ pub fn run_pair(pair: &SyncPair, include_online_only: bool) -> SyncRunReport {
     rep
 }
 
-/// Runs every pair (or just `only_id`) and records the outcome.
+/// Runs every pair (or just `only_id`) and records the outcome without holding the
+/// config lock across slow file copying; reload-merges `cloud_sync.json` on completion
+/// so pairs removed or added mid-sync are never resurrected or clobbered.
 pub fn run_pairs(data_dir: &Path, only_id: Option<&str>, include_online_only: bool) -> AppResult<Vec<SyncRunReport>> {
-    let mut pairs = load_pairs(data_dir);
+    let _run_guard = CLOUD_SYNC_RUN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let targets: Vec<SyncPair> = {
+        let _guard = CLOUD_SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        load_pairs_unlocked(data_dir)
+            .into_iter()
+            .filter(|p| only_id.map(|id| id == p.id).unwrap_or(true))
+            .collect()
+    };
+
     let mut reports = Vec::new();
-    for pair in pairs.iter_mut().filter(|p| only_id.map(|id| id == p.id).unwrap_or(true)) {
-        let rep = run_pair(pair, include_online_only);
-        pair.last_run_at = Some(now_secs());
-        pair.last_copied = rep.files_copied;
-        pair.last_bytes = rep.bytes_copied;
-        pair.last_error = rep.errors.first().cloned();
+    let mut outcomes: Vec<(String, u64, SyncRunReport)> = Vec::new();
+    for pair in targets {
+        let still_exists = {
+            let _guard = CLOUD_SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            load_pairs_unlocked(data_dir).iter().any(|p| p.id == pair.id)
+        };
+        if !still_exists {
+            continue;
+        }
+        let rep = run_pair(&pair, include_online_only);
+        let finished_at = now_secs();
+        outcomes.push((pair.id.clone(), finished_at, rep.clone()));
         reports.push(rep);
     }
-    save_pairs(data_dir, &pairs)?;
+
+    let _guard = CLOUD_SYNC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut current = load_pairs_unlocked(data_dir);
+    for (pair_id, finished_at, rep) in outcomes {
+        if let Some(existing) = current.iter_mut().find(|p| p.id == pair_id) {
+            existing.last_run_at = Some(finished_at);
+            existing.last_copied = rep.files_copied;
+            existing.last_bytes = rep.bytes_copied;
+            existing.last_error = rep.errors.first().cloned();
+        }
+    }
+    save_pairs_unlocked(data_dir, &current)?;
     Ok(reports)
 }
 
@@ -250,6 +305,131 @@ mod tests {
         assert!(add_pair(&data, &src.to_string_lossy(), &src.join("tax").to_string_lossy()).is_err());
         assert!(add_pair(&data, &data.to_string_lossy(), &dst.to_string_lossy()).is_err());
         assert!(add_pair(&data, &src.to_string_lossy(), &data.to_string_lossy()).is_err());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn run_pairs_does_not_resurrect_pair_removed_mid_sync() {
+        let base = std::env::temp_dir().join(format!("sweepr-sync-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (src_a, dst_a) = (base.join("src_a"), base.join("dst_a"));
+        let (src_b, dst_b) = (base.join("src_b"), base.join("dst_b"));
+        let data = base.join("data");
+        std::fs::create_dir_all(&src_a).unwrap();
+        std::fs::create_dir_all(&dst_a).unwrap();
+        std::fs::create_dir_all(&src_b).unwrap();
+        std::fs::create_dir_all(&dst_b).unwrap();
+
+        for i in 0..400 {
+            std::fs::write(src_a.join(format!("file_{i:03}.txt")), vec![b's'; 1024]).unwrap();
+        }
+        std::fs::write(src_b.join("note.txt"), b"keep-new-pair").unwrap();
+
+        let initial = add_pair(&data, &src_a.to_string_lossy(), &dst_a.to_string_lossy()).unwrap();
+        assert_eq!(initial.len(), 1);
+        let pair_a_id = initial[0].id.clone();
+
+        let data_bg = data.clone();
+        let sync_handle = std::thread::spawn(move || run_pairs(&data_bg, None, false));
+
+        // Wait until run_pairs has actively begun copying files into dst_a, then remove pair_a and add pair_b.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while std::time::Instant::now() < deadline {
+            let count = std::fs::read_dir(&dst_a).map(|d| d.count()).unwrap_or(0);
+            if count > 0 {
+                break;
+            }
+            std::thread::yield_now();
+        }
+
+        let after_remove = remove_pair(&data, &pair_a_id).unwrap();
+        assert!(after_remove.iter().all(|p| p.id != pair_a_id));
+
+        let after_add = add_pair(&data, &src_b.to_string_lossy(), &dst_b.to_string_lossy()).unwrap();
+        assert_eq!(after_add.len(), 1);
+        let pair_b_id = after_add[0].id.clone();
+        assert_ne!(pair_b_id, pair_a_id, "Monotonic ID sequence must avoid same-second collisions");
+
+        let reps = sync_handle.join().expect("sync thread panicked").unwrap();
+        assert_eq!(reps.len(), 1);
+
+        let final_pairs = load_pairs(&data);
+        assert!(
+            final_pairs.iter().all(|p| p.id != pair_a_id),
+            "Pair removed mid-sync must NOT be resurrected by run_pairs"
+        );
+        assert_eq!(final_pairs.len(), 1);
+        assert_eq!(final_pairs[0].id, pair_b_id);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn concurrent_run_pairs_over_overlapping_files_has_zero_errors_and_intact_dst() {
+        let base = std::env::temp_dir().join(format!("sweepr-sync-concurrent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (src, dst, data) = (base.join("src"), base.join("dst"), base.join("data"));
+        std::fs::create_dir_all(src.join("nested")).unwrap();
+        std::fs::create_dir_all(&dst).unwrap();
+
+        let mut expected: Vec<(PathBuf, Vec<u8>)> = Vec::new();
+        for i in 0..40 {
+            let payload = vec![((i * 17 + 3) % 251) as u8; 4096];
+            let name = format!("doc_{i:02}.bin");
+            std::fs::write(src.join(&name), &payload).unwrap();
+            expected.push((dst.join(&name), payload.clone()));
+            if i < 10 {
+                std::fs::write(src.join("nested").join(&name), &payload).unwrap();
+                expected.push((dst.join("nested").join(&name), payload));
+            }
+        }
+
+        let pairs = add_pair(&data, &src.to_string_lossy(), &dst.to_string_lossy()).unwrap();
+        assert_eq!(pairs.len(), 1);
+
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let mut handles = Vec::new();
+        for _ in 0..2 {
+            let d = data.clone();
+            let b = barrier.clone();
+            handles.push(std::thread::spawn(move || {
+                b.wait();
+                run_pairs(&d, None, false)
+            }));
+        }
+
+        let mut total_copied = 0u64;
+        for h in handles {
+            let reps = h.join().expect("concurrent run_pairs thread panicked").unwrap();
+            assert_eq!(reps.len(), 1);
+            assert!(
+                reps[0].errors.is_empty(),
+                "concurrent run_pairs must produce zero errors, got: {:?}",
+                reps[0].errors
+            );
+            total_copied += reps[0].files_copied;
+        }
+        assert_eq!(total_copied, 50, "first serialized run copies 50 files, second finds all 50 up-to-date");
+
+        for (dst_file, payload) in expected {
+            assert_eq!(
+                std::fs::read(&dst_file).expect("destination file missing"),
+                payload,
+                "destination file corrupted: {}",
+                dst_file.display()
+            );
+        }
+
+        // Ensure no orphaned .sweepr-sync temp files remain
+        for entry in WalkDir::new(&dst).into_iter().flatten() {
+            let fname = entry.file_name().to_string_lossy();
+            assert!(
+                !fname.ends_with(".sweepr-sync"),
+                "orphaned temp file left behind: {}",
+                entry.path().display()
+            );
+        }
+
         let _ = std::fs::remove_dir_all(&base);
     }
 }

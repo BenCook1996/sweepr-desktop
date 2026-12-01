@@ -20,17 +20,27 @@ export interface TelemetryTruthSummary {
 }
 
 /**
- * In-memory cache of k-anonymous (n >= 30) telemetry truth summaries so `renderPseoPage(item)`
- * can render live empirical benchmarks synchronously without DB overhead on every page view.
+ * Per-SeoStore cache of k-anonymous (n >= 30) telemetry truth summaries so `renderPseoPage(item, store)`
+ * can render live empirical benchmarks synchronously without DB overhead or cross-DB leakage.
  */
-const activeTelemetryTruthCache = new Map<string, TelemetryTruthSummary>();
+const activeTelemetryTruthCacheByStore = new WeakMap<SeoStore, Map<string, TelemetryTruthSummary>>();
+let lastActiveTelemetryTruthStore: SeoStore | null = null;
+
+function getTelemetryTruthStoreCache(store: SeoStore): Map<string, TelemetryTruthSummary> {
+  let cache = activeTelemetryTruthCacheByStore.get(store);
+  if (!cache) {
+    cache = new Map<string, TelemetryTruthSummary>();
+    activeTelemetryTruthCacheByStore.set(store, cache);
+  }
+  return cache;
+}
 
 /**
- * Maps all 23 Windows + macOS Rust `Rule` IDs from `app/src-tauri/src/rules.rs`
- * plus granular telemetry aliases to canonical slugs in `server/src/data/clean-items.json`.
+ * Maps all 27 Windows Rust `Rule` IDs from `app/src-tauri/src/rules.rs`
+ * plus granular Windows telemetry aliases to canonical slugs in `server/src/data/clean-items.json`.
  */
 export const RULE_ID_TO_CLEAN_SLUG: Record<string, string> = {
-  // --- Canonical 23 Windows Rust Rule IDs (app/src-tauri/src/rules.rs:182-205) ---
+  // --- Canonical 27 Windows Rust Rule IDs (app/src-tauri/src/rules.rs) ---
   temp: "windows-temp",
   thumbnails: "explorer-thumbnail-cache",
   crash_dumps: "localappdata-crashdumps",
@@ -43,7 +53,11 @@ export const RULE_ID_TO_CLEAN_SLUG: Record<string, string> = {
   firefox: "firefox-cache2",
   alt_browsers: "opera-gx-cache",
   app_caches: "discord-cache",
+  elgato_streamdeck_cache: "elgato-streamdeck-cache",
   peripheral_caches: "logitech-ghub-installer-cache",
+  steam_cache: "steam-depotcache",
+  riot_valorant_logs: "riot-client-logs",
+  genshin_hoyoplay_cache: "genshin-impact-update-cache",
   game_launchers: "steam-depotcache",
   creator_ai_caches: "adobe-premiere-media-cache",
   spotify: "spotify-cache",
@@ -55,16 +69,8 @@ export const RULE_ID_TO_CLEAN_SLUG: Record<string, string> = {
   recent_activity: "explorer-thumbnail-cache",
   system_slimmer: "inetcache-temporary-internet-files",
 
-  // --- macOS Rust Rule IDs (app/src-tauri/src/rules.rs:212-230) ---
-  trash: "windows-temp",
-  safari: "chrome-service-worker-cache",
-  user_caches: "appdata-temp",
-  logs: "localappdata-crashdumps",
-  xcode: "gradle-wrapper-caches",
-
-  // --- Granular Rule & Legacy Aliases ---
+  // --- Granular Rule & Legacy Windows Aliases ---
   steam_depotcache: "steam-depotcache",
-  steam_cache: "steam-depotcache",
   riot_logs: "riot-client-logs",
   valorant_logs: "riot-client-logs",
   nvidia_shader_cache: "nvidia-dxcache",
@@ -95,12 +101,59 @@ export const RULE_ID_TO_CLEAN_SLUG: Record<string, string> = {
   lm_studio_cache: "lm-studio-models-cache",
 };
 
-export function resolveCleanSlugFromRuleId(rawRuleOrSlug: string): string | null {
+/**
+ * Isolated macOS Rust Rule IDs so macOS scans never pollute Windows cache guides.
+ */
+export const MACOS_RULE_ID_TO_CLEAN_SLUG: Record<string, string> = {
+  trash: "system-data-huge",
+  safari: "system-data-huge",
+  user_caches: "system-data-huge",
+  logs: "system-data-huge",
+  xcode: "system-data-huge",
+};
+
+function normalizeTelemetryPlatform(rawPlatform?: string): "windows" | "macos" | "ios" | "android" | "linux" | "other" {
+  const p = String(rawPlatform || "windows").trim().toLowerCase();
+  if (!p || p === "windows" || p === "win32" || p === "win") return "windows";
+  if (p === "macos" || p === "darwin" || p === "mac") return "macos";
+  if (p === "ios") return "ios";
+  if (p === "android") return "android";
+  if (p === "linux") return "linux";
+  return "other";
+}
+
+export function resolveCleanSlugFromRuleId(rawRuleOrSlug: string, platform = "windows"): string | null {
   const cleaned = String(rawRuleOrSlug || "")
     .trim()
     .toLowerCase()
-    .replace(/^\/+clean\/(?:app|folder)\//, "");
+    .replace(/^\/+clean\/(?:app|folder|mac|ios|android)\//, "");
   if (!cleaned || !isSafeObjectKey(cleaned)) return null;
+
+  const normPlatform = normalizeTelemetryPlatform(platform);
+  const allItems = getCleanItems();
+
+  if (normPlatform === "macos") {
+    if (Object.prototype.hasOwnProperty.call(MACOS_RULE_ID_TO_CLEAN_SLUG, cleaned)) {
+      return MACOS_RULE_ID_TO_CLEAN_SLUG[cleaned];
+    }
+    const normalizedDash = cleaned.replace(/_/g, "-");
+    const underscoreKey = normalizedDash.replace(/-/g, "_");
+    if (isSafeObjectKey(underscoreKey) && Object.prototype.hasOwnProperty.call(MACOS_RULE_ID_TO_CLEAN_SLUG, underscoreKey)) {
+      return MACOS_RULE_ID_TO_CLEAN_SLUG[underscoreKey];
+    }
+    const exactMac = allItems.find((i) => i.category === "mac" && i.slug === normalizedDash);
+    return exactMac ? exactMac.slug : null;
+  }
+
+  if (normPlatform === "ios" || normPlatform === "android") {
+    const normalizedDash = cleaned.replace(/_/g, "-");
+    const exactMobile = allItems.find((i) => i.category === normPlatform && i.slug === normalizedDash);
+    return exactMobile ? exactMobile.slug : null;
+  }
+
+  if (normPlatform !== "windows") {
+    return null;
+  }
 
   if (Object.prototype.hasOwnProperty.call(RULE_ID_TO_CLEAN_SLUG, cleaned)) {
     return RULE_ID_TO_CLEAN_SLUG[cleaned];
@@ -112,11 +165,12 @@ export function resolveCleanSlugFromRuleId(rawRuleOrSlug: string): string | null
     return RULE_ID_TO_CLEAN_SLUG[underscoreKey];
   }
 
-  const allItems = getCleanItems();
-  const exact = allItems.find((i) => i.slug === normalizedDash);
+  const exact = allItems.find((i) => (i.category === "app" || i.category === "folder") && i.slug === normalizedDash);
   if (exact) return exact.slug;
 
-  const withCache = allItems.find((i) => i.slug === `${normalizedDash}-cache`);
+  const withCache = allItems.find(
+    (i) => (i.category === "app" || i.category === "folder") && i.slug === `${normalizedDash}-cache`
+  );
   if (withCache) return withCache.slug;
 
   return null;
@@ -139,12 +193,42 @@ function bytesToGbRounded(bytes: number): number {
 }
 
 export function recomputeTelemetryTruthForSlug(store: SeoStore, slug: string): TelemetryTruthSummary | null {
-  const rows = store.db
-    .prepare("SELECT bytes, created_at FROM seo_telemetry_scan_samples WHERE slug = ? AND bytes > 0 ORDER BY bytes ASC")
-    .all(slug) as Array<{ bytes: number; created_at: number }>;
+  const item = getCleanItems().find((i) => i.slug === slug);
+  const rows = (
+    item && (item.category === "app" || item.category === "folder")
+      ? store.db
+          .prepare(
+            "SELECT bytes, created_at FROM seo_telemetry_scan_samples WHERE slug = ? AND bytes > 0 AND trim(lower(platform)) IN ('windows', 'win32', 'win') ORDER BY bytes ASC"
+          )
+          .all(slug)
+      : item && item.category === "mac"
+        ? store.db
+            .prepare(
+              "SELECT bytes, created_at FROM seo_telemetry_scan_samples WHERE slug = ? AND bytes > 0 AND trim(lower(platform)) IN ('macos', 'darwin', 'mac') ORDER BY bytes ASC"
+            )
+            .all(slug)
+        : item && item.category === "ios"
+          ? store.db
+              .prepare(
+                "SELECT bytes, created_at FROM seo_telemetry_scan_samples WHERE slug = ? AND bytes > 0 AND trim(lower(platform)) = 'ios' ORDER BY bytes ASC"
+              )
+              .all(slug)
+          : item && item.category === "android"
+            ? store.db
+                .prepare(
+                  "SELECT bytes, created_at FROM seo_telemetry_scan_samples WHERE slug = ? AND bytes > 0 AND trim(lower(platform)) = 'android' ORDER BY bytes ASC"
+                )
+                .all(slug)
+            : store.db
+                .prepare("SELECT bytes, created_at FROM seo_telemetry_scan_samples WHERE slug = ? AND bytes > 0 ORDER BY bytes ASC")
+                .all(slug)
+  ) as Array<{ bytes: number; created_at: number }>;
+
+  const storeCache = getTelemetryTruthStoreCache(store);
+  lastActiveTelemetryTruthStore = store;
 
   if (rows.length === 0) {
-    activeTelemetryTruthCache.delete(slug);
+    storeCache.delete(slug);
     return null;
   }
 
@@ -172,15 +256,18 @@ export function recomputeTelemetryTruthForSlug(store: SeoStore, slug: string): T
   };
 
   if (qualifies) {
-    activeTelemetryTruthCache.set(slug, summary);
+    storeCache.set(slug, summary);
   } else {
-    activeTelemetryTruthCache.delete(slug);
+    storeCache.delete(slug);
   }
 
   return summary;
 }
 
 export function refreshAllTelemetryTruthCache(store: SeoStore): TelemetryTruthSummary[] {
+  const storeCache = getTelemetryTruthStoreCache(store);
+  storeCache.clear();
+  lastActiveTelemetryTruthStore = store;
   const slugs = store.db
     .prepare("SELECT DISTINCT slug FROM seo_telemetry_scan_samples")
     .all() as Array<{ slug: string }>;
@@ -228,7 +315,7 @@ export function ingestScanCompletedTelemetry(
   newly_qualified_or_shifted_slugs?: string[];
 } {
   const nowSec = opts.nowSec ?? Math.floor(Date.now() / 1000);
-  const platform = String(opts.platform || "windows").toLowerCase();
+  const platform = normalizeTelemetryPlatform(opts.platform);
   const touched = new Set<string>();
   let ingested = 0;
 
@@ -240,7 +327,7 @@ export function ingestScanCompletedTelemetry(
     for (const [rawKey, rawVal] of Object.entries(opts.ruleBytes)) {
       const bytes = Math.round(Number(rawVal));
       if (!Number.isFinite(bytes) || bytes <= 0) continue;
-      const slug = resolveCleanSlugFromRuleId(rawKey);
+      const slug = resolveCleanSlugFromRuleId(rawKey, platform);
       if (!slug) continue;
       insertStmt.run(slug, bytes, platform, nowSec);
       touched.add(slug);
@@ -253,7 +340,7 @@ export function ingestScanCompletedTelemetry(
       if (!sample || typeof sample !== "object") continue;
       const bytes = Math.round(Number(sample.bytes));
       if (!Number.isFinite(bytes) || bytes <= 0) continue;
-      const slug = resolveCleanSlugFromRuleId(String(sample.slug || sample.rule_id || ""));
+      const slug = resolveCleanSlugFromRuleId(String(sample.slug || sample.rule_id || ""), platform);
       if (!slug) continue;
       insertStmt.run(slug, bytes, platform, nowSec);
       touched.add(slug);
@@ -320,9 +407,14 @@ export function ingestScanCompletedTelemetry(
 
 /**
  * Returns the cached k-anonymous (n >= 30) telemetry truth summary for a `/clean/*` slug, if available.
+ * When `store` is supplied, reads strictly from that `SeoStore`'s isolated cache to prevent cross-DB leakage.
  */
-export function getActiveTelemetryTruthForSlug(slug: string): TelemetryTruthSummary | null {
-  return activeTelemetryTruthCache.get(slug) ?? null;
+export function getActiveTelemetryTruthForSlug(slug: string, store?: SeoStore): TelemetryTruthSummary | null {
+  if (store) {
+    return activeTelemetryTruthCacheByStore.get(store)?.get(slug) ?? null;
+  }
+  if (!lastActiveTelemetryTruthStore) return null;
+  return activeTelemetryTruthCacheByStore.get(lastActiveTelemetryTruthStore)?.get(slug) ?? null;
 }
 
 // ============================================================================

@@ -163,7 +163,7 @@ export function ensureGscSeedSynced(
 
 export function computeIntentGapReport(
   store: SeoStore,
-  opts: { from: string; to: string; siteUrl: string }
+  opts: { from: string; to: string; siteUrl: string; now?: Date | number }
 ) {
   ensureGscSeedSynced(store, { forceIfEmpty: false });
   const topQueries = store.gscTopQueries(opts.from, opts.to, 500);
@@ -172,7 +172,12 @@ export function computeIntentGapReport(
   const dailyState = readDailyState();
   const cooldownDays = Number(dailyState.ctrCooldownDays || 14);
   const ctrOptimizedAt = dailyState.ctrOptimizedAt || {};
-  const nowMs = Date.now();
+  const nowMs =
+    opts.now instanceof Date && Number.isFinite(opts.now.getTime())
+      ? opts.now.getTime()
+      : typeof opts.now === "number" && Number.isFinite(opts.now)
+        ? opts.now
+        : Date.now();
 
   const buckets: Record<
     SearchIntentType,
@@ -288,10 +293,13 @@ export function computeIntentGapReport(
       let onCooldown = false;
       let cooldownDaysRemaining = 0;
       if (lastOptIso) {
-        const elapsedDays = (nowMs - new Date(lastOptIso).getTime()) / 86400000;
-        if (elapsedDays < cooldownDays) {
-          onCooldown = true;
-          cooldownDaysRemaining = Math.max(1, Math.ceil(cooldownDays - elapsedDays));
+        const lastOptMs = new Date(lastOptIso).getTime();
+        if (Number.isFinite(lastOptMs)) {
+          const elapsedDays = (nowMs - lastOptMs) / 86400000;
+          if (elapsedDays < cooldownDays) {
+            onCooldown = true;
+            cooldownDaysRemaining = Math.max(1, Math.ceil(cooldownDays - elapsedDays));
+          }
         }
       }
       const potentialClicksAtCurrentPos = Math.max(0, Math.round(item.impressions * expectedCtr - item.clicks));
@@ -513,7 +521,7 @@ export function computeIntentGapReport(
 
 export function executeIntentGapAutomation(
   store: SeoStore,
-  opts: { from: string; to: string; siteUrl: string; persistState?: boolean; syncSeed?: boolean }
+  opts: { from: string; to: string; siteUrl: string; persistState?: boolean; syncSeed?: boolean; now?: Date | number }
 ) {
   if (opts.syncSeed) {
     ensureGscSeedSynced(store, { forceIfEmpty: true });

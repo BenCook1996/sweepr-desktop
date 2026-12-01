@@ -14,7 +14,7 @@
     onActivated?: () => void;
   } = $props();
 
-  type PlanId = "monthly" | "six_month" | "annual";
+  type PlanId = "monthly" | "six_month" | "annual" | "solo_annual" | "lifetime";
 
   let email = $state("");
   let selectedPlan = $state<PlanId>("annual");
@@ -35,6 +35,9 @@
         .appInfo()
         .then((info) => {
           if (!open) return null;
+          if (!isTelemetryEnabled() || !info.preferences?.telemetry_enabled) {
+            return null;
+          }
           const base = (info.api_url || "https://sweeprcleaner.com").replace(/\/+$/, "");
           const uid = encodeURIComponent(info.device_id || info.machine_id || "desktop");
           let lastScanBytes = 0;
@@ -57,9 +60,6 @@
               }
             })
             .catch(() => {});
-          if (!isTelemetryEnabled() || !info.preferences?.telemetry_enabled) {
-            return null;
-          }
           return fetch(`${base}/api/experiments/assign?experiment=paywall_anchor_v1&uid=${uid}`);
         })
         .then((r) => (r && r.ok ? r.json() : null))
@@ -128,6 +128,11 @@
   let annualPerMoLabel = $state("£4.16");
   let annualRegularTotalLabel = $state("£119.88");
   let annualSavingsPercent = $state(Math.round((1 - (49.99 / (9.99 * 12))) * 100));
+  let soloAnnualLabel = $state("£29.99");
+  let soloAnnualPerMoLabel = $state("£2.49");
+  let soloAnnualSavingsPercent = $state(Math.round((1 - (29.99 / (9.99 * 12))) * 100));
+  let lifetimeLabel = $state("£79.99");
+  let manualCoupon = $state<string | null>(null);
   let currencySymbol = $state("£");
   let currencySymbolPosition = $state<"prefix" | "suffix">("prefix");
   let currencyZeroDecimal = $state(false);
@@ -135,6 +140,8 @@
   let monthlyAmount = $state(999);
   let sixMonthAmount = $state(3899);
   let annualAmount = $state(4999);
+  let soloAnnualAmount = $state(2999);
+  let lifetimeAmount = $state(7999);
   let addonMonthlyAmount = $state(199);
   let addonSixMonthAmount = $state(699);
   let addonAnnualAmount = $state(999);
@@ -175,6 +182,8 @@
           monthlyAmount = 1199;
           sixMonthAmount = 4799;
           annualAmount = 6499;
+          soloAnnualAmount = 3999;
+          lifetimeAmount = 9999;
           addonMonthlyAmount = 199;
           addonSixMonthAmount = 699;
           addonAnnualAmount = 999;
@@ -188,6 +197,10 @@
           annualPerMoLabel = "$5.41";
           annualRegularTotalLabel = "$143.88";
           annualSavingsPercent = Math.round((1 - (64.99 / (11.99 * 12))) * 100);
+          soloAnnualLabel = "$39.99";
+          soloAnnualPerMoLabel = "$3.33";
+          soloAnnualSavingsPercent = Math.round((1 - (39.99 / (11.99 * 12))) * 100);
+          lifetimeLabel = "$99.99";
           batteryAddonMonthlyLabel = "$1.99";
           batteryAddonSixMonthLabel = "$6.99";
           batteryAddonLabel = "$9.99";
@@ -202,6 +215,8 @@
           monthlyAmount = 1099;
           sixMonthAmount = 4499;
           annualAmount = 5999;
+          soloAnnualAmount = 3599;
+          lifetimeAmount = 8999;
           addonMonthlyAmount = 199;
           addonSixMonthAmount = 699;
           addonAnnualAmount = 999;
@@ -215,6 +230,10 @@
           annualPerMoLabel = "€4.99";
           annualRegularTotalLabel = "€131.88";
           annualSavingsPercent = Math.round((1 - (59.99 / (10.99 * 12))) * 100);
+          soloAnnualLabel = "€35.99";
+          soloAnnualPerMoLabel = "€2.99";
+          soloAnnualSavingsPercent = Math.round((1 - (35.99 / (10.99 * 12))) * 100);
+          lifetimeLabel = "€89.99";
           batteryAddonMonthlyLabel = "€1.99";
           batteryAddonSixMonthLabel = "€6.99";
           batteryAddonLabel = "€9.99";
@@ -250,6 +269,8 @@
         if (Number(p.monthlyAmount) > 0) monthlyAmount = Number(p.monthlyAmount);
         if (Number(p.sixMonthAmount) > 0) sixMonthAmount = Number(p.sixMonthAmount);
         if (Number(p.annualAmount) > 0) annualAmount = Number(p.annualAmount);
+        if (Number(p.soloAnnualAmount) > 0) soloAnnualAmount = Number(p.soloAnnualAmount);
+        if (Number(p.lifetimeAmount) > 0) lifetimeAmount = Number(p.lifetimeAmount);
         if (Number(p.batteryCareMonthlyAmount) > 0) addonMonthlyAmount = Number(p.batteryCareMonthlyAmount);
         if (Number(p.batteryCareSixMonthAmount) > 0) addonSixMonthAmount = Number(p.batteryCareSixMonthAmount);
         if (Number(p.batteryCareAnnualAmount) > 0) addonAnnualAmount = Number(p.batteryCareAnnualAmount);
@@ -271,6 +292,14 @@
         if (p.annualRegularTotalFormatted) {
           annualRegularTotalLabel = p.annualRegularTotalFormatted;
         }
+        if (p.soloAnnualFormatted) soloAnnualLabel = p.soloAnnualFormatted;
+        if (p.soloAnnualMonthlyEqFormatted) soloAnnualPerMoLabel = p.soloAnnualMonthlyEqFormatted;
+        if (typeof p.soloAnnualSavingsPercent === "number" && p.soloAnnualSavingsPercent > 0) {
+          soloAnnualSavingsPercent = p.soloAnnualSavingsPercent;
+        } else if (Number(p.soloAnnualAmount) > 0 && Number(p.monthlyAmount) > 0) {
+          soloAnnualSavingsPercent = Math.round((1 - (Number(p.soloAnnualAmount) / (Number(p.monthlyAmount) * 12))) * 100);
+        }
+        if (p.lifetimeFormatted) lifetimeLabel = p.lifetimeFormatted;
         if (typeof p.sixMonthSavingsPercent === "number" && p.sixMonthSavingsPercent > 0) {
           sixMonthSavingsPercent = p.sixMonthSavingsPercent;
         } else if (Number(p.sixMonthAmount) > 0 && Number(p.monthlyAmount) > 0) {
@@ -291,10 +320,14 @@
       .catch(() => {});
   });
 
-  const selectedAddons = $derived([
-    ...(addBatteryCare ? ["battery_care"] : []),
-    ...(addCloudVault ? ["cloud_vault"] : []),
-  ]);
+  const selectedAddons = $derived(
+    selectedPlan === "lifetime"
+      ? []
+      : [
+          ...(addBatteryCare ? ["battery_care"] : []),
+          ...(addCloudVault ? ["cloud_vault"] : []),
+        ]
+  );
 
   const activeBatteryAddonBadge = $derived(
     selectedPlan === "monthly"
@@ -312,6 +345,19 @@
       : `+${cloudAddonLabel}/yr`
   );
 
+  const activeRefundDays = $derived(selectedPlan === "monthly" ? 14 : 30);
+
+  const activePromoCode = $derived(
+    conversionOffer?.coupon_code?.trim() || manualCoupon || ""
+  );
+  const activePromoPct = $derived(
+    conversionOffer?.coupon_code?.trim()
+      ? Number(conversionOffer.discount_pct || 0)
+      : manualCoupon === "WELCOME20"
+      ? 20
+      : 0
+  );
+
   const basePlanLabel = $derived(
     selectedPlan === "monthly"
       ? introOfferActive
@@ -319,15 +365,18 @@
         : `${monthlyRenewLabel}/mo`
       : selectedPlan === "six_month"
       ? `${sixMonthLabel}/6mo`
+      : selectedPlan === "solo_annual"
+      ? `${soloAnnualLabel}/yr`
+      : selectedPlan === "lifetime"
+      ? `${lifetimeLabel} one-time`
       : `${annualLabel}/yr`
   );
 
   const ctaPriceLabel = $derived(
     (() => {
       if (selectedAddons.length === 0) {
-        const pct = Number(conversionOffer?.discount_pct || 0);
-        return pct > 0 && conversionOffer?.coupon_code
-          ? `${basePlanLabel} (-${pct}% w/ ${conversionOffer.coupon_code})`
+        return activePromoPct > 0 && activePromoCode
+          ? `${basePlanLabel} (-${activePromoPct}% w/ ${activePromoCode})`
           : basePlanLabel;
       }
       const baseMinor =
@@ -337,6 +386,10 @@
             : monthlyAmount
           : selectedPlan === "six_month"
           ? sixMonthAmount
+          : selectedPlan === "solo_annual"
+          ? soloAnnualAmount
+          : selectedPlan === "lifetime"
+          ? lifetimeAmount
           : annualAmount;
       const addonMinor =
         selectedPlan === "monthly"
@@ -352,11 +405,12 @@
             : "/mo"
           : selectedPlan === "six_month"
           ? "/6mo"
+          : selectedPlan === "lifetime"
+          ? " one-time"
           : "/yr";
       const totalFormatted = `${formatMinorAmount(combinedMinor)}${periodSuffix}`;
-      const pct = Number(conversionOffer?.discount_pct || 0);
-      return pct > 0 && conversionOffer?.coupon_code
-        ? `${totalFormatted} (-${pct}% w/ ${conversionOffer.coupon_code})`
+      return activePromoPct > 0 && activePromoCode
+        ? `${totalFormatted} (-${activePromoPct}% w/ ${activePromoCode})`
         : totalFormatted;
     })()
   );
@@ -519,7 +573,7 @@
     busy = true;
     try {
       const emailArg = trimmedEmail ? trimmedEmail : undefined;
-      const couponArg = conversionOffer?.coupon_code?.trim() || undefined;
+      const couponArg = conversionOffer?.coupon_code?.trim() || manualCoupon || undefined;
       const activatedImmediately =
         selectedAddons.length > 0
           ? await api.startAddonCheckout(selectedAddons.join(","), emailArg, selectedPlan, couponArg)
@@ -632,6 +686,22 @@
                 {/if}
               </span>
             </div>
+          {:else}
+            <div class="conversion-offer-banner" role="status">
+              <span class="offer-badge">20% OFF</span>
+              <span class="offer-text">
+                <strong>First-order discount</strong> · Code <code>WELCOME20</code>
+              </span>
+              <button
+                type="button"
+                class="promo-toggle-btn"
+                onclick={() => {
+                  manualCoupon = manualCoupon === "WELCOME20" ? null : "WELCOME20";
+                }}
+              >
+                {manualCoupon === "WELCOME20" ? "Applied ✓" : "Apply 20% Off"}
+              </button>
+            </div>
           {/if}
 
           <div class="plan-grid">
@@ -648,7 +718,22 @@
               </div>
               <span class="plan-price">{annualPerMoLabel}<span class="plan-period">/mo</span></span>
               <span class="plan-anchor"><span class="plan-strike">{annualRegularTotalLabel}</span> {annualLabel}/yr</span>
-              <span class="plan-sub highlight">Save {annualSavingsPercent}%</span>
+              <span class="plan-sub highlight">5 devices · Save {annualSavingsPercent}%</span>
+            </button>
+
+            <button
+              type="button"
+              class="plan-card-btn"
+              class:selected={selectedPlan === "solo_annual"}
+              onclick={() => selectPlan("solo_annual")}
+            >
+              <div class="plan-card-top">
+                <span class="plan-label">Solo Annual</span>
+                <span class="radio-dot" aria-hidden="true"></span>
+              </div>
+              <span class="plan-price">{soloAnnualPerMoLabel}<span class="plan-period">/mo</span></span>
+              <span class="plan-anchor">{soloAnnualLabel}/yr flat</span>
+              <span class="plan-sub highlight">1 device · Save {soloAnnualSavingsPercent}%</span>
             </button>
 
             <button
@@ -663,12 +748,12 @@
               </div>
               <span class="plan-price">{sixMonthPerMoLabel}<span class="plan-period">/mo</span></span>
               <span class="plan-anchor"><span class="plan-strike">{sixMonthRegularTotalLabel}</span> {sixMonthLabel}/6mo</span>
-              <span class="plan-sub highlight">Save {sixMonthSavingsPercent}%</span>
+              <span class="plan-sub highlight">5 devices · Save {sixMonthSavingsPercent}%</span>
             </button>
 
             <button
               type="button"
-              class="plan-card-btn"
+              class="plan-card-btn plan-card-wide"
               class:selected={selectedPlan === "monthly"}
               onclick={() => selectPlan("monthly")}
             >
@@ -679,17 +764,38 @@
               {#if introOfferActive}
                 <span class="plan-price">{monthlyIntroLabel}<span class="plan-period"> 1st mo</span></span>
                 <span class="plan-anchor">Renews {monthlyRenewLabel}/mo</span>
-                <span class="plan-sub highlight">1st-Month Trial</span>
+                <span class="plan-sub highlight">5 devices · 1st-Month Trial</span>
               {:else}
                 <span class="plan-price">{monthlyRenewLabel}<span class="plan-period">/mo</span></span>
                 <span class="plan-anchor">Billed monthly</span>
-                <span class="plan-sub">Cancel anytime</span>
+                <span class="plan-sub">5 devices · Cancel anytime</span>
               {/if}
+            </button>
+
+            <button
+              type="button"
+              class="plan-card-btn plan-card-wide"
+              class:selected={selectedPlan === "lifetime"}
+              onclick={() => selectPlan("lifetime")}
+            >
+              <div class="plan-card-top">
+                <span class="plan-label">Lifetime v1.x</span>
+                <span class="radio-dot" aria-hidden="true"></span>
+              </div>
+              <span class="plan-price">{lifetimeLabel}<span class="plan-period"> once</span></span>
+              <span class="plan-anchor">Never renews · 5 devices</span>
+              <span class="plan-sub highlight">One-time payment</span>
             </button>
           </div>
 
           <div class="per-device-callout">
-            Covers 5 PCs, Macs &amp; Phones — just £0.83 / $1.08 per device/month (vs $39.95/yr for 1 Mac on CleanMyMac)
+            {#if selectedPlan === "solo_annual"}
+              <strong>Flat Renewal — No 5× Price Spike:</strong> {soloAnnualLabel}/yr every year for 1 device (vs $19 → $99/yr on Total Cleaner).
+            {:else if selectedPlan === "lifetime"}
+              <strong>One-Time v1.x License ({lifetimeLabel}):</strong> Never renews across 5 devices — less than Year 2 alone on $99/yr suites.
+            {:else}
+              <strong>Flat Renewal — No 5× Price Spike:</strong> Renews at {annualLabel}/yr ({annualPerMoLabel}/mo across 5 devices) vs $19 → $99/yr Total Cleaner 5× hike.
+            {/if}
           </div>
 
           <div class="intro-rescue-row">
@@ -703,33 +809,61 @@
           </div>
 
           <div class="why-sub-card">
-            <div class="why-sub-title">Why a Subscription? Continuous Protection Across 5 Devices</div>
-            <p class="why-sub-lead">
-              Static one-time utilities go obsolete on the next Windows 24H2, macOS Sequoia, Chrome, or ComfyUI update:
-            </p>
-            <ul class="why-sub-list">
-              <li><span>✓</span> Weekly updated cache definitions for new game patches, AI tools, and OS updates</li>
-              <li><span>✓</span> Set-and-forget Scheduled Background Auto-Clean with 7-Day Undo Quarantine</li>
-              <li><span>✓</span> 5-Device license covering Windows, Mac, iPhone &amp; Android with 1-click cancellation anytime</li>
-            </ul>
+            {#if selectedPlan === "lifetime"}
+              <div class="why-sub-title">Lifetime v1.x One-Time License Across 5 Devices</div>
+              <p class="why-sub-lead">
+                Pay once for SWEEPR Cleaner v1.x with zero recurring renewals — built for users who prefer a one-time license:
+              </p>
+              <ul class="why-sub-list">
+                <li><span>✓</span> All v1.x cache definition updates for new game patches, AI tools, and OS updates included</li>
+                <li><span>✓</span> Set-and-forget Scheduled Background Auto-Clean with 7-Day Undo Quarantine</li>
+                <li><span>✓</span> 5-Device one-time v1.x license covering Windows, Mac, iPhone &amp; Android — never renews</li>
+              </ul>
+            {:else if selectedPlan === "solo_annual"}
+              <div class="why-sub-title">Why a Subscription? Continuous Protection on 1 Device</div>
+              <p class="why-sub-lead">
+                Static one-time utilities go obsolete on the next Windows 24H2, macOS Sequoia, Chrome, or ComfyUI update:
+              </p>
+              <ul class="why-sub-list">
+                <li><span>✓</span> Weekly updated cache definitions for new game patches, AI tools, and OS updates</li>
+                <li><span>✓</span> Set-and-forget Scheduled Background Auto-Clean with 7-Day Undo Quarantine</li>
+                <li><span>✓</span> 1-Device license for your primary Windows, Mac, iPhone, or Android device with 1-click cancellation anytime</li>
+              </ul>
+            {:else}
+              <div class="why-sub-title">Why a Subscription? Continuous Protection Across 5 Devices</div>
+              <p class="why-sub-lead">
+                Static one-time utilities go obsolete on the next Windows 24H2, macOS Sequoia, Chrome, or ComfyUI update:
+              </p>
+              <ul class="why-sub-list">
+                <li><span>✓</span> Weekly updated cache definitions for new game patches, AI tools, and OS updates</li>
+                <li><span>✓</span> Set-and-forget Scheduled Background Auto-Clean with 7-Day Undo Quarantine</li>
+                <li><span>✓</span> 5-Device license covering Windows, Mac, iPhone &amp; Android with 1-click cancellation anytime</li>
+              </ul>
+            {/if}
           </div>
 
-          <div class="addon-rows">
-            <label class="addon-row-pill">
-              <span class="addon-row-left">
-                <input type="checkbox" bind:checked={addBatteryCare} />
-                <span>Battery Health Saver (80% Charge Alert &amp; Cooling)</span>
-              </span>
-              <span class="addon-row-price">{activeBatteryAddonBadge}</span>
-            </label>
-            <label class="addon-row-pill">
-              <span class="addon-row-left">
-                <input type="checkbox" bind:checked={addCloudVault} />
-                <span>Private File Lockbox &amp; Automatic Cloud Backup</span>
-              </span>
-              <span class="addon-row-price">{activeCloudAddonBadge}</span>
-            </label>
-          </div>
+          {#if selectedPlan === "lifetime"}
+            <div class="lifetime-addon-note">
+              Recurring protection add-ons (Battery Health Saver &amp; Cloud Backup) are excluded on the one-time Lifetime v1.x plan so you are never billed a subscription.
+            </div>
+          {:else}
+            <div class="addon-rows">
+              <label class="addon-row-pill">
+                <span class="addon-row-left">
+                  <input type="checkbox" bind:checked={addBatteryCare} />
+                  <span>Battery Health Saver (80% Charge Alert &amp; Cooling)</span>
+                </span>
+                <span class="addon-row-price">{activeBatteryAddonBadge}</span>
+              </label>
+              <label class="addon-row-pill">
+                <span class="addon-row-left">
+                  <input type="checkbox" bind:checked={addCloudVault} />
+                  <span>Private File Lockbox &amp; Automatic Cloud Backup</span>
+                </span>
+                <span class="addon-row-price">{activeCloudAddonBadge}</span>
+              </label>
+            </div>
+          {/if}
 
           {#if showSignIn}
             <div class="signin-drawer">
@@ -822,7 +956,7 @@
           </button>
 
           <div class="footer-links">
-            <span class="secure-label">Stripe Secure Checkout</span>
+            <span class="secure-label">Stripe Secure · {activeRefundDays}-Day Money-Back Guarantee</span>
             <button
               type="button"
               class="link-btn"
@@ -1014,10 +1148,34 @@
     font-weight: 700;
     color: #059669;
   }
+  .promo-toggle-btn {
+    margin-left: auto;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    background: #10b981;
+    color: #ffffff;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .lifetime-addon-note {
+    width: 100%;
+    padding: 8px 11px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+    text-align: left;
+  }
 
   .plan-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
     margin-bottom: 10px;
@@ -1107,6 +1265,7 @@
     flex-shrink: 0;
   }
   .plan-card-btn {
+    grid-column: span 2;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -1126,6 +1285,9 @@
       background-color 140ms var(--ease-out),
       color 140ms var(--ease-out),
       box-shadow 140ms var(--ease-out);
+  }
+  .plan-card-wide {
+    grid-column: span 3;
   }
   .most-popular-pill {
     position: absolute;

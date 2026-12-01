@@ -53,9 +53,8 @@ pub fn resolve_data_dirs_with(
     }
 }
 
-pub fn resolve_cli_data_dirs(args: &[String]) -> ResolvedDataDirs {
-    let exe_path = std::env::current_exe().ok();
-    let exe_dir = exe_path.as_deref().and_then(|p| p.parent());
+pub fn resolve_cli_data_dirs_for(exe_path: Option<&Path>, args: &[String]) -> ResolvedDataDirs {
+    let exe_dir = exe_path.and_then(|p| p.parent());
     let has_portable_flag_file = exe_dir.map(|d| d.join("portable.flag").is_file()).unwrap_or(false);
     let has_portable_cli_arg = args.iter().any(|a| a == "--portable");
     let base_data = dirs::data_dir().unwrap_or_else(std::env::temp_dir);
@@ -76,6 +75,11 @@ pub fn resolve_cli_data_dirs(args: &[String]) -> ResolvedDataDirs {
         default_data,
         default_local,
     )
+}
+
+pub fn resolve_cli_data_dirs(args: &[String]) -> ResolvedDataDirs {
+    let exe_path = std::env::current_exe().ok();
+    resolve_cli_data_dirs_for(exe_path.as_deref(), args)
 }
 
 pub fn resolve_cli_data_dir(args: &[String]) -> PathBuf {
@@ -179,6 +183,17 @@ async fn flush_last_crash_report(api_url: String, crash_paths: Vec<std::path::Pa
 pub fn run() {
     if cli::run_if_requested() {
         return;
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        let startup_args: Vec<String> = std::env::args().collect();
+        let pre_resolved = resolve_cli_data_dirs(&startup_args);
+        if pre_resolved.portable && std::env::var_os("WEBVIEW2_USER_DATA_FOLDER").is_none() {
+            let webview_dir = pre_resolved.local_data_dir.join("EBWebView");
+            let _ = std::fs::create_dir_all(&webview_dir);
+            std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", webview_dir);
+        }
     }
 
     tauri::Builder::default()
@@ -518,5 +533,37 @@ mod tests {
         assert!(!missing_exe.portable);
         assert_eq!(missing_exe.data_dir, default_data);
         assert_eq!(missing_exe.local_data_dir, default_local);
+    }
+
+    #[test]
+    fn resolve_cli_data_dirs_for_reads_on_disk_portable_flag_and_cli_arg() {
+        let root = std::env::temp_dir().join(format!("sweepr-portable-dir-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        let fake_exe = root.join("SWEEPRCleaner.exe");
+        let expected_portable = root.join("portable_data");
+
+        // 1. Without portable.flag or --portable -> non-portable default OS dirs
+        let normal = resolve_cli_data_dirs_for(Some(&fake_exe), &["SWEEPRCleaner.exe".into()]);
+        assert!(!normal.portable);
+        assert_ne!(normal.data_dir, expected_portable);
+
+        // 2. Without portable.flag, `--portable` CLI arg -> routes both dirs to <temp>/portable_data
+        let via_arg = resolve_cli_data_dirs_for(
+            Some(&fake_exe),
+            &["SWEEPRCleaner.exe".into(), "--portable".into()],
+        );
+        assert!(via_arg.portable);
+        assert_eq!(via_arg.data_dir, expected_portable);
+        assert_eq!(via_arg.local_data_dir, expected_portable);
+
+        // 3. With zero-byte portable.flag on disk beside exe -> routes both dirs to <temp>/portable_data
+        std::fs::write(root.join("portable.flag"), b"").unwrap();
+        let via_flag = resolve_cli_data_dirs_for(Some(&fake_exe), &["SWEEPRCleaner.exe".into()]);
+        assert!(via_flag.portable);
+        assert_eq!(via_flag.data_dir, expected_portable);
+        assert_eq!(via_flag.local_data_dir, expected_portable);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

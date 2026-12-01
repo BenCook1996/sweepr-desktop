@@ -17,6 +17,7 @@
   let loading = $state(true);
   let saving = $state(false);
   let runningNow = $state(false);
+  let autostartBusy = $state(false);
   let autostart = $state(false);
   let showCustomCategories = $state(false);
   let error = $state<string | null>(null);
@@ -72,12 +73,17 @@
   });
 
   async function toggleAutostart(next: boolean, inputEl?: HTMLInputElement) {
+    if (runningNow || saving || autostartBusy) {
+      if (inputEl) inputEl.checked = autostart;
+      return;
+    }
     if (!license?.active) {
       if (inputEl) inputEl.checked = autostart;
       requestActivation();
       return;
     }
     error = null;
+    autostartBusy = true;
     try {
       autostart = await api.setAutostart(next);
       notice = autostart
@@ -87,6 +93,8 @@
       if (inputEl) inputEl.checked = autostart;
       if (isPaymentRequired(e)) requestActivation();
       else error = errorMessage(e);
+    } finally {
+      autostartBusy = false;
     }
   }
 
@@ -141,6 +149,7 @@
   }
 
   function toggleGroup(group: (typeof SIMPLE_GROUPS)[number]) {
+    if (runningNow || saving) return;
     const ids = groupRuleIds(group);
     if (isGroupSelected(group)) {
       config.categories = config.categories.filter((id) => !ids.includes(id));
@@ -154,6 +163,7 @@
   }
 
   async function saveSchedule() {
+    if (runningNow || saving) return;
     if (!license?.active) {
       requestActivation();
       return;
@@ -177,6 +187,7 @@
   }
 
   async function triggerNow() {
+    if (runningNow || saving) return;
     if (!license?.active) {
       requestActivation();
       return;
@@ -187,7 +198,16 @@
     try {
       config = await api.saveScheduleConfig(config);
       const updated = await api.runScheduledCleanNow();
-      config = updated;
+      config = {
+        ...config,
+        os_task_registered: updated.os_task_registered,
+        last_run_at: updated.last_run_at,
+        last_bytes_found: updated.last_bytes_found,
+        last_bytes_freed: updated.last_bytes_freed,
+        last_files_removed: updated.last_files_removed,
+        last_cloud_files_synced: updated.last_cloud_files_synced,
+        last_cloud_bytes_synced: updated.last_cloud_bytes_synced,
+      };
       if ((updated.last_bytes_freed ?? 0) > 0 || (updated.last_files_removed ?? 0) > 0) {
         addLifetimeStats(
           updated.last_bytes_freed ?? 0,
@@ -226,7 +246,7 @@
   <div class="card config-card">
     <div class="row" style="justify-content: space-between; align-items: center;">
       <h2 style="margin: 0; font-size: 18px;">Auto-Clean</h2>
-      <button class="ghost small-btn" disabled={runningNow || loading} onclick={triggerNow}>
+      <button class="ghost small-btn" disabled={runningNow || loading || saving} onclick={triggerNow}>
         {runningNow ? "Cleaning…" : "Run Now"}
       </button>
     </div>
@@ -237,6 +257,7 @@
       <label class="switch">
         <input
           type="checkbox"
+          disabled={runningNow || saving}
           checked={config.enabled && !!license?.active}
           onchange={(e) => {
             const target = e.currentTarget as HTMLInputElement;
@@ -260,6 +281,7 @@
       <label class="switch">
         <input
           type="checkbox"
+          disabled={runningNow || saving || autostartBusy}
           checked={autostart && !!license?.active}
           onchange={(e) => {
             const target = e.currentTarget as HTMLInputElement;
@@ -276,6 +298,7 @@
       <label class="switch">
         <input
           type="checkbox"
+          disabled={runningNow || saving}
           checked={Boolean(config.sync_cloud_backups) &&
             Boolean(license?.dev_unlock || license?.active)}
           onchange={(e) => {
@@ -306,6 +329,7 @@
             type="button"
             class="pill-btn"
             class:active={config.frequency === "daily"}
+            disabled={runningNow || saving}
             onclick={() => {
               config.frequency = "daily";
               if (license?.active) void saveSchedule();
@@ -317,6 +341,7 @@
             type="button"
             class="pill-btn"
             class:active={config.frequency === "weekly"}
+            disabled={runningNow || saving}
             onclick={() => {
               config.frequency = "weekly";
               if (license?.active) void saveSchedule();
@@ -328,6 +353,7 @@
             type="button"
             class="pill-btn"
             class:active={config.frequency === "monthly"}
+            disabled={runningNow || saving}
             onclick={() => {
               config.frequency = "monthly";
               if (license?.active) void saveSchedule();
@@ -344,6 +370,7 @@
           id="sched-time"
           type="time"
           class="input-control"
+          disabled={runningNow || saving}
           bind:value={config.time}
           onchange={() => {
             if (license?.active) void saveSchedule();
@@ -357,6 +384,7 @@
           <select
             id="sched-dow"
             class="input-control"
+            disabled={runningNow || saving}
             bind:value={config.day_of_week}
             onchange={() => {
               if (license?.active) void saveSchedule();
@@ -376,6 +404,7 @@
             min="1"
             max="28"
             class="input-control"
+            disabled={runningNow || saving}
             bind:value={config.day_of_month}
             onchange={() => {
               if (license?.active) void saveSchedule();
@@ -403,6 +432,7 @@
             <button
               type="button"
               class="ghost small-btn"
+              disabled={runningNow || saving}
               onclick={() => (config.categories = rules.map((r) => r.id))}
             >
               Select All
@@ -410,6 +440,7 @@
             <button
               type="button"
               class="ghost small-btn"
+              disabled={runningNow || saving}
               onclick={() => (config.categories = [])}
             >
               Clear All
@@ -421,6 +452,7 @@
             <label class="cat-row">
               <input
                 type="checkbox"
+                disabled={runningNow || saving}
                 checked={isGroupSelected(g)}
                 onchange={() => toggleGroup(g)}
               />

@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { setSignedCookie } from "hono/cookie";
 import type Stripe from "stripe";
 import { createHash, randomInt, type KeyObject } from "node:crypto";
@@ -243,6 +243,31 @@ export function activateLocalSweepr(
 
 const idOf = (v: string | { id: string } | null | undefined) => (typeof v === "string" ? v : v?.id ?? null);
 
+const INVALID_PAYLOAD_BODY = {
+  ok: false,
+  error: "invalid_payload",
+  message: "Request body must be a non-null JSON object",
+} as const;
+
+async function readJsonObject(c: Context): Promise<Record<string, any> | null> {
+  const rawText = await c.req.text().catch(() => "");
+  if (rawText.trim() === "") return {};
+  try {
+    const parsed = JSON.parse(rawText);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, any>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function optStr(v: unknown): string | undefined {
+  return typeof v === "string" ? v : undefined;
+}
+
+function isPlainObj(v: unknown): v is Record<string, any> {
+  return Boolean(v && typeof v === "object" && !Array.isArray(v));
+}
+
 export function createCrmRouter(deps: CrmRouterDeps) {
   const { repo, signingKey, stripe, config } = deps;
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
@@ -264,7 +289,8 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   // Verifies Stripe -> CRM sync, £0/test-mode subscription lifecycle, UTM/click-ID metadata pass-through,
   // and GA4 window.SWEEPR_PURCHASE_EVENT payload generation without leaving orphaned test accounts.
   router.post("/verify-measurement", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const stripeSync = stripe ? await reconcileStripeSubscriptions(repo, stripe) : { ok: false, configured: false, synced: 0, active: 0 };
 
     const testAccId = `acc_verify_${randomToken(6)}`;
@@ -367,7 +393,8 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   });
 
   router.post("/recovery/evaluate", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const customNowSec =
       typeof body?.now_sec === "number" && Number.isFinite(body.now_sec)
         ? Math.floor(body.now_sec)
@@ -409,22 +436,23 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   });
 
   // 4. Update Customer Profile
-  const handleUpdateCustomerProfile = async (c: any) => {
-    const id = c.req.param("id");
-    const body = await c.req.json().catch(() => ({}));
+  const handleUpdateCustomerProfile = async (c: Context) => {
+    const id = c.req.param("id") ?? "";
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const customer = repo.accountById(id);
     if (!customer) return c.json({ error: "Customer not found" }, 404);
 
     repo.updateAccountProfile(id, {
-      name: body.name,
-      email: body.email,
-      company: body.company,
-      phone: body.phone,
-      notes: body.notes,
-      health_score: body.health_score !== undefined ? Number(body.health_score) : undefined,
-      lifecycle_stage: body.lifecycle_stage,
-      country: body.country,
-      lead_device: body.lead_device,
+      name: optStr(body.name),
+      email: optStr(body.email),
+      company: body.company === null ? null : optStr(body.company),
+      phone: body.phone === null ? null : optStr(body.phone),
+      notes: optStr(body.notes),
+      health_score: body.health_score !== undefined && Number.isFinite(Number(body.health_score)) ? Number(body.health_score) : undefined,
+      lifecycle_stage: optStr(body.lifecycle_stage),
+      country: body.country === null ? null : optStr(body.country),
+      lead_device: body.lead_device === null ? null : optStr(body.lead_device),
     });
 
     return c.json({ ok: true, customer: repo.getCustomer360(id) });
@@ -436,14 +464,15 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   // 5. Add Customer Note
   router.post("/customers/:id/notes", async (c) => {
     const id = c.req.param("id");
-    const body = await c.req.json().catch(() => ({}));
-    if (!body.content || typeof body.content !== "string") {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    if (typeof body.content !== "string" || !body.content.trim()) {
       return c.json({ error: "Note content is required" }, 400);
     }
     const customer = repo.accountById(id);
     if (!customer) return c.json({ error: "Customer not found" }, 404);
 
-    const author = body.author || "Admin";
+    const author = typeof body.author === "string" && body.author.trim() ? body.author.trim() : "Admin";
     const note = repo.addNote(id, author, body.content.trim());
     return c.json({ ok: true, note });
   });
@@ -451,17 +480,21 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   // 6. Grant or Extend Subscription/Trial Manually
   router.post("/customers/:id/grant", async (c) => {
     const id = c.req.param("id");
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const customer = repo.accountById(id);
     if (!customer) return c.json({ error: "Customer not found" }, 404);
 
     const status: EntStatus = body.status === "active" ? "active" : "trialing";
-    const plan = body.plan || "monthly";
-    const days = Number(body.days || (plan === "annual" ? 365 : plan === "six_month" ? 180 : plan === "lifetime" ? 36500 : 30));
+    const plan = typeof body.plan === "string" && body.plan.trim() ? body.plan.trim() : "monthly";
+    const defaultGrantDays = plan === "annual" || plan === "solo_annual" ? 365 : plan === "six_month" ? 180 : plan === "lifetime" ? 36500 : 30;
+    const parsedGrantDays = Number(body.days);
+    const days = Number.isFinite(parsedGrantDays) && parsedGrantDays > 0 ? Math.min(parsedGrantDays, 36500) : defaultGrantDays;
     const periodEnd = now() + days * 86400;
+    const parsedGrantAmount = body.amount_cents !== undefined ? Number(body.amount_cents) : NaN;
     const amount_cents =
-      body.amount_cents !== undefined
-        ? Number(body.amount_cents)
+      Number.isFinite(parsedGrantAmount) && parsedGrantAmount >= 0
+        ? Math.round(parsedGrantAmount)
         : plan === "annual"
         ? 4999
         : plan === "six_month"
@@ -469,7 +502,7 @@ export function createCrmRouter(deps: CrmRouterDeps) {
         : plan === "lifetime"
         ? 19900
         : 999;
-    const currency = (body.currency || "usd").toLowerCase();
+    const currency = (typeof body.currency === "string" && body.currency.trim() ? body.currency.trim() : "usd").toLowerCase();
     const interval = plan === "annual" ? "year" : plan === "six_month" ? "6 months" : plan === "lifetime" ? "lifetime" : "month";
 
     const existingEnt = repo.entitlement(id);
@@ -561,14 +594,15 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
   // 6b. Create New Paid Subscription / Customer
   router.post("/subscriptions", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
-    const email = (body.email || "").trim().toLowerCase();
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     if (!email) return c.json({ error: "Email is required" }, 400);
 
-    const name = (body.name || email.split("@")[0] || "Customer").trim();
-    const plan = body.plan || "annual"; // monthly | six_month | annual | lifetime
+    const name = (typeof body.name === "string" && body.name.trim() ? body.name : email.split("@")[0] || "Customer").trim();
+    const plan = typeof body.plan === "string" && body.plan.trim() ? body.plan.trim() : "annual"; // monthly | six_month | annual | lifetime
     const status: EntStatus = body.status === "trialing" ? "trialing" : "active";
-    const currency = (body.currency || "usd").toLowerCase();
+    const currency = (typeof body.currency === "string" && body.currency.trim() ? body.currency.trim() : "usd").toLowerCase();
 
     let defaultAmount = 4999;
     let defaultDays = 365;
@@ -587,9 +621,12 @@ export function createCrmRouter(deps: CrmRouterDeps) {
       interval = "lifetime";
     }
 
-    const amount_cents = body.amount_cents !== undefined ? Number(body.amount_cents) : defaultAmount;
-    const days = Number(body.days || defaultDays);
+    const parsedAmount = body.amount_cents !== undefined ? Number(body.amount_cents) : NaN;
+    const amount_cents = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? Math.round(parsedAmount) : defaultAmount;
+    const parsedDays = Number(body.days);
+    const days = Number.isFinite(parsedDays) && parsedDays > 0 ? Math.min(parsedDays, 36500) : defaultDays;
     const periodEnd = now() + days * 86400;
+    const customNotes = typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : undefined;
 
     // Check if account already exists with this email
     let acc = repo.accountByEmail(email);
@@ -598,7 +635,7 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
     const pricing = await resolvePricingForRequest(c);
     const country = typeof body.country === "string" && body.country.trim() ? body.country.trim().toUpperCase().slice(0, 2) : pricing.country;
-    const leadDevice = typeof body.lead_device === "string" && body.lead_device.trim() ? body.lead_device.trim() : detectLeadDevice(c, body.device_type);
+    const leadDevice = typeof body.lead_device === "string" && body.lead_device.trim() ? body.lead_device.trim() : detectLeadDevice(c, typeof body.device_type === "string" ? body.device_type : undefined);
 
     if (acc) {
       accountId = acc.id;
@@ -611,7 +648,7 @@ export function createCrmRouter(deps: CrmRouterDeps) {
     repo.updateAccountProfile(accountId, {
       name,
       email,
-      notes: body.notes || `Created via CRM as ${status} ${plan} subscription`,
+      notes: customNotes || `Created via CRM as ${status} ${plan} subscription`,
       health_score: 100,
       lifecycle_stage: status === "active" ? "customer" : "trial",
       country,
@@ -680,12 +717,12 @@ export function createCrmRouter(deps: CrmRouterDeps) {
       days,
       amountCents: amount_cents,
       currency,
-      notes: body.notes || `Created via SWEEPR Cleaner CRM`,
+      notes: customNotes || `Created via SWEEPR Cleaner CRM`,
     });
 
     // Device connection
-    if (body.device_id) {
-      repo.touchDevice(accountId, body.device_id, "pc", deps.config.maxDevicesPc || 5, deps.config.maxDevicesMobile || 5);
+    if (typeof body.device_id === "string" && body.device_id.trim()) {
+      repo.touchDevice(accountId, body.device_id.trim(), "pc", deps.config.maxDevicesPc || 5, deps.config.maxDevicesMobile || 5);
     }
 
     let localActivation = null;
@@ -721,13 +758,16 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   // 6c. One-Click Make Myself a Paid User (Instant Machine Unlock)
   router.post("/make-me-paid", async (c) => {
     if (!config.devEndpoints) return c.json({ error: "disabled: dev endpoints only" }, 404);
-    const body = await c.req.json().catch(() => ({}));
-    const email = (body.email || "benjamin@sweepr.local").trim();
-    const name = (body.name || "Benjamin").trim();
-    const plan = body.plan || "lifetime";
-    const days = Number(body.days || 36500); // 100 years
-    const amount_cents = body.amount_cents !== undefined ? Number(body.amount_cents) : 19900;
-    const currency = (body.currency || "usd").toLowerCase();
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    const email = typeof body.email === "string" && body.email.trim() ? body.email.trim() : "benjamin@sweepr.local";
+    const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : "Benjamin";
+    const plan = typeof body.plan === "string" && body.plan.trim() ? body.plan.trim() : "lifetime";
+    const parsedDays = Number(body.days);
+    const days = Number.isFinite(parsedDays) && parsedDays > 0 ? Math.min(parsedDays, 36500) : 36500; // 100 years
+    const parsedAmount = body.amount_cents !== undefined ? Number(body.amount_cents) : NaN;
+    const amount_cents = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? Math.round(parsedAmount) : 19900;
+    const currency = (typeof body.currency === "string" && body.currency.trim() ? body.currency.trim() : "usd").toLowerCase();
     const periodEnd = now() + days * 86400;
 
     // 1. Get or compute local device ID
@@ -863,7 +903,8 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   // 7. Cancel Subscription
   router.post("/customers/:id/cancel", async (c) => {
     const id = c.req.param("id");
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const customer = repo.accountById(id);
     if (!customer) return c.json({ error: "Customer not found" }, 404);
 
@@ -1435,19 +1476,20 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
   router.post("/outreach", async (c) => {
     ensureOutreachSeeded();
-    const body = await c.req.json().catch(() => ({}));
-    if (!body.who || !body.website) {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    if (typeof body.who !== "string" || !body.who.trim() || typeof body.website !== "string" || !body.website.trim()) {
       return c.json({ error: "Both 'who' (recipient/contact) and 'website' are required" }, 400);
     }
     const item = repo.addOutreachLog({
       who: body.who,
       website: body.website,
-      url: body.url,
-      how: body.how || "Email (Gmail SMTP)",
-      category: body.category || null,
-      status: body.status || "delivered",
-      message_id: body.message_id || null,
-      reached_out_at: body.reached_out_at ? Number(body.reached_out_at) : now(),
+      url: optStr(body.url),
+      how: typeof body.how === "string" && body.how.trim() ? body.how : "Email (Gmail SMTP)",
+      category: typeof body.category === "string" && body.category.trim() ? body.category : null,
+      status: typeof body.status === "string" && body.status.trim() ? body.status : "delivered",
+      message_id: typeof body.message_id === "string" && body.message_id.trim() ? body.message_id : null,
+      reached_out_at: body.reached_out_at !== undefined && Number.isFinite(Number(body.reached_out_at)) ? Number(body.reached_out_at) : now(),
     });
     return c.json({ ok: true, item, entry: item });
   });
@@ -1456,12 +1498,13 @@ export function createCrmRouter(deps: CrmRouterDeps) {
     ensureOutreachSeeded();
     const id = Number(c.req.param("id"));
     if (!id) return c.json({ error: "Invalid outreach ID" }, 400);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const updated = repo.updateOutreachLog(id, {
-      status: body.status,
-      category: body.category,
-      who: body.who,
-      how: body.how,
+      status: optStr(body.status),
+      category: optStr(body.category),
+      who: optStr(body.who),
+      how: optStr(body.how),
     });
     if (!updated) return c.json({ error: "Outreach entry not found" }, 404);
     return c.json({ ok: true, item: updated });
@@ -1499,14 +1542,16 @@ export function createCrmRouter(deps: CrmRouterDeps) {
   });
 
   router.post("/email-actions", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
-    if (body?.enforce_dedupe) {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    if (body.enforce_dedupe) {
+      const parsedFollowUp = Number(body.follow_up_days);
       const check = repo.checkEmailActionDedupe({
-        thread_id: body.thread_id,
-        message_id: body.message_id,
-        sender_email: body.sender_email,
-        subject: body.subject,
-        follow_up_days: Number(body.follow_up_days || 3),
+        thread_id: optStr(body.thread_id),
+        message_id: optStr(body.message_id),
+        sender_email: optStr(body.sender_email),
+        subject: optStr(body.subject),
+        follow_up_days: Number.isFinite(parsedFollowUp) && parsedFollowUp > 0 ? parsedFollowUp : 3,
       });
       if (!check.allowed_to_respond) {
         return c.json({ ok: true, skipped_duplicate: true, ...check, item: check.existing });
@@ -1568,7 +1613,8 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
   router.post("/giveaway/window", async (c) => {
     const nowSec = deps.now ? deps.now() : Math.floor(Date.now() / 1000);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const patch: Record<string, unknown> = {};
     if (typeof body.campaign_id === "string" && body.campaign_id.trim()) patch.campaign_id = body.campaign_id.trim();
     if (typeof body.partner_name === "string" && body.partner_name.trim()) patch.partner_name = body.partner_name.trim();
@@ -1609,7 +1655,8 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
   router.post("/giveaway/evaluate", async (c) => {
     const nowSec = deps.now ? deps.now() : Math.floor(Date.now() / 1000);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const t0 = Date.now();
     const res = await runGiveawayUpgradeSweep(repo, {
       nowSec: Number.isFinite(Number(body.now_sec)) ? Number(body.now_sec) : nowSec,
@@ -1626,7 +1673,8 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
   router.post("/conversion/evaluate", async (c) => {
     const nowSec = deps.now ? deps.now() : Math.floor(Date.now() / 1000);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const evalSec = Number.isFinite(Number(body.now_sec)) ? Number(body.now_sec) : nowSec;
     const t0 = Date.now();
     const abandonment = await evaluateHighIntentScanAndCheckoutAbandonment(repo, {
@@ -1666,11 +1714,14 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
   router.post("/ads/reallocate", async (c) => {
     const nowSec = deps.now ? deps.now() : Math.floor(Date.now() / 1000);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const seoStore = new SeoStore(repo.db);
     const t0 = Date.now();
     const result = applyRoasReallocation(repo, seoStore, {
-      keyword_overrides: Array.isArray(body.keyword_overrides) ? body.keyword_overrides : undefined,
+      keyword_overrides: Array.isArray(body.keyword_overrides)
+        ? body.keyword_overrides.filter((item: unknown): item is any => isPlainObj(item))
+        : undefined,
       auto_adjust_bids: body.auto_adjust_bids !== false,
     });
     recordAutomationRunStatus("A8_roas_reallocation", {
@@ -1702,7 +1753,8 @@ export function createCrmRouter(deps: CrmRouterDeps) {
 
   router.post("/automations/run", async (c) => {
     const nowSec = deps.now ? deps.now() : Math.floor(Date.now() / 1000);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const jobId = String(body.job_id || body.id || "all").trim();
     const seoStore = new SeoStore(repo.db);
     const results: Record<string, unknown> = {};

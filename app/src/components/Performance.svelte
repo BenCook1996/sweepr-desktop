@@ -76,6 +76,13 @@
     (info?.platform || "").toLowerCase() === "macos" ||
       (typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent || ""))
   );
+  const isLinux = $derived(
+    (info?.platform || "").toLowerCase() === "linux" ||
+      (!info?.platform &&
+        typeof navigator !== "undefined" &&
+        !/Win|Mac/i.test(navigator.platform || navigator.userAgent || "") &&
+        /Linux|X11/i.test(navigator.platform || navigator.userAgent || ""))
+  );
   const isWindows = $derived(
     (info?.platform || "").toLowerCase() === "windows" ||
       (!info?.platform &&
@@ -170,6 +177,10 @@
 
   async function toggleContextMenu(item: ContextMenuItem, evt?: Event) {
     const input = evt?.currentTarget as HTMLInputElement | undefined;
+    if (togglingCm !== null) {
+      if (input) input.checked = item.enabled;
+      return;
+    }
     if (!item.id.startsWith("HKCU:")) {
       if (input) input.checked = item.enabled;
       return;
@@ -194,6 +205,7 @@
   }
 
   async function runOptimizeDrive(drive: OptimizableDrive) {
+    if (optimizingDrive !== null) return;
     if (!isPro) {
       requestActivation();
       return;
@@ -215,6 +227,10 @@
   async function toggleHibernation(nextEnabled: boolean, evt?: Event) {
     const input = evt?.currentTarget as HTMLInputElement | undefined;
     const prev = hibernation?.enabled ?? false;
+    if (togglingHibernation) {
+      if (input) input.checked = prev;
+      return;
+    }
     if (!isPro) {
       if (input) input.checked = prev;
       requestActivation();
@@ -240,6 +256,7 @@
   }
 
   async function runMacosTask(task: "spotlight_reindex" | "launch_services_rebuild" | "dns_flush") {
+    if (macosTaskBusy !== null) return;
     if (!isPro) {
       requestActivation();
       return;
@@ -260,6 +277,7 @@
   }
 
   async function runOneClickSpeedBoost() {
+    if (boosting) return;
     error = null;
     boostNotice = null;
     boosting = true;
@@ -291,7 +309,9 @@
       boostNotice =
         totalFreed > 0
           ? `Freed ${formatBytes(totalFreed)} of memory`
-          : "Working set trim requires active Windows browser processes; 0 B trimmed";
+          : isWindows
+            ? "Working set trim requires active Windows browser processes; 0 B trimmed"
+            : "No inactive browser memory could be reclaimed right now; 0 B freed";
     } catch (e) {
       if (isPaymentRequired(e)) {
         requestActivation();
@@ -306,6 +326,10 @@
   async function toggleChargeLimit(enabled: boolean, evt?: Event) {
     const input = evt?.currentTarget as HTMLInputElement | undefined;
     const prev = diag?.config.charge_limit_enabled ?? false;
+    if (busyAutopilot !== null) {
+      if (input) input.checked = prev;
+      return;
+    }
     if (enabled && !hasBatteryCareAddon) {
       if (input) input.checked = prev;
       await unlockBatteryAddon();
@@ -331,6 +355,10 @@
   async function toggleThermal(enabled: boolean, evt?: Event) {
     const input = evt?.currentTarget as HTMLInputElement | undefined;
     const prev = diag?.config.thermal_throttling_enabled ?? false;
+    if (busyAutopilot !== null) {
+      if (input) input.checked = prev;
+      return;
+    }
     if (enabled && !hasBatteryCareAddon) {
       if (input) input.checked = prev;
       await unlockBatteryAddon();
@@ -356,6 +384,10 @@
   async function toggleSleepTabs(enabled: boolean, evt?: Event) {
     const input = evt?.currentTarget as HTMLInputElement | undefined;
     const prev = diag?.config.auto_hibernate_tabs ?? false;
+    if (busyAutopilot !== null) {
+      if (input) input.checked = prev;
+      return;
+    }
     if (enabled && !hasBatteryCareAddon) {
       if (input) input.checked = prev;
       await unlockBatteryAddon();
@@ -372,7 +404,9 @@
       if (r.bytes_freed > 0) {
         boostNotice = `Freed ${formatBytes(r.bytes_freed)}`;
       } else if (enabled) {
-        boostNotice = "Working set trim requires active Windows browser processes; 0 B trimmed";
+        boostNotice = isWindows
+          ? "Working set trim requires active Windows browser processes; 0 B trimmed"
+          : "No inactive browser memory could be reclaimed right now; 0 B freed";
       }
     } catch (e) {
       if (input) input.checked = prev;
@@ -386,6 +420,10 @@
   async function toggleStartupApp(item: StartupItem, evt?: Event) {
     const input = evt?.currentTarget as HTMLInputElement | undefined;
     const prev = item.enabled ?? true;
+    if (toggling !== null) {
+      if (input) input.checked = prev;
+      return;
+    }
     if (!isPro) {
       if (input) input.checked = prev;
       requestActivation();
@@ -410,6 +448,7 @@
   }
 
   async function closeHeavyApp(name: string) {
+    if (killingProc !== null) return;
     if (confirmKillProc !== name) {
       confirmKillProc = name;
       return;
@@ -430,6 +469,7 @@
   }
 
   async function restoreSession(snap: TabSessionSnapshot) {
+    if (savingTabs || deletingSession !== null || restoringSession !== null) return;
     if (!isPro) {
       requestActivation();
       return;
@@ -448,6 +488,7 @@
   }
 
   async function saveTabsNow() {
+    if (savingTabs || deletingSession !== null || restoringSession !== null) return;
     if (!isPro) {
       requestActivation();
       return;
@@ -473,11 +514,12 @@
   }
 
   async function removeTabSession(id: string) {
+    if (savingTabs || deletingSession !== null) return;
     error = null;
     deletingSession = id;
     try {
-      await api.deleteTabSession(id);
-      tabSessions = tabSessions.filter((s) => s.id !== id);
+      const remaining = await api.deleteTabSession(id);
+      tabSessions = Array.isArray(remaining) ? remaining : tabSessions.filter((s) => s.id !== id);
       cachedTabSessions = tabSessions;
     } catch (e) {
       error = errorMessage(e);
@@ -567,7 +609,7 @@
           type="checkbox"
           class="toggle-switch"
           checked={diag?.config.charge_limit_enabled ?? false}
-          disabled={busyAutopilot === "limit" || (diag != null && !diag.has_battery)}
+          disabled={busyAutopilot !== null || (diag != null && !diag.has_battery)}
           onchange={(e) => toggleChargeLimit((e.currentTarget as HTMLInputElement).checked, e)}
         />
       </label>
@@ -581,7 +623,7 @@
           type="checkbox"
           class="toggle-switch"
           checked={diag?.config.auto_hibernate_tabs ?? false}
-          disabled={busyAutopilot === "tabs"}
+          disabled={busyAutopilot !== null}
           onchange={(e) => toggleSleepTabs((e.currentTarget as HTMLInputElement).checked, e)}
         />
       </label>
@@ -595,16 +637,26 @@
           type="checkbox"
           class="toggle-switch"
           checked={diag?.config.thermal_throttling_enabled ?? false}
-          disabled={busyAutopilot === "thermal"}
+          disabled={busyAutopilot !== null}
           onchange={(e) => toggleThermal((e.currentTarget as HTMLInputElement).checked, e)}
         />
       </label>
     </div>
 
     <div class="honest-note">
-      Windows 11 manages physical RAM automatically using Standby Lists and memory compression. Third-party
-      "RAM boosters" that aggressively flush working sets are mostly placebo and can slow down active apps —
-      SWEEPR focuses on real startup load and selectively taming inactive background browser tabs.
+      {#if isMacOs}
+        macOS manages physical RAM automatically using compressed memory and dynamic disk caching. Third-party
+        "RAM boosters" that purge caches are mostly placebo and can slow down active apps —
+        SWEEPR focuses on real startup LaunchAgents and taming inactive background browser tabs.
+      {:else if isLinux}
+        Linux manages physical RAM automatically using the kernel page cache and swap/zram. Third-party
+        "RAM boosters" that drop caches are mostly placebo and can slow down active apps —
+        SWEEPR focuses on startup impact visibility and taming inactive background browser tabs.
+      {:else}
+        Windows 11 manages physical RAM automatically using Standby Lists and memory compression. Third-party
+        "RAM boosters" that aggressively flush working sets are mostly placebo and can slow down active apps —
+        SWEEPR focuses on real startup load and selectively taming inactive background browser tabs.
+      {/if}
     </div>
   </section>
 
@@ -613,9 +665,15 @@
     <div class="group-label" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
       <span>{t("speed.startupApps", $lang)}</span>
       <span style="font-size: 11px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted);">
-        {health?.last_boot_seconds != null
-          ? `Last Event ID 100 boot: ${health.last_boot_seconds}s`
-          : "Run as Admin to read Event ID 100 boot telemetry"}
+        {#if isWindows}
+          {health?.last_boot_seconds != null
+            ? `Last Event ID 100 boot: ${health.last_boot_seconds}s`
+            : "Run as Admin to read Event ID 100 boot telemetry"}
+        {:else if isMacOs}
+          User LaunchAgents (~/Library/LaunchAgents)
+        {:else}
+          XDG Autostart (~/.config/autostart · read-only)
+        {/if}
       </span>
     </div>
     {#if toggleableStartup.length === 0}
@@ -625,7 +683,7 @@
         {#each toggleableStartup as s (s.name + s.scope)}
           {@const isEnabled = s.enabled ?? true}
           {@const impactLabel = s.impact || "Low"}
-          <label class="line-row">
+          <label class="line-row" style={isLinux ? "cursor: default;" : ""}>
             <div style="min-width: 0; flex: 1;">
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span class="row-name">{s.name}</span>
@@ -645,13 +703,19 @@
                 {/if}
               </div>
             </div>
-            <input
-              type="checkbox"
-              class="toggle-switch"
-              checked={isEnabled}
-              disabled={toggling === s.name}
-              onchange={(e) => toggleStartupApp(s, e)}
-            />
+            {#if isLinux}
+              <span class="impact-pill" title="Startup toggling is currently supported on Windows and macOS">
+                {isEnabled ? "Enabled · Read-only" : "Disabled · Read-only"}
+              </span>
+            {:else}
+              <input
+                type="checkbox"
+                class="toggle-switch"
+                checked={isEnabled}
+                disabled={toggling !== null}
+                onchange={(e) => toggleStartupApp(s, e)}
+              />
+            {/if}
           </label>
         {/each}
       </div>
@@ -689,7 +753,7 @@
               <button
                 type="button"
                 class="ghost mini-btn"
-                disabled={!d.optimizable || optimizingDrive === d.drive_letter}
+                disabled={!d.optimizable || optimizingDrive !== null}
                 onclick={() => runOptimizeDrive(d)}
               >
                 {optimizingDrive === d.drive_letter
@@ -807,7 +871,7 @@
         <span class="row-name">Browser Tab Session Backup</span>
         <button
           class="ghost mini-btn"
-          disabled={savingTabs}
+          disabled={savingTabs || deletingSession !== null || restoringSession !== null}
           onclick={saveTabsNow}
         >
           {savingTabs ? "Saving…" : "Save Current Tabs"}
@@ -820,7 +884,7 @@
             <span class="row-meta">{formatBytes(a.bytes)}</span>
             <button
               class="ghost mini-btn"
-              disabled={killingProc === a.name}
+              disabled={killingProc !== null}
               onclick={() => closeHeavyApp(a.name)}
             >
               {killingProc === a.name ? "…" : confirmKillProc === a.name ? "Confirm" : "Close"}
@@ -835,14 +899,14 @@
           <div class="row-right">
             <button
               class="ghost mini-btn"
-              disabled={restoringSession === snap.id}
+              disabled={savingTabs || deletingSession !== null || restoringSession === snap.id}
               onclick={() => restoreSession(snap)}
             >
               {restoringSession === snap.id ? "…" : t("action.restore", $lang)}
             </button>
             <button
               class="ghost mini-btn"
-              disabled={deletingSession === snap.id}
+              disabled={savingTabs || deletingSession !== null || restoringSession === snap.id}
               onclick={() => removeTabSession(snap.id)}
               title="Delete saved tab session"
             >
@@ -883,7 +947,7 @@
               type="checkbox"
               class="toggle-switch"
               checked={cm.enabled}
-              disabled={!isHkcu || togglingCm === cm.id}
+              disabled={!isHkcu || togglingCm !== null}
               onchange={(e) => toggleContextMenu(cm, e)}
             />
           </label>

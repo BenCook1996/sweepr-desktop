@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="sweepr" namespace="SWEEPRCleaner.Policies.SWEEPRCleaner" />
+    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_Windows10" displayName="$(string.SUPPORTED_Windows10)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="SWEEPRCleaner" displayName="$(string.Cat_SWEEPRCleaner)" />
+  </categories>
+  <policies>
+    <policy name="ActivationToken" class="Machine" displayName="$(string.Pol_ActivationToken)" explainText="$(string.Pol_ActivationToken_Help)" presentation="$(presentation.Pres_ActivationToken)" key="SOFTWARE\Policies\SWEEPRCleaner">
+      <parentCategory ref="SWEEPRCleaner" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <elements>
+        <text id="ActivationToken_Text" valueName="ActivationToken" required="true" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="LicenseToken" class="Machine" displayName="$(string.Pol_LicenseToken)" explainText="$(string.Pol_LicenseToken_Help)" presentation="$(presentation.Pres_LicenseToken)" key="SOFTWARE\Policies\SWEEPRCleaner">
+      <parentCategory ref="SWEEPRCleaner" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <elements>
+        <text id="LicenseToken_Text" valueName="LicenseToken" required="true" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="DisableTelemetry" class="Machine" displayName="$(string.Pol_DisableTelemetry)" explainText="$(string.Pol_DisableTelemetry_Help)" key="SOFTWARE\Policies\SWEEPRCleaner" valueName="DisableTelemetry">
+      <parentCategory ref="SWEEPRCleaner" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="DisableUpdates" class="Machine" displayName="$(string.Pol_DisableUpdates)" explainText="$(string.Pol_DisableUpdates_Help)" key="SOFTWARE\Policies\SWEEPRCleaner" valueName="DisableUpdates">
+      <parentCategory ref="SWEEPRCleaner" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+    <policy name="QuarantineBudgetGB" class="Machine" displayName="$(string.Pol_QuarantineBudgetGB)" explainText="$(string.Pol_QuarantineBudgetGB_Help)" presentation="$(presentation.Pres_QuarantineBudgetGB)" key="SOFTWARE\Policies\SWEEPRCleaner">
+      <parentCategory ref="SWEEPRCleaner" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <elements>
+        <decimal id="QuarantineBudgetGB_Dec" valueName="QuarantineBudgetGB" minValue="0" maxValue="10" required="true" />
+      </elements>
+    </policy>
+    <policy name="DisableScheduledClean" class="Machine" displayName="$(string.Pol_DisableScheduledClean)" explainText="$(string.Pol_DisableScheduledClean_Help)" key="SOFTWARE\Policies\SWEEPRCleaner" valueName="DisableScheduledClean">
+      <parentCategory ref="SWEEPRCleaner" />
+      <supportedOn ref="SUPPORTED_Windows10" />
+      <enabledValue>
+        <decimal value="1" />
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0" />
+      </disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

@@ -238,24 +238,71 @@ pub async fn vault_decrypt(
     .await
 }
 
+fn find_existing_vault_dir(data_dir: &Path) -> Option<PathBuf> {
+    if let Some(root) = cloud::detect_cloud_roots().into_iter().next() {
+        let dir = PathBuf::from(root.path).join("SWEEPR Private Vault");
+        if !is_disallowed_vault_path(&dir, data_dir) {
+            if let Ok(md) = std::fs::symlink_metadata(&dir) {
+                if !crate::safety::metadata_is_link_like(&md) && md.is_dir() {
+                    return Some(dir);
+                }
+            }
+        }
+    }
+    let fallback = dirs::document_dir()
+        .or_else(dirs::home_dir)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("Sweepr Vault");
+    if let Ok(md) = std::fs::symlink_metadata(&fallback) {
+        if !crate::safety::metadata_is_link_like(&md) && md.is_dir() {
+            return Some(fallback);
+        }
+    }
+    None
+}
+
+pub(crate) fn vault_list_blocking(
+    dir: &str,
+    password: Option<&str>,
+    data_dir: &Path,
+) -> AppResult<Vec<VaultEntry>> {
+    let trimmed = dir.trim();
+    let pw = password.filter(|p| !p.is_empty());
+    if !trimmed.is_empty() {
+        let p = PathBuf::from(trimmed);
+        if !p.is_absolute() || is_disallowed_vault_path(&p, data_dir) {
+            return Err(AppError::Other(
+                "Please choose a valid, non-protected folder for the vault.".into(),
+            ));
+        }
+        match std::fs::symlink_metadata(&p) {
+            Ok(md) => {
+                if crate::safety::metadata_is_link_like(&md) || !md.is_dir() {
+                    return Err(AppError::Other(
+                        "Please choose a valid, non-protected folder for the vault.".into(),
+                    ));
+                }
+                return vault::list_vault(&p, pw);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Vec::new());
+            }
+            Err(e) => {
+                return Err(e.into());
+            }
+        }
+    }
+    match find_existing_vault_dir(data_dir) {
+        Some(target) => vault::list_vault(&target, pw),
+        None => Ok(Vec::new()),
+    }
+}
+
 /// Listing is free so users can always see (and later unlock) their vault files.
 #[tauri::command]
 pub async fn vault_list(state: State<'_, AppState>, dir: String, password: Option<String>) -> AppResult<Vec<VaultEntry>> {
     let data_dir = state.data_dir.clone();
-    blocking(move || {
-        let trimmed = dir.trim();
-        if !trimmed.is_empty() {
-            let p = PathBuf::from(trimmed);
-            if !p.is_absolute() || is_disallowed_vault_path(&p, &data_dir) || (p.exists() && !p.is_dir()) {
-                return Err(AppError::Other(
-                    "Please choose a valid, non-protected folder for the vault.".into(),
-                ));
-            }
-        }
-        let target = resolve_vault_dir(Some(trimmed), &data_dir);
-        vault::list_vault(&target, password.as_deref().filter(|p| !p.is_empty()))
-    })
-    .await
+    blocking(move || vault_list_blocking(&dir, password.as_deref(), &data_dir)).await
 }
 
 // --- Backup Sync ---------------------------------------------------------------
@@ -286,4 +333,51 @@ pub async fn cloud_sync_run(
     require_cloud_bundle(&state).await?;
     let data_dir = state.data_dir.clone();
     blocking(move || cloud_sync::run_pairs(&data_dir, id.as_deref(), include_online_only.unwrap_or(false))).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vault_list_does_not_create_missing_dir_or_follow_symlink() {
+        let dir = std::env::temp_dir().join(format!("sweepr-cloud-cmd-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let data_dir = dir.join("app_data");
+        std::fs::create_dir_all(&data_dir).unwrap();
+
+        let missing_vault = dir.join("MissingVaultFolder");
+        assert!(!missing_vault.exists());
+        let listed = vault_list_blocking(missing_vault.to_string_lossy().as_ref(), None, &data_dir)
+            .expect("Missing non-protected absolute dir should return empty vec");
+        assert!(listed.is_empty());
+        assert!(!missing_vault.exists(), "vault_list must be read-only and never create missing directories");
+
+        // Reject symlink / NTFS junction vault directory
+        let real_dir = dir.join("real_vault");
+        let link_dir = dir.join("link_vault");
+        std::fs::create_dir_all(&real_dir).unwrap();
+        #[cfg(windows)]
+        let link_ok = std::os::windows::fs::symlink_dir(&real_dir, &link_dir).is_ok()
+            || std::process::Command::new("cmd")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &link_dir.to_string_lossy(),
+                    &real_dir.to_string_lossy(),
+                ])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+        #[cfg(unix)]
+        let link_ok = std::os::unix::fs::symlink(&real_dir, &link_dir).is_ok();
+        assert!(link_ok);
+        assert!(vault_list_blocking(link_dir.to_string_lossy().as_ref(), None, &data_dir).is_err());
+
+        // Reject disallowed data_dir path
+        assert!(vault_list_blocking(data_dir.to_string_lossy().as_ref(), None, &data_dir).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

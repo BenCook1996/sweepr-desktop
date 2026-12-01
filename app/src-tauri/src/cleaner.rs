@@ -7,6 +7,7 @@ use crate::scanner::for_each_target_with_exclusions;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
@@ -17,6 +18,7 @@ pub const QUARANTINE_DEFAULT_BUDGET_BYTES: u64 = 5 * 1024 * 1024 * 1024;
 pub const QUARANTINE_MAX_BUDGET_BYTES: u64 = 10 * 1024 * 1024 * 1024;
 
 static QUARANTINE_SEQ: AtomicU64 = AtomicU64::new(1);
+static QUARANTINE_MANIFEST_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn clamp_quarantine_budget(bytes: u64) -> u64 {
     bytes.clamp(QUARANTINE_MIN_BUDGET_BYTES, QUARANTINE_MAX_BUDGET_BYTES)
@@ -79,11 +81,16 @@ fn quarantine_manifest_path(data_dir: &Path) -> PathBuf {
     quarantine_dir(data_dir).join("manifest.json")
 }
 
-pub fn list_quarantine_entries(data_dir: &Path) -> Vec<QuarantineEntry> {
+fn list_quarantine_entries_unlocked(data_dir: &Path) -> Vec<QuarantineEntry> {
     let Ok(raw) = std::fs::read_to_string(quarantine_manifest_path(data_dir)) else {
         return Vec::new();
     };
     serde_json::from_str(&raw).unwrap_or_default()
+}
+
+pub fn list_quarantine_entries(data_dir: &Path) -> Vec<QuarantineEntry> {
+    let _guard = QUARANTINE_MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    list_quarantine_entries_unlocked(data_dir)
 }
 
 pub fn quarantine_status(data_dir: &Path, budget_bytes: u64) -> QuarantineStatus {
@@ -92,14 +99,18 @@ pub fn quarantine_status(data_dir: &Path, budget_bytes: u64) -> QuarantineStatus
     QuarantineStatus {
         item_count: entries.len(),
         used_bytes,
-        budget_bytes: clamp_quarantine_budget(budget_bytes),
+        budget_bytes: if budget_bytes == 0 {
+            0
+        } else {
+            clamp_quarantine_budget(budget_bytes)
+        },
         min_budget_bytes: QUARANTINE_MIN_BUDGET_BYTES,
         max_budget_bytes: QUARANTINE_MAX_BUDGET_BYTES,
         retention_days: QUARANTINE_RETENTION_SECS / (24 * 3600),
     }
 }
 
-fn save_quarantine_entries(data_dir: &Path, entries: &[QuarantineEntry]) -> std::io::Result<()> {
+fn save_quarantine_entries_unlocked(data_dir: &Path, entries: &[QuarantineEntry]) -> std::io::Result<()> {
     let dir = quarantine_dir(data_dir);
     std::fs::create_dir_all(&dir)?;
     let json = serde_json::to_string_pretty(entries).unwrap_or_else(|_| "[]".into());
@@ -107,6 +118,11 @@ fn save_quarantine_entries(data_dir: &Path, entries: &[QuarantineEntry]) -> std:
     crate::safety::atomic_write(&path, json.as_bytes())?;
     crate::safety::restrict_file_permissions(&path);
     Ok(())
+}
+
+fn save_quarantine_entries(data_dir: &Path, entries: &[QuarantineEntry]) -> std::io::Result<()> {
+    let _guard = QUARANTINE_MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    save_quarantine_entries_unlocked(data_dir, entries)
 }
 
 fn is_safe_quarantine_id(id: &str) -> bool {
@@ -119,8 +135,9 @@ fn is_safe_quarantine_id(id: &str) -> bool {
 
 /// Purge quarantined items older than 7 days (`QUARANTINE_RETENTION_SECS`).
 pub fn purge_expired_quarantine_in(data_dir: &Path) -> u64 {
+    let _guard = QUARANTINE_MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let now = now_secs();
-    let entries = list_quarantine_entries(data_dir);
+    let entries = list_quarantine_entries_unlocked(data_dir);
     if entries.is_empty() {
         return 0;
     }
@@ -141,7 +158,7 @@ pub fn purge_expired_quarantine_in(data_dir: &Path) -> u64 {
             kept.push(entry);
         }
     }
-    let _ = save_quarantine_entries(data_dir, &kept);
+    let _ = save_quarantine_entries_unlocked(data_dir, &kept);
     purged
 }
 
@@ -277,7 +294,8 @@ pub fn restore_quarantine_entry(data_dir: &Path, id: &str) -> AppResult<String> 
     if !is_safe_quarantine_id(id) {
         return Err(AppError::Other("Invalid quarantine item identifier.".into()));
     }
-    let mut entries = list_quarantine_entries(data_dir);
+    let _guard = QUARANTINE_MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut entries = list_quarantine_entries_unlocked(data_dir);
     let idx = entries
         .iter()
         .position(|e| e.id == id)
@@ -289,7 +307,7 @@ pub fn restore_quarantine_entry(data_dir: &Path, id: &str) -> AppResult<String> 
     let src = quarantine_files_dir(data_dir).join(&entry.id);
     if !src.is_file() {
         entries.remove(idx);
-        let _ = save_quarantine_entries(data_dir, &entries);
+        let _ = save_quarantine_entries_unlocked(data_dir, &entries);
         return Err(AppError::NotFound("Quarantined file no longer exists on disk".into()));
     }
     let dest = PathBuf::from(&entry.original_path);
@@ -360,7 +378,7 @@ pub fn restore_quarantine_entry(data_dir: &Path, id: &str) -> AppResult<String> 
         let _ = std::fs::remove_file(&src);
     }
     entries.remove(idx);
-    let _ = save_quarantine_entries(data_dir, &entries);
+    let _ = save_quarantine_entries_unlocked(data_dir, &entries);
     Ok(entry.original_path)
 }
 
@@ -504,48 +522,51 @@ pub fn clean_with_exclusions_quarantine_and_options(
             }
         }
     } else if let Some(data_dir) = quarantine_data_dir {
-        let mut entries = list_quarantine_entries(data_dir);
-        for (path, s) in &targets {
-            if let Some(limit) = max_bytes {
-                if report.bytes_freed.saturating_add(*s) > limit {
+        {
+            let _guard = QUARANTINE_MANIFEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            let mut entries = list_quarantine_entries_unlocked(data_dir);
+            for (path, s) in &targets {
+                if let Some(limit) = max_bytes {
+                    if report.bytes_freed.saturating_add(*s) > limit {
+                        report.files_skipped += 1;
+                        continue;
+                    }
+                }
+                if std::fs::symlink_metadata(&path)
+                    .map(|m| m.file_type().is_symlink() || crate::safety::metadata_is_link_like(&m))
+                    .unwrap_or(true)
+                {
                     report.files_skipped += 1;
                     continue;
                 }
-            }
-            if std::fs::symlink_metadata(&path)
-                .map(|m| m.file_type().is_symlink() || crate::safety::metadata_is_link_like(&m))
-                .unwrap_or(true)
-            {
-                report.files_skipped += 1;
-                continue;
-            }
-            match move_to_quarantine_with_budget(
-                data_dir,
-                path,
-                *s,
-                &rule.id,
-                &mut entries,
-                quarantine_budget_bytes,
-            ) {
-                QuarantineMoveOutcome::Quarantined => {
-                    report.files_removed += 1;
-                    report.bytes_freed += s;
-                    report.quarantined_count += 1;
-                    if report.files_removed.is_multiple_of(25) {
-                        let _ = save_quarantine_entries(data_dir, &entries);
+                match move_to_quarantine_with_budget(
+                    data_dir,
+                    path,
+                    *s,
+                    &rule.id,
+                    &mut entries,
+                    quarantine_budget_bytes,
+                ) {
+                    QuarantineMoveOutcome::Quarantined => {
+                        report.files_removed += 1;
+                        report.bytes_freed += s;
+                        report.quarantined_count += 1;
+                        if report.files_removed.is_multiple_of(25) {
+                            let _ = save_quarantine_entries_unlocked(data_dir, &entries);
+                        }
+                    }
+                    QuarantineMoveOutcome::FallbackTrash => {
+                        report.files_removed += 1;
+                        report.bytes_freed += s;
+                        report.quarantine_fallback_count += 1;
+                    }
+                    QuarantineMoveOutcome::Skipped => {
+                        report.files_skipped += 1;
                     }
                 }
-                QuarantineMoveOutcome::FallbackTrash => {
-                    report.files_removed += 1;
-                    report.bytes_freed += s;
-                    report.quarantine_fallback_count += 1;
-                }
-                QuarantineMoveOutcome::Skipped => {
-                    report.files_skipped += 1;
-                }
             }
+            let _ = save_quarantine_entries_unlocked(data_dir, &entries);
         }
-        let _ = save_quarantine_entries(data_dir, &entries);
         remove_empty_dirs(rule);
     } else {
         for (path, s) in &targets {
@@ -936,6 +957,83 @@ mod tests {
         save_quarantine_entries(&data_dir, &entries).unwrap();
         restore_quarantine_entry(&data_dir, &kept_id).unwrap();
         assert!(p_keep.is_file());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn concurrent_restore_quarantine_entries_leaves_empty_manifest() {
+        let dir = std::env::temp_dir().join(format!("sweepr-q-concurrent-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let data_dir = dir.join("data");
+        let work_dir = dir.join("temp_root");
+        std::fs::create_dir_all(&data_dir).unwrap();
+        std::fs::create_dir_all(&work_dir).unwrap();
+
+        let n = 12usize;
+        let mut entries = Vec::new();
+        let mut expected_paths = Vec::new();
+        for i in 0..n {
+            let p = work_dir.join(format!("item_{i:02}.tmp"));
+            std::fs::write(&p, format!("payload-{i:02}").as_bytes()).unwrap();
+            expected_paths.push((p.clone(), format!("payload-{i:02}").into_bytes()));
+            assert_eq!(
+                move_to_quarantine_with_budget(&data_dir, &p, 10, "temp", &mut entries, QUARANTINE_DEFAULT_BUDGET_BYTES),
+                QuarantineMoveOutcome::Quarantined
+            );
+            assert!(!p.exists());
+        }
+        save_quarantine_entries(&data_dir, &entries).unwrap();
+        let ids: Vec<String> = list_quarantine_entries(&data_dir).into_iter().map(|e| e.id).collect();
+        assert_eq!(ids.len(), n);
+
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(n));
+        let mut handles = Vec::with_capacity(n);
+        for id in ids {
+            let b = barrier.clone();
+            let dd = data_dir.clone();
+            handles.push(std::thread::spawn(move || {
+                b.wait();
+                restore_quarantine_entry(&dd, &id)
+            }));
+        }
+
+        for h in handles {
+            let res = h.join().expect("restore thread panicked");
+            assert!(res.is_ok(), "concurrent restore failed: {res:?}");
+        }
+
+        for (path, bytes) in expected_paths {
+            assert!(path.is_file(), "restored file missing: {}", path.display());
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        }
+        assert!(
+            list_quarantine_entries(&data_dir).is_empty(),
+            "manifest.json must be empty after all 12 concurrent restores"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn quarantine_status_preserves_zero_budget_while_clamping_positive_bounds() {
+        let dir = std::env::temp_dir().join(format!("sweepr-q-zero-status-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let zero_status = quarantine_status(&dir, 0);
+        assert_eq!(
+            zero_status.budget_bytes, 0,
+            "QuarantineBudgetGB = 0 must preserve budget_bytes == 0 instead of clamping up to 2 GiB"
+        );
+        assert_eq!(zero_status.min_budget_bytes, QUARANTINE_MIN_BUDGET_BYTES);
+        assert_eq!(zero_status.max_budget_bytes, QUARANTINE_MAX_BUDGET_BYTES);
+
+        let low_status = quarantine_status(&dir, 100);
+        assert_eq!(low_status.budget_bytes, QUARANTINE_MIN_BUDGET_BYTES);
+
+        let high_status = quarantine_status(&dir, QUARANTINE_MAX_BUDGET_BYTES * 2);
+        assert_eq!(high_status.budget_bytes, QUARANTINE_MAX_BUDGET_BYTES);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

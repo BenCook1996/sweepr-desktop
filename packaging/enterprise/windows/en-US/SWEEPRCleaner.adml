@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>SWEEPR Cleaner Group Policy Templates</displayName>
+  <description>Enterprise policy definitions for SWEEPR Cleaner Desktop (HKLM\SOFTWARE\Policies\SWEEPRCleaner).</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_Windows10">Windows 10 / 11 (x64 or ARM64)</string>
+      <string id="Cat_SWEEPRCleaner">SWEEPR Cleaner</string>
+      <string id="Pol_ActivationToken">Configure Activation Token (MDM Pairing / Enterprise Token)</string>
+      <string id="Pol_ActivationToken_Help">Provisions a machine-wide SWEEPR Cleaner activation token (single-use ptk_... pairing token, multi-use ptk_org_... MDM organization token from the /enterprise console, or signed Ed25519 JWS) under HKLM\SOFTWARE\Policies\SWEEPRCleaner\ActivationToken.
+
+If both LicenseToken and ActivationToken are configured, LicenseToken takes precedence.
+
+If disabled or not configured, endpoints remain unactivated unless activated interactively or via --activate-token.</string>
+      <string id="Pol_LicenseToken">Configure Enterprise License Token (Higher-Precedence Override)</string>
+      <string id="Pol_LicenseToken_Help">Provisions a higher-precedence enterprise license token (signed Ed25519 JWS or ptk_org_... / ptk_... token) under HKLM\SOFTWARE\Policies\SWEEPRCleaner\LicenseToken.
+
+When set to a non-empty value, LicenseToken overrides ActivationToken on the endpoint. Use this policy to push an updated or organization-wide token without modifying existing ActivationToken deployments.
+
+If disabled or not configured, SWEEPR Cleaner falls back to ActivationToken if present.</string>
+      <string id="Pol_DisableTelemetry">Lock Zero-Telemetry / Offline Diagnostic Mode</string>
+      <string id="Pol_DisableTelemetry_Help">Locks SWEEPR Cleaner into Zero-Telemetry / Offline Mode by forcing telemetry_enabled to false and preventing local users from opting into crash or diagnostic telemetry in Settings.
+
+If enabled (1), diagnostic telemetry and passive telemetry requests are strictly disabled.
+If disabled (0) or not configured, users retain control of the opt-in telemetry toggle (which defaults to off).</string>
+      <string id="Pol_DisableUpdates">Disable In-App Self-Updates</string>
+      <string id="Pol_DisableUpdates_Help">Prevents SWEEPR Cleaner from checking for or installing in-app self-updates on IT-managed endpoints.
+
+Enable (1) this policy when software updates are distributed centrally through Microsoft Intune, Winget, Chocolatey, or SCCM/WSUS using Sweepr_Setup.msi.
+If disabled (0) or not configured, users can check for and apply signed in-app updates normally.</string>
+      <string id="Pol_QuarantineBudgetGB">Lock Undo Quarantine Storage Budget (GB)</string>
+      <string id="Pol_QuarantineBudgetGB_Help">Locks the 7-day Undo Quarantine disk budget (in gigabytes) enforced by SWEEPR Cleaner.
+
+Valid values:
+- 0: Disables Undo Quarantine and routes cleaned items to the OS Recycle Bin / Trash instead.
+- 2 to 10: Locks the maximum Undo Quarantine storage cap to the specified number of gigabytes (2 GB minimum, 10 GB maximum).
+
+If disabled or not configured, users can adjust the Undo Quarantine budget between 2 GB and 10 GB in Settings (default 5 GB).</string>
+      <string id="Pol_DisableScheduledClean">Disable Scheduled Background Cleaning</string>
+      <string id="Pol_DisableScheduledClean_Help">Blocks users from enabling scheduled background cleaning and prevents scheduled --scheduled-clean tasks from executing on the endpoint.
+
+Enable (1) this policy in managed VDI, kiosk, or compliance-controlled environments where cleaning must only run interactively or via administrator automation.
+If disabled (0) or not configured, users can configure scheduled clean tasks in the application.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="Pres_ActivationToken">
+        <textBox refId="ActivationToken_Text">
+          <label>Activation Token (ptk_org_..., ptk_..., or Ed25519 JWS):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_LicenseToken">
+        <textBox refId="LicenseToken_Text">
+          <label>Enterprise License Token (Higher Precedence; JWS or ptk_org_...):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Pres_QuarantineBudgetGB">
+        <decimalTextBox refId="QuarantineBudgetGB_Dec" defaultValue="5" spinStep="1">Quarantine Storage Budget in GB (0 = OS Recycle Bin, 2-10 = GB cap):</decimalTextBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

@@ -1,0 +1,9 @@
+// Base Xcode build configuration for SWEEPR Cleaner iOS.
+// Defaults sit above #include? "Secrets.xcconfig" so target-level overrides
+// (REVENUECAT_API_KEY and Manual signing) scope only to the Sweepr app target
+// without affecting SwiftPM dependencies such as RevenueCat_RevenueCat.
+CODE_SIGN_STYLE = Automatic
+REVENUECAT_API_KEY =
+
+// Optional local/CI overrides live in Secrets.xcconfig (gitignored).
+#include? "Secrets.xcconfig"

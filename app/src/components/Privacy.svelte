@@ -25,6 +25,7 @@
   import { formatBytes } from "../lib/format";
   import { addLifetimeStats } from "../lib/store";
   import { lang, t } from "../lib/i18n";
+  import { createMonotonicSeq } from "../lib/ui-guards";
 
   let {
     license,
@@ -46,11 +47,13 @@
   let cleaningBrowsers = $state(false);
   let browserStatus = $state<string | null>(null);
   let showPrivacyConfirm = $state(false);
+  const browserScanGuard = createMonotonicSeq();
 
   // Websites to Keep Signed In
   let showKeepSignedIn = $state(false);
   let cookieAllowlist = $state<string[]>(cachedAllowlist);
   let newDomain = $state("");
+  let updatingAllowlist = $state(false);
 
   // Browser Extensions & Password Security Audit
   let extensions = $state<BrowserExtensionItem[]>([]);
@@ -66,6 +69,7 @@
   let securityHealthAttempted = false;
 
   async function checkSecurityHealth() {
+    if (securityLoading) return;
     securityLoading = true;
     try {
       const report = await api.osSecurityHealth();
@@ -127,6 +131,8 @@
   );
 
   async function scanBrowsers() {
+    if (scanningBrowsers || cleaningBrowsers) return;
+    const seq = browserScanGuard.next();
     error = null;
     browserStatus = null;
     scanningBrowsers = true;
@@ -135,6 +141,7 @@
         api.scanBrowserPrivacy(),
         api.getCookieAllowlist().catch(() => []),
       ]);
+      if (!browserScanGuard.isCurrent(seq)) return;
       browsers = bList;
       cookieAllowlist = allow;
       cachedBrowsers = bList;
@@ -147,6 +154,7 @@
       selectedBrowsers = sel;
       cachedSelectedBrowsers = sel;
     } catch (e) {
+      if (!browserScanGuard.isCurrent(seq)) return;
       error = errorMessage(e);
     } finally {
       scanningBrowsers = false;
@@ -200,7 +208,14 @@
   });
 
   function requestCleanBrowsers() {
-    if (!selectedBrowserKeys.length || (!clearCache && !clearCookies && !clearHistory)) return;
+    if (
+      cleaningBrowsers ||
+      scanningBrowsers ||
+      !selectedBrowserKeys.length ||
+      (!clearCache && !clearCookies && !clearHistory)
+    ) {
+      return;
+    }
     showPrivacyConfirm = true;
   }
 
@@ -210,7 +225,9 @@
   }
 
   async function cleanBrowsers() {
-    if (!selectedBrowserKeys.length) return;
+    if (scanningBrowsers || cleaningBrowsers || !selectedBrowserKeys.length) return;
+    browserScanGuard.invalidate();
+    const seq = browserScanGuard.next();
     error = null;
     browserStatus = null;
     cleaningBrowsers = true;
@@ -225,8 +242,10 @@
       const totalFreed = freed + compacted;
       addLifetimeStats(totalFreed, selectedBrowserKeys.length, ["browsers"], "Browser Privacy Clean");
       browserStatus = `Cleaned ${formatBytes(totalFreed)} across ${selectedBrowserKeys.length} browser(s).`;
-      browsers = await api.scanBrowserPrivacy();
-      cachedBrowsers = browsers;
+      const refreshed = await api.scanBrowserPrivacy();
+      if (!browserScanGuard.isCurrent(seq)) return;
+      browsers = refreshed;
+      cachedBrowsers = refreshed;
     } catch (e) {
       if (isPaymentRequired(e)) {
         requestActivation();
@@ -239,6 +258,7 @@
   }
 
   async function addAllowedDomain() {
+    if (updatingAllowlist) return;
     const d = newDomain
       .trim()
       .toLowerCase()
@@ -249,6 +269,7 @@
       newDomain = "";
       return;
     }
+    updatingAllowlist = true;
     try {
       cookieAllowlist = await api.setCookieAllowlist([...cookieAllowlist, d]);
       cachedAllowlist = cookieAllowlist;
@@ -259,10 +280,14 @@
         return;
       }
       error = errorMessage(e);
+    } finally {
+      updatingAllowlist = false;
     }
   }
 
   async function removeAllowedDomain(domain: string) {
+    if (updatingAllowlist) return;
+    updatingAllowlist = true;
     try {
       cookieAllowlist = await api.setCookieAllowlist(
         cookieAllowlist.filter((d) => d !== domain)
@@ -274,6 +299,8 @@
         return;
       }
       error = errorMessage(e);
+    } finally {
+      updatingAllowlist = false;
     }
   }
 
@@ -354,7 +381,7 @@
           >
             <span>Keep Signed In ({cookieAllowlist.length})</span>
           </button>
-          <button class="ghost small-pill" onclick={scanBrowsers} disabled={scanningBrowsers}>
+          <button class="ghost small-pill" onclick={scanBrowsers} disabled={scanningBrowsers || cleaningBrowsers}>
             <span>{scanningBrowsers ? "…" : "Rescan"}</span>
           </button>
         </div>
@@ -370,9 +397,10 @@
                 bind:value={newDomain}
                 placeholder="google.com"
                 class="mini-input"
-                onkeydown={(e) => e.key === "Enter" && addAllowedDomain()}
+                disabled={updatingAllowlist}
+                onkeydown={(e) => e.key === "Enter" && !updatingAllowlist && addAllowedDomain()}
               />
-              <button class="primary small-pill" onclick={addAllowedDomain}>Add</button>
+              <button class="primary small-pill" disabled={updatingAllowlist} onclick={addAllowedDomain}>Add</button>
             </div>
           </div>
           <div class="domain-pills">
@@ -382,6 +410,7 @@
                 <button
                   type="button"
                   class="chip-remove"
+                  disabled={updatingAllowlist}
                   onclick={() => removeAllowedDomain(dom)}
                   aria-label={`Remove ${dom}`}
                 >
@@ -434,7 +463,7 @@
       <div class="card-footer-row">
         <button
           class="primary clean-btn"
-          disabled={cleaningBrowsers || !selectedBrowserKeys.length || (!clearCache && !clearCookies && !clearHistory)}
+          disabled={cleaningBrowsers || scanningBrowsers || !selectedBrowserKeys.length || (!clearCache && !clearCookies && !clearHistory)}
           onclick={requestCleanBrowsers}
         >
           {cleaningBrowsers

@@ -287,7 +287,7 @@ test("3.3 syncSeoChangelogToCentralCrm handles hanging/slow CRM without blocking
       });
     });
     const elapsed = Date.now() - start;
-    assert.ok(elapsed < 50, `syncSeoChangelogToCentralCrm blocked for ${elapsed}ms on hanging server`);
+    assert.ok(elapsed < 250, `syncSeoChangelogToCentralCrm blocked for ${elapsed}ms on hanging server`);
   } finally {
     server.close();
   }

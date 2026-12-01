@@ -344,6 +344,50 @@ fn format_cli_error(json: bool, kind: &str, msg: &str) -> String {
     }
 }
 
+fn execute_pro_clean_with_policy(
+    selected: &[rules::Rule],
+    clean_ids: &[String],
+    data_dir: &Path,
+    exclusions: &[PathBuf],
+    requested_use_trash: bool,
+    policy: &crate::licensing::EnterprisePolicy,
+) -> Vec<CleanReport> {
+    let q_budget = commands::load_ui_preferences_with_policy(data_dir, policy).quarantine_budget_bytes;
+    let effective_use_trash =
+        commands::effective_clean_use_trash(requested_use_trash, policy) || q_budget == 0;
+    let reps: Vec<CleanReport> = selected
+        .iter()
+        .map(|r| {
+            cleaner::clean_with_exclusions_quarantine_and_options(
+                r,
+                effective_use_trash,
+                exclusions,
+                Some(data_dir),
+                None,
+                q_budget,
+            )
+        })
+        .collect();
+    let total_freed: u64 = reps.iter().map(|r| r.bytes_freed).sum();
+    let total_removed: u64 = reps.iter().map(|r| r.files_removed).sum();
+    if total_freed > 0 || total_removed > 0 {
+        let entry = CleanHistoryEntry {
+            id: format!("cli_{}", now_secs()),
+            timestamp: now_secs(),
+            bytes_freed: total_freed,
+            files_removed: total_removed,
+            categories: clean_ids.to_vec(),
+            mode: if effective_use_trash {
+                "CLI (Recycle Bin)".into()
+            } else {
+                "CLI (Sweepr Quarantine 7d undo)".into()
+            },
+        };
+        let _ = commands::append_cleaning_history_pub(data_dir, entry);
+    }
+    reps
+}
+
 pub async fn execute_scan_clean_in(
     opts: &ScanCleanOptions,
     data_dir: &Path,
@@ -461,38 +505,15 @@ pub async fn execute_scan_clean_in(
             (code, format_cli_error(opts.json, kind, &e.to_string()))
         })?
     } else {
-        let q_budget = commands::load_ui_preferences(data_dir).quarantine_budget_bytes;
-        let reps: Vec<CleanReport> = selected
-            .iter()
-            .map(|r| {
-                cleaner::clean_with_exclusions_quarantine_and_options(
-                    r,
-                    opts.use_trash,
-                    &exclusions,
-                    Some(data_dir),
-                    None,
-                    q_budget,
-                )
-            })
-            .collect();
-        let total_freed: u64 = reps.iter().map(|r| r.bytes_freed).sum();
-        let total_removed: u64 = reps.iter().map(|r| r.files_removed).sum();
-        if total_freed > 0 || total_removed > 0 {
-            let entry = CleanHistoryEntry {
-                id: format!("cli_{}", now_secs()),
-                timestamp: now_secs(),
-                bytes_freed: total_freed,
-                files_removed: total_removed,
-                categories: clean_ids,
-                mode: if opts.use_trash {
-                    "CLI (Recycle Bin)".into()
-                } else {
-                    "CLI (Sweepr Quarantine 7d undo)".into()
-                },
-            };
-            let _ = commands::append_cleaning_history_pub(data_dir, entry);
-        }
-        reps
+        let policy = crate::licensing::read_enterprise_policy();
+        execute_pro_clean_with_policy(
+            &selected,
+            &clean_ids,
+            data_dir,
+            &exclusions,
+            opts.use_trash,
+            &policy,
+        )
     };
 
     let bytes_freed: u64 = clean_reports.iter().map(|r| r.bytes_freed).sum();
@@ -881,5 +902,127 @@ mod tests {
         // Coexists cleanly with headless flags too
         let parsed = parse_cli_args(&s(&["sweepr.exe", "--scan", "--scan-dir", r"C:\Temp"])).unwrap();
         assert!(matches!(parsed, Some(CliCommand::ScanClean(_))));
+    }
+
+    #[test]
+    fn unix_scan_dir_and_data_dir_parsing() {
+        assert_eq!(
+            parse_cli_args(&s(&["sweepr", "--scan-dir", "/Users/alice/Downloads"])).unwrap(),
+            None
+        );
+        assert_eq!(
+            extract_scan_dir_arg(&s(&["sweepr", "--scan-dir", "/Users/alice/Downloads"])),
+            Some("/Users/alice/Downloads".to_string())
+        );
+        assert_eq!(
+            extract_scan_dir_arg(&s(&["sweepr", "--scan-dir=/home/alice/Projects"])),
+            Some("/home/alice/Projects".to_string())
+        );
+        assert_eq!(
+            extract_scan_dir_arg(&s(&["sweepr", "--scan-dir", "/"])),
+            Some("/".to_string())
+        );
+
+        let parsed = parse_cli_args(&s(&[
+            "sweepr",
+            "--scan",
+            "--dry-run",
+            "--json",
+            "--scan-dir",
+            "/Users/alice/Downloads",
+            "--data-dir",
+            "/home/alice/.local/share/sweepr",
+        ]))
+        .unwrap()
+        .expect("should parse Unix CLI command");
+        assert_eq!(
+            parsed,
+            CliCommand::ScanClean(ScanCleanOptions {
+                scan: true,
+                clean: false,
+                dry_run: true,
+                json: true,
+                categories: Vec::new(),
+                use_trash: false,
+                portable: false,
+                data_dir: Some(PathBuf::from("/home/alice/.local/share/sweepr")),
+            })
+        );
+    }
+
+    #[test]
+    fn pro_clean_honors_zero_quarantine_budget_policy_by_routing_to_trash() {
+        let root = std::env::temp_dir().join(format!("sweepr-cli-zero-q-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let data_dir = root.join("data");
+        let target_dir = root.join("cache");
+        std::fs::create_dir_all(&data_dir).unwrap();
+        std::fs::create_dir_all(&target_dir).unwrap();
+
+        // Include a 0-byte file specifically because budget=0 would otherwise satisfy `0 <= 0` in quarantine!
+        let zero_byte_file = target_dir.join("empty.tmp");
+        let normal_file = target_dir.join("payload.tmp");
+        std::fs::write(&zero_byte_file, b"").unwrap();
+        std::fs::write(&normal_file, vec![b'z'; 512]).unwrap();
+
+        let rule = rules::Rule {
+            id: "cli_zero_q_test".into(),
+            name: "CLI Zero Quarantine Test".into(),
+            description: "Verifies QuarantineBudgetGB = 0 routes CLI cleans to OS Trash".into(),
+            group: crate::rules::Group::System,
+            roots: vec![target_dir.clone()],
+            file_targets: Vec::new(),
+            min_age_hours: 0,
+            free: false,
+        };
+        let policy_zero = crate::licensing::EnterprisePolicy {
+            quarantine_budget_gb: Some(0),
+            ..crate::licensing::EnterprisePolicy::default()
+        };
+
+        let reps_zero = execute_pro_clean_with_policy(
+            &[rule.clone()],
+            &[rule.id.clone()],
+            &data_dir,
+            &[],
+            false,
+            &policy_zero,
+        );
+        assert_eq!(reps_zero.len(), 1);
+        assert!(
+            reps_zero[0].moved_to_trash,
+            "QuarantineBudgetGB = 0 must set effective_use_trash = true in CLI --clean"
+        );
+        assert_eq!(reps_zero[0].quarantined_count, 0);
+        assert!(
+            cleaner::list_quarantine_entries(&data_dir).is_empty(),
+            "No files (including 0-byte files) may enter quarantine/ when QuarantineBudgetGB = 0"
+        );
+        if reps_zero[0].files_removed > 0 {
+            let history = commands::load_cleaning_history(&data_dir);
+            assert_eq!(history.last().map(|h| h.mode.as_str()), Some("CLI (Recycle Bin)"));
+        }
+
+        // Contrast: positive policy budget routes to 7-day Undo Quarantine when --trash is false
+        let q_file = target_dir.join("quarantine_me.tmp");
+        std::fs::write(&q_file, vec![b'q'; 256]).unwrap();
+        let policy_five = crate::licensing::EnterprisePolicy {
+            quarantine_budget_gb: Some(5),
+            ..crate::licensing::EnterprisePolicy::default()
+        };
+        let reps_five = execute_pro_clean_with_policy(
+            &[rule.clone()],
+            &[rule.id],
+            &data_dir,
+            &[],
+            false,
+            &policy_five,
+        );
+        assert_eq!(reps_five.len(), 1);
+        assert!(!reps_five[0].moved_to_trash);
+        assert_eq!(reps_five[0].quarantined_count, 1);
+        assert_eq!(cleaner::list_quarantine_entries(&data_dir).len(), 1);
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

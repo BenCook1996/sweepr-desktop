@@ -35,6 +35,11 @@
   import { formatBytes, formatCount, shortenPath } from "../lib/format";
   import { addLifetimeStats } from "../lib/store";
   import { lang, t } from "../lib/i18n";
+  import {
+    canStartLargeFileAction,
+    shouldHandleSpaceFolderDrop,
+    sortDuplicateGroupsOriginalFirst,
+  } from "../lib/ui-guards";
 
   let {
     license,
@@ -74,6 +79,8 @@
   let scanned = $state(cachedScanned);
   let selectedDir = $state(cachedSelectedDir);
   let movingFile = $state<string | null>(null);
+  let trashingFile = $state<string | null>(null);
+  let pickingFolder = $state(false);
   let dragOver = $state(false);
   let lastClickedFile = $state<string | null>(null);
   let showDupConfirm = $state(false);
@@ -92,7 +99,7 @@
   }
 
   function switchMode(nextMode: "duplicates" | "large" | "stale_dev") {
-    if (loading || cleaning) return;
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
     mode = nextMode;
     error = "";
     statusMessage = "";
@@ -168,9 +175,12 @@
   }
 
   function onDropFolder(e: DragEvent) {
+    if (!shouldHandleSpaceFolderDrop(sourceTab, loading, cleaning, trashingFile !== null || movingFile !== null || pickingFolder)) {
+      dragOver = false;
+      return;
+    }
     e.preventDefault();
     dragOver = false;
-    if (loading || cleaning) return;
     const item = e.dataTransfer?.items?.[0];
     const entry = item?.webkitGetAsEntry?.();
     const f = e.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
@@ -252,23 +262,30 @@
   }
 
   function pickQuickFolder(folder: string) {
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
     selectedDir = folder;
     scan();
   }
 
   async function browseScanFolder() {
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
+    pickingFolder = true;
+    let picked: string | null = null;
     try {
-      const picked = await api.pickFolder(
+      picked = await api.pickFolder(
         mode === "stale_dev" ? "Choose a developer workspace folder to scan" : "Choose a folder to scan"
       );
-      if (picked && picked.trim()) {
-        const trimmed = picked.trim();
-        await scanWithTarget(
-          mode === "stale_dev" ? { staleCustomRoots: [trimmed] } : { selectedDir: trimmed }
-        );
-      }
     } catch {
-      // Ignore cancel
+      return;
+    } finally {
+      pickingFolder = false;
+    }
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
+    if (picked && picked.trim()) {
+      const trimmed = picked.trim();
+      await scanWithTarget(
+        mode === "stale_dev" ? { staleCustomRoots: [trimmed] } : { selectedDir: trimmed }
+      );
     }
   }
 
@@ -280,6 +297,7 @@
     selectedDir?: string;
     staleCustomRoots?: string[];
   }) {
+    if (cleaning || trashingFile !== null || movingFile !== null || pickingFolder) return;
     const activeMode = mode;
     if (activeMode !== "stale_dev" && override?.selectedDir === undefined && !selectedDir.trim()) {
       selectedDir = "Downloads";
@@ -296,26 +314,12 @@
     needsPro = false;
     try {
       if (activeMode === "duplicates") {
-        const COPY_RE = /\(\d+\)| - copy|_copy/i;
         const raw = await api.findDuplicates(targetDir);
         if (seq !== scanSeq) return;
         if (override?.selectedDir !== undefined) {
           selectedDir = override.selectedDir;
         }
-        groups = raw.map((g) => {
-          if (g.kind === "similar_photo") {
-            return g;
-          }
-          return {
-            ...g,
-            files: [...g.files].sort((a, b) => {
-              const aCopy = COPY_RE.test(a) ? 1 : 0;
-              const bCopy = COPY_RE.test(b) ? 1 : 0;
-              if (aCopy !== bCopy) return aCopy - bCopy;
-              return a.length - b.length;
-            }),
-          };
-        });
+        groups = sortDuplicateGroupsOriginalFirst(raw);
         smartSelectExtras();
         scanned = true;
       } else if (activeMode === "large") {
@@ -414,12 +418,13 @@
   );
 
   function requestCleanSelected() {
-    if (!selectedList.length) return;
+    if (!selectedList.length || !canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
     pendingLargeFileTrash = null;
     showDupConfirm = true;
   }
 
   function requestTrashLargeFile(lf: { path: string; name: string; size: number }) {
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
     pendingLargeFileTrash = lf;
     showDupConfirm = true;
   }
@@ -436,7 +441,7 @@
   }
 
   async function cleanSelected() {
-    if (!selectedList.length) return;
+    if (!selectedList.length || !canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
     cleaning = true;
     error = "";
     statusMessage = "";
@@ -444,7 +449,7 @@
       const rep = await api.deleteDuplicates(selectedDir.trim(), selectedList, true);
       addLifetimeStats(rep.bytes_freed, rep.files_removed, ["duplicates"], trashLabel);
       statusMessage = `Moved ${rep.files_removed} extra duplicate file(s) (${formatBytes(rep.bytes_freed)}) to the ${trashLabel}.`;
-      groups = await api.findDuplicates(selectedDir.trim());
+      groups = sortDuplicateGroupsOriginalFirst(await api.findDuplicates(selectedDir.trim()));
       smartSelectExtras();
     } catch (e) {
       if (isPaymentRequired(e)) {
@@ -459,6 +464,9 @@
   }
 
   async function trashLargeFile(filePath: string) {
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
+    cleaning = true;
+    trashingFile = filePath;
     error = "";
     statusMessage = "";
     try {
@@ -475,10 +483,17 @@
       } else {
         error = errorMessage(e);
       }
+    } finally {
+      cleaning = false;
+      trashingFile = null;
     }
   }
 
   async function moveLargeFileToFolder(filePath: string) {
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
+    const scanRoot = selectedDir.trim();
+    if (!scanRoot) return;
+    pickingFolder = true;
     let destDir = "";
     try {
       const picked = await api.pickFolder("Choose a folder (or USB drive) to move this file into");
@@ -486,12 +501,16 @@
       destDir = picked.trim();
     } catch {
       return;
+    } finally {
+      pickingFolder = false;
     }
+    if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
+    if (selectedDir.trim() !== scanRoot) return;
     error = "";
     statusMessage = "";
     movingFile = filePath;
     try {
-      const newPath = await api.moveLargeFile(selectedDir.trim(), filePath, destDir);
+      const newPath = await api.moveLargeFile(scanRoot, filePath, destDir);
       statusMessage = `Moved file to ${newPath}.`;
       if (largeReport) {
         largeReport.top_files = largeReport.top_files.filter((f) => f.path !== filePath);
@@ -516,10 +535,14 @@
 <div
   class="space-layout"
   ondragover={(e) => {
+    if (sourceTab !== "pc") return;
     e.preventDefault();
     dragOver = true;
   }}
-  ondragleave={() => (dragOver = false)}
+  ondragleave={() => {
+    if (sourceTab !== "pc") return;
+    dragOver = false;
+  }}
   ondrop={onDropFolder}
   role="region"
   aria-label="Space and Cloud Cleaner"
@@ -540,7 +563,10 @@
       <button
         class="source-btn"
         class:active={sourceTab === "cloud"}
-        onclick={() => (sourceTab = "cloud")}
+        onclick={() => {
+          dragOver = false;
+          sourceTab = "cloud";
+        }}
         role="tab"
         aria-selected={sourceTab === "cloud"}
       >
@@ -562,10 +588,11 @@
               class="folder-chip"
               class:active={staleCustomRoots.length === 0}
               onclick={() => {
+                if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
                 staleCustomRoots = [];
                 void scan();
               }}
-              disabled={loading || cleaning}
+              disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
             >
               <span>Auto Dev Roots</span>
             </button>
@@ -574,7 +601,7 @@
               class="folder-chip"
               class:active={staleCustomRoots.length > 0}
               onclick={browseScanFolder}
-              disabled={loading || cleaning}
+              disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
             >
               <span>+ Folder</span>
             </button>
@@ -585,7 +612,7 @@
                 class="folder-chip"
                 class:active={selectedDir.trim().toLowerCase() === folder.toLowerCase()}
                 onclick={() => pickQuickFolder(folder)}
-                disabled={loading || cleaning}
+                disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
               >
                 <span>{folder}</span>
               </button>
@@ -595,7 +622,7 @@
               class="folder-chip"
               class:active={!QUICK_FOLDERS.some((f) => f.toLowerCase() === selectedDir.trim().toLowerCase())}
               onclick={browseScanFolder}
-              disabled={loading || cleaning}
+              disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
             >
               <span>+ Folder</span>
             </button>
@@ -620,7 +647,7 @@
             class="subtab-btn"
             class:active={mode === "duplicates"}
             onclick={() => switchMode("duplicates")}
-            disabled={loading || cleaning}
+            disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
             role="tab"
             aria-selected={mode === "duplicates"}
           >
@@ -630,7 +657,7 @@
             class="subtab-btn"
             class:active={mode === "large"}
             onclick={() => switchMode("large")}
-            disabled={loading || cleaning}
+            disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
             role="tab"
             aria-selected={mode === "large"}
           >
@@ -640,7 +667,7 @@
             class="subtab-btn"
             class:active={mode === "stale_dev"}
             onclick={() => switchMode("stale_dev")}
-            disabled={loading || cleaning}
+            disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
             role="tab"
             aria-selected={mode === "stale_dev"}
           >
@@ -654,7 +681,7 @@
               <select
                 bind:value={minSizeMb}
                 onchange={scan}
-                disabled={loading || cleaning}
+                disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
                 aria-label="Minimum file size"
                 class="size-select"
               >
@@ -670,7 +697,7 @@
               <select
                 bind:value={staleMinDays}
                 onchange={scan}
-                disabled={loading || cleaning}
+                disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}
                 aria-label="Minimum project inactivity days"
                 class="size-select"
               >
@@ -681,7 +708,7 @@
               </select>
             </label>
           {/if}
-          <button class="primary scan-btn" onclick={scan} disabled={loading || cleaning}>
+          <button class="primary scan-btn" onclick={scan} disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}>
             {loading ? "Scanning…" : "Scan"}
           </button>
         </div>
@@ -735,7 +762,7 @@
       {#if !scanned}
         <div class="card center-state">
           <strong>{selectedDir}</strong>
-          <button class="primary scan-btn" style="margin-top: 12px;" onclick={scan}>Scan</button>
+          <button class="primary scan-btn" style="margin-top: 12px;" onclick={scan} disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}>Scan</button>
         </div>
       {:else if groups.length === 0}
         <div class="card center-state">
@@ -745,10 +772,10 @@
         <div class="card toolbar-card">
           <strong>{groups.length} duplicate sets</strong>
           <div class="spacer"></div>
-          <button class="ghost small-btn" onclick={smartSelectExtras}>
+          <button class="ghost small-btn" onclick={smartSelectExtras} disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}>
             Select Extras
           </button>
-          <button class="primary small-btn" disabled={!selectedList.length || cleaning} onclick={requestCleanSelected}>
+          <button class="primary small-btn" disabled={!selectedList.length || cleaning || loading || trashingFile !== null || movingFile !== null || pickingFolder} onclick={requestCleanSelected}>
             {cleaning ? "Cleaning…" : `Clean (${formatBytes(selectedBytes)})`}
           </button>
         </div>
@@ -828,12 +855,13 @@
       {#if !largeReport}
         <div class="card center-state">
           <strong>{selectedDir}</strong>
-          <button class="primary scan-btn" style="margin-top: 12px;" onclick={scan}>Scan</button>
+          <button class="primary scan-btn" style="margin-top: 12px;" onclick={scan} disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}>Scan</button>
         </div>
       {:else}
         <DiskSpaceMap
           report={largeReport}
           onDrillScan={(p) => {
+            if (!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)) return;
             selectedDir = p;
             void scan();
           }}
@@ -874,13 +902,17 @@
                   </button>
                   <button
                     class="ghost small-btn"
-                    disabled={movingFile === lf.path}
+                    disabled={!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)}
                     onclick={() => moveLargeFileToFolder(lf.path)}
                   >
                     {movingFile === lf.path ? "…" : "Move"}
                   </button>
-                  <button class="ghost small-btn" onclick={() => requestTrashLargeFile(lf)}>
-                    Trash
+                  <button
+                    class="ghost small-btn"
+                    disabled={!canStartLargeFileAction(loading, cleaning, trashingFile, movingFile, pickingFolder)}
+                    onclick={() => requestTrashLargeFile(lf)}
+                  >
+                    {trashingFile === lf.path ? "…" : "Trash"}
                   </button>
                 </div>
               {/each}
@@ -895,7 +927,7 @@
           <p class="muted small" style="margin-top: 6px;">
             Inspect inactive project caches (node_modules, target, .next, .gradle, .venv) and Docker virtual disks.
           </p>
-          <button class="primary scan-btn" style="margin-top: 12px;" onclick={scan}>Scan</button>
+          <button class="primary scan-btn" style="margin-top: 12px;" onclick={scan} disabled={loading || cleaning || trashingFile !== null || movingFile !== null || pickingFolder}>Scan</button>
         </div>
       {:else}
         <div class="card toolbar-card">
@@ -990,7 +1022,7 @@
                   <button
                     class="ghost small-btn"
                     onclick={() => revealPath(entry.artifact_path)}
-                    title="Show artifact folder in Explorer"
+                    title="Reveal in file manager"
                   >
                     Reveal
                   </button>

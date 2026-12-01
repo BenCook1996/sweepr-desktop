@@ -830,5 +830,86 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn detect_drive_media_type_blocks_unmatched_unc_and_lists_drives() {
+        let unc = detect_drive_media_type(r"\\nonexistent\share\file".into()).unwrap();
+        assert!(!unc.free_space_wipe_allowed);
+        assert!(unc.is_ssd);
+        assert_eq!(unc.kind, "unknown");
+        assert!(unc.mount_point.is_empty());
+        assert!(unc.block_reason.is_some());
+
+        let drives = list_wipeable_drives().unwrap();
+        assert!(
+            !drives.is_empty(),
+            "host should expose at least one volume with total_bytes > 0"
+        );
+        for d in &drives {
+            assert!(!d.mount_point.is_empty());
+            assert!(d.total_bytes > 0);
+            assert!(matches!(
+                d.kind.as_str(),
+                "hdd" | "ssd" | "removable" | "unknown"
+            ));
+            let expected_allowed = d.kind == "hdd" && !d.is_removable;
+            assert_eq!(d.free_space_wipe_allowed, expected_allowed);
+            assert_eq!(d.block_reason.is_none(), expected_allowed);
+        }
+    }
+
+    #[test]
+    fn wipe_free_space_zero_bytes_and_disk_full_error_helpers() {
+        let dir = std::env::temp_dir().join(format!("sweepr-zero-bytes-{}", std::process::id()));
+        let app_data = dir.join("app_data");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&app_data).unwrap();
+
+        let cancel = AtomicBool::new(false);
+        let err = wipe_free_space_in_dir(&dir, &app_data, 0, &cancel, |_, _| {}).unwrap_err();
+        assert!(err.to_string().contains("No available free space"));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert!(is_disk_full_io_error(&std::io::Error::from(
+            ErrorKind::StorageFull
+        )));
+        assert!(is_disk_full_io_error(&std::io::Error::from_raw_os_error(112)));
+        assert!(is_disk_full_io_error(&std::io::Error::from_raw_os_error(39)));
+        assert!(is_disk_full_io_error(&std::io::Error::from_raw_os_error(28)));
+        assert!(!is_disk_full_io_error(&std::io::Error::from(
+            ErrorKind::PermissionDenied
+        )));
+    }
+
+    #[test]
+    fn overwrite_and_delete_handles_three_passes_and_zero_byte_files() {
+        let dir = std::env::temp_dir().join(format!("sweepr-shred-3pass-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let three_pass_file = dir.join("payload.bin");
+        std::fs::write(&three_pass_file, b"sensitive-three-pass-payload").unwrap();
+        assert_eq!(
+            overwrite_and_delete(&three_pass_file, 3).unwrap(),
+            b"sensitive-three-pass-payload".len() as u64
+        );
+        assert!(!three_pass_file.exists());
+
+        let zero_file = dir.join("empty.bin");
+        std::fs::write(&zero_file, b"").unwrap();
+        assert_eq!(overwrite_and_delete(&zero_file, 3).unwrap(), 0);
+        assert!(!zero_file.exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn mount_matches_target_handles_windows_drive_roots() {
+        assert!(mount_matches_target("C:\\", "C:\\USERS"));
+        assert!(mount_matches_target("C:\\", "C:\\"));
+        assert!(!mount_matches_target("C:\\", "D:\\"));
+        assert!(!mount_matches_target("C:\\", "D:\\USERS"));
+        assert!(!mount_matches_target("C:\\MNT", "C:\\MNT2\\DATA"));
+        assert!(!mount_matches_target("", "C:\\USERS"));
+    }
 }
 

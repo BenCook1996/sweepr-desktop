@@ -299,8 +299,8 @@ pub fn get_installed_apps() -> Vec<AppInfo> {
     apps
 }
 
-#[cfg(target_os = "macos")]
-fn extract_plist_key_str(xml: &str, key: &str) -> String {
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn extract_plist_key_str(xml: &str, key: &str) -> String {
     let needle = format!("<key>{key}</key>");
     let Some(idx) = xml.find(&needle) else {
         return String::new();
@@ -314,6 +314,27 @@ fn extract_plist_key_str(xml: &str, key: &str) -> String {
         return String::new();
     };
     after_s[..s_end].trim().to_string()
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn parse_macos_app_id(id: &str) -> AppResult<(bool, &str)> {
+    let (prefix, bundle_name) = id
+        .split_once(':')
+        .ok_or_else(|| AppError::Other("Invalid application id".into()))?;
+    if !bundle_name.ends_with(".app")
+        || bundle_name.contains(['/', '\\', '\0'])
+        || bundle_name.contains("..")
+        || bundle_name.starts_with('.')
+        || bundle_name == ".app"
+    {
+        return Err(AppError::Other("Invalid macOS application bundle".into()));
+    }
+    let is_system = match prefix {
+        "MACSYS" => true,
+        "MACUSR" => false,
+        _ => return Err(AppError::Other("Invalid application scope".into())),
+    };
+    Ok((is_system, bundle_name))
 }
 
 #[cfg(target_os = "macos")]
@@ -734,7 +755,9 @@ pub fn parse_flatpak_list(raw: &str) -> Vec<AppInfo> {
             .filter(|s| !s.is_empty())
             .unwrap_or(app_id)
             .to_string();
-        if name.to_ascii_lowercase().contains("sweepr") {
+        if name.to_ascii_lowercase().contains("sweepr")
+            || app_id.to_ascii_lowercase().contains("sweepr")
+        {
             continue;
         }
         let version = cols.get(2).copied().unwrap_or_default().to_string();
@@ -1282,21 +1305,13 @@ pub async fn uninstall_app(state: State<'_, AppState>, id: String) -> AppResult<
     #[cfg(target_os = "macos")]
     {
         tauri::async_runtime::spawn_blocking(move || {
-            let (prefix, bundle_name) = id
-                .split_once(':')
-                .ok_or_else(|| AppError::Other("Invalid application id".into()))?;
-            if !bundle_name.ends_with(".app")
-                || bundle_name.contains(['/', '\\', '\0'])
-                || bundle_name.starts_with('.')
-            {
-                return Err(AppError::Other("Invalid macOS application bundle".into()));
-            }
-            let base = match prefix {
-                "MACSYS" => std::path::PathBuf::from("/Applications"),
-                "MACUSR" => dirs::home_dir()
+            let (is_system, bundle_name) = parse_macos_app_id(&id)?;
+            let base = if is_system {
+                std::path::PathBuf::from("/Applications")
+            } else {
+                dirs::home_dir()
                     .ok_or_else(|| AppError::Other("Home directory not found".into()))?
-                    .join("Applications"),
-                _ => return Err(AppError::Other("Invalid application scope".into())),
+                    .join("Applications")
             };
             let app_path = base.join(bundle_name);
             let md = std::fs::symlink_metadata(&app_path)
@@ -1447,21 +1462,13 @@ fn uninstall_single_for_batch_blocking(id: &str) -> (String, Result<(&'static st
             .map(|(_, b)| b.trim_end_matches(".app").to_string())
             .unwrap_or_else(|| id.to_string());
         let res = (|| -> AppResult<(&'static str, String)> {
-            let (prefix, bundle_name) = id
-                .split_once(':')
-                .ok_or_else(|| AppError::Other("Invalid application id".into()))?;
-            if !bundle_name.ends_with(".app")
-                || bundle_name.contains(['/', '\\', '\0'])
-                || bundle_name.starts_with('.')
-            {
-                return Err(AppError::Other("Invalid macOS application bundle".into()));
-            }
-            let base = match prefix {
-                "MACSYS" => std::path::PathBuf::from("/Applications"),
-                "MACUSR" => dirs::home_dir()
+            let (is_system, bundle_name) = parse_macos_app_id(id)?;
+            let base = if is_system {
+                std::path::PathBuf::from("/Applications")
+            } else {
+                dirs::home_dir()
                     .ok_or_else(|| AppError::Other("Home directory not found".into()))?
-                    .join("Applications"),
-                _ => return Err(AppError::Other("Invalid application scope".into())),
+                    .join("Applications")
             };
             let app_path = base.join(bundle_name);
             let md = std::fs::symlink_metadata(&app_path)
@@ -3166,7 +3173,9 @@ pub fn clean_query_from_path_or_name(input: &str) -> String {
 
     let mut stem = file_part.to_string();
     for ext in [".lnk", ".exe", ".msi", ".url", ".appref-ms", ".bat", ".cmd"] {
-        if stem.len() > ext.len() && stem[stem.len() - ext.len()..].eq_ignore_ascii_case(ext) {
+        if stem.len() > ext.len()
+            && stem.as_bytes()[stem.len() - ext.len()..].eq_ignore_ascii_case(ext.as_bytes())
+        {
             stem.truncate(stem.len() - ext.len());
             break;
         }
@@ -3587,6 +3596,16 @@ Mozilla Firefox    Mozilla.Firefox     122.0     124.0.1   winget
             "Discord"
         );
         assert_eq!(clean_query_from_path_or_name("Spotify_Setup_x64.exe"), "Spotify");
+        assert_eq!(clean_query_from_path_or_name("微信"), "微信");
+        assert_eq!(clean_query_from_path_or_name("a测试"), "a测试");
+        assert_eq!(clean_query_from_path_or_name("🚀app"), "🚀app");
+        assert_eq!(
+            clean_query_from_path_or_name(r"C:\Users\Ben\Desktop\微信"),
+            "微信"
+        );
+        assert_eq!(clean_query_from_path_or_name("微信.lnk"), "微信");
+        assert_eq!(clean_query_from_path_or_name("微信.LNK"), "微信");
+        assert_eq!(clean_query_from_path_or_name("a测试.exe"), "a测试");
 
         let dir = std::env::temp_dir().join(format!("sweepr-broken-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -3782,6 +3801,93 @@ vlc                3.0.20     3777   latest/stable  videolan*     -
             Some("vlc")
         );
         assert!(validate_linux_package_name("bad;cmd").is_err());
+
+        // Extended edge cases: Flatpak missing version, header/invalid lines, and app_id containing sweepr
+        let fp_edge = "\
+Application ID\tName\tVersion
+org.mozilla.firefox\tFirefox
+com.sweepr.Desktop\tCleaner Tool\t1.0.0
+";
+        let fp_edge_apps = parse_flatpak_list(fp_edge);
+        assert_eq!(fp_edge_apps.len(), 1);
+        assert_eq!(fp_edge_apps[0].id, "FLATPAK:org.mozilla.firefox");
+        assert_eq!(fp_edge_apps[0].version, "");
+
+        // Extended Snap filtering: core24, bare, snapd, gtk-common-themes, sweepr, and "-" publisher fallback
+        let snap_edge = "\
+Name                 Version   Rev   Tracking       Publisher  Notes
+core24               20240412  399   latest/stable  canonical* base
+bare                 1.0       5     latest/stable  canonical* base
+snapd                2.62      21465 latest/stable  canonical* snapd
+gtk-common-themes    0.1       1535  latest/stable  canonical* -
+sweepr-cleaner       0.1.0     1     latest/stable  sweepr     -
+obsidian             1.5.12    22    latest/stable  -          classic
+";
+        let snap_edge_apps = parse_snap_list(snap_edge);
+        assert_eq!(snap_edge_apps.len(), 1);
+        assert_eq!(snap_edge_apps[0].id, "SNAP:obsidian");
+        assert_eq!(snap_edge_apps[0].publisher, "Snap");
+
+        // dpkg diversion line & invalid rpm/pacman package names
+        assert_eq!(
+            parse_package_owner_output("dpkg", "diversion by foo from: /usr/bin/bar"),
+            None
+        );
+        assert_eq!(
+            parse_package_owner_output("dpkg", "pkg-a, pkg-b: /usr/share/applications/x.desktop").as_deref(),
+            Some("pkg-a")
+        );
+        assert_eq!(parse_package_owner_output("rpm", "-badpkg\n"), None);
+        assert_eq!(
+            parse_package_owner_output("pacman", "/usr/bin/x is owned by bad;pkg 1.0"),
+            None
+        );
+        assert_eq!(parse_package_owner_output("apk", "foo"), None);
+    }
+
+    #[test]
+    fn macos_app_id_and_plist_parsing() {
+        assert_eq!(
+            parse_macos_app_id("MACSYS:Firefox.app").unwrap(),
+            (true, "Firefox.app")
+        );
+        assert_eq!(
+            parse_macos_app_id("MACUSR:My Tool.app").unwrap(),
+            (false, "My Tool.app")
+        );
+        for bad in [
+            "MACSYS:../Evil.app",
+            "MACSYS:sub/App.app",
+            r"MACSYS:sub\App.app",
+            "MACUSR:.Hidden.app",
+            "MACUSR:.app",
+            "MACSYS:NoExt",
+            "OTHER:Firefox.app",
+            "Firefox.app",
+            "MACSYS:bad\0.app",
+        ] {
+            assert!(
+                parse_macos_app_id(bad).is_err(),
+                "Expected parse_macos_app_id({bad:?}) to error"
+            );
+        }
+
+        let plist = r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key>
+  <string>org.mozilla.firefox</string>
+  <key>CFBundleShortVersionString</key>
+  <string>125.0.1</string>
+  <key>CFBundleVersion</key>
+  <string>12524.4.12</string>
+  <key>EmptyKey</key>
+  <string>   </string>
+</dict></plist>"#;
+        assert_eq!(extract_plist_key_str(plist, "CFBundleIdentifier"), "org.mozilla.firefox");
+        assert_eq!(extract_plist_key_str(plist, "CFBundleShortVersionString"), "125.0.1");
+        assert_eq!(extract_plist_key_str(plist, "CFBundleVersion"), "12524.4.12");
+        assert_eq!(extract_plist_key_str(plist, "EmptyKey"), "");
+        assert_eq!(extract_plist_key_str(plist, "MissingKey"), "");
     }
 
     #[test]

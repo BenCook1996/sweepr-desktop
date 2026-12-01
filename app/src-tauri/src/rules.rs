@@ -7,6 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -579,6 +580,8 @@ const MAX_CUSTOM_RULES: usize = 64;
 const MAX_PATHS_PER_CUSTOM_RULE: usize = 32;
 const MAX_CUSTOM_MIN_AGE_HOURS: u64 = 24 * 3650;
 
+static CUSTOM_RULES_LOCK: Mutex<()> = Mutex::new(());
+
 fn default_custom_description() -> String {
     "Custom cleanup rule".to_string()
 }
@@ -853,7 +856,7 @@ pub fn validate_custom_rule_path(raw: &str, data_dir: &Path) -> Result<PathBuf, 
     Ok(canon)
 }
 
-pub fn load_custom_rule_definitions(data_dir: &Path) -> Vec<CustomRuleDefinition> {
+fn load_custom_rule_definitions_unlocked(data_dir: &Path) -> Vec<CustomRuleDefinition> {
     let path = custom_rules_file(data_dir);
     let Ok(raw) = std::fs::read_to_string(path) else {
         return Vec::new();
@@ -861,7 +864,12 @@ pub fn load_custom_rule_definitions(data_dir: &Path) -> Vec<CustomRuleDefinition
     serde_json::from_str::<Vec<CustomRuleDefinition>>(&raw).unwrap_or_default()
 }
 
-fn save_custom_rule_definitions(
+pub fn load_custom_rule_definitions(data_dir: &Path) -> Vec<CustomRuleDefinition> {
+    let _guard = CUSTOM_RULES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_custom_rule_definitions_unlocked(data_dir)
+}
+
+fn save_custom_rule_definitions_unlocked(
     data_dir: &Path,
     defs: &[CustomRuleDefinition],
 ) -> Result<(), String> {
@@ -931,9 +939,11 @@ pub fn validate_custom_rule_in(data_dir: &Path, input: &CustomRuleInput) -> Cust
     }
 }
 
-pub fn list_custom_rules_in(data_dir: &Path) -> Vec<CustomRuleView> {
-    load_custom_rule_definitions(data_dir)
-        .into_iter()
+fn defs_to_custom_rule_views(
+    data_dir: &Path,
+    defs: Vec<CustomRuleDefinition>,
+) -> Vec<CustomRuleView> {
+    defs.into_iter()
         .map(|def| {
             let mut warnings = Vec::new();
             let mut resolved_roots = Vec::new();
@@ -961,6 +971,11 @@ pub fn list_custom_rules_in(data_dir: &Path) -> Vec<CustomRuleView> {
             }
         })
         .collect()
+}
+
+pub fn list_custom_rules_in(data_dir: &Path) -> Vec<CustomRuleView> {
+    let defs = load_custom_rule_definitions(data_dir);
+    defs_to_custom_rule_views(data_dir, defs)
 }
 
 pub fn parse_custom_rules_import_json(raw: &str) -> Result<Vec<CustomRuleInput>, String> {
@@ -992,7 +1007,8 @@ pub fn import_custom_rules_in(
     let inputs = parse_custom_rules_import_json(raw_json)?;
     if inputs.is_empty() {
         if replace {
-            save_custom_rule_definitions(data_dir, &[])?;
+            let _guard = CUSTOM_RULES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+            save_custom_rule_definitions_unlocked(data_dir, &[])?;
             return Ok(Vec::new());
         }
         return Err("No custom rules found in JSON payload.".into());
@@ -1025,10 +1041,11 @@ pub fn import_custom_rules_in(
         });
     }
 
+    let _guard = CUSTOM_RULES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut merged = if replace {
         Vec::new()
     } else {
-        load_custom_rule_definitions(data_dir)
+        load_custom_rule_definitions_unlocked(data_dir)
     };
     for def in validated {
         if let Some(existing) = merged.iter_mut().find(|r| r.id == def.id) {
@@ -1040,8 +1057,8 @@ pub fn import_custom_rules_in(
     if merged.len() > MAX_CUSTOM_RULES {
         return Err(format!("Cannot store more than {MAX_CUSTOM_RULES} custom rules."));
     }
-    save_custom_rule_definitions(data_dir, &merged)?;
-    Ok(list_custom_rules_in(data_dir))
+    save_custom_rule_definitions_unlocked(data_dir, &merged)?;
+    Ok(defs_to_custom_rule_views(data_dir, merged))
 }
 
 pub fn remove_custom_rule_in(data_dir: &Path, id: &str) -> Result<Vec<CustomRuleView>, String> {
@@ -1049,14 +1066,15 @@ pub fn remove_custom_rule_in(data_dir: &Path, id: &str) -> Result<Vec<CustomRule
     if target_id.is_empty() {
         return Err("Rule ID cannot be empty.".into());
     }
-    let mut defs = load_custom_rule_definitions(data_dir);
+    let _guard = CUSTOM_RULES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut defs = load_custom_rule_definitions_unlocked(data_dir);
     let before = defs.len();
     defs.retain(|r| !r.id.eq_ignore_ascii_case(target_id));
     if defs.len() == before {
         return Err(format!("Custom rule '{target_id}' not found."));
     }
-    save_custom_rule_definitions(data_dir, &defs)?;
-    Ok(list_custom_rules_in(data_dir))
+    save_custom_rule_definitions_unlocked(data_dir, &defs)?;
+    Ok(defs_to_custom_rule_views(data_dir, defs))
 }
 
 /// Resolve all built-in rules plus enabled, re-validated custom rules from `data_dir/custom_rules.json`.
@@ -1259,6 +1277,10 @@ mod tests {
             "flatpak_snap_caches",
             "game_launchers",
             "creator_ai_caches",
+            "user_caches",
+            "logs",
+            "downloads",
+            "duplicates",
             "docker_caches",
             "dev_caches",
         ] {
@@ -1267,6 +1289,7 @@ mod tests {
                 "Missing expected Linux rule '{required_id}'"
             );
         }
+        assert_eq!(specs.len(), 20, "linux_specs should declare all 20 rules");
 
         // Verify zero duplicate patterns across all Linux specs
         let mut seen_patterns = std::collections::HashSet::new();
@@ -1305,7 +1328,17 @@ mod tests {
         let snap_cache = dir.join("snap/firefox/common/.cache");
         let docker_cache = dir.join(".docker/buildx/activity");
         let cargo_src = dir.join(".cargo/registry/src");
-        for p in [&proton_temp, &flatpak_cache, &snap_cache, &docker_cache, &cargo_src] {
+        let mesa_cache_db = dir.join(".cache/mesa_shader_cache_db");
+        let flatpak_steam_shader = dir.join(".var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/shadercache");
+        for p in [
+            &proton_temp,
+            &flatpak_cache,
+            &snap_cache,
+            &docker_cache,
+            &cargo_src,
+            &mesa_cache_db,
+            &flatpak_steam_shader,
+        ] {
             std::fs::create_dir_all(p).unwrap();
         }
         assert_eq!(
@@ -1316,6 +1349,84 @@ mod tests {
         assert_eq!(expand(&dir, "snap/*/*/.cache"), vec![snap_cache]);
         assert_eq!(expand(&dir, ".docker/buildx/activity"), vec![docker_cache]);
         assert_eq!(expand(&dir, ".cargo/registry/src"), vec![cargo_src]);
+        assert_eq!(expand(&dir, ".cache/mesa_shader_cache_db"), vec![mesa_cache_db]);
+        assert_eq!(
+            expand(&dir, ".var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/shadercache"),
+            vec![flatpak_steam_shader]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn macos_rules_parity_and_safety() {
+        let specs = macos_specs();
+        for required_id in [
+            "temp",
+            "trash",
+            "chrome",
+            "safari",
+            "brave",
+            "firefox",
+            "edge",
+            "alt_browsers",
+            "app_caches",
+            "elgato_streamdeck_cache",
+            "peripheral_caches",
+            "steam_cache",
+            "riot_valorant_logs",
+            "game_launchers",
+            "creator_ai_caches",
+            "spotify",
+            "messenger_caches",
+            "user_caches",
+            "logs",
+            "xcode",
+            "downloads",
+            "duplicates",
+            "dev_caches",
+            "build_caches",
+        ] {
+            assert!(
+                specs.iter().any(|s| s.id == required_id),
+                "Missing expected macOS rule '{required_id}'"
+            );
+        }
+        assert_eq!(specs.len(), 24, "macos_specs should declare all 24 rules");
+
+        // Safety checks: no rule targets /System, /Applications, or sensitive browser auth/bookmarks
+        for s in &specs {
+            for pat in s.patterns {
+                let lower = pat.to_ascii_lowercase();
+                assert!(
+                    !lower.starts_with("/system")
+                        && !lower.starts_with("/applications")
+                        && !lower.contains("keychain")
+                        && !lower.contains("cookies")
+                        && !lower.contains("bookmarks"),
+                    "Unsafe macOS pattern '{}' in rule '{}'",
+                    pat,
+                    s.id
+                );
+            }
+        }
+
+        // Verify expand resolves mock macOS directories cleanly
+        let dir = std::env::temp_dir().join(format!("sweepr-macos-rules-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let safari_cache = dir.join("Library/Caches/com.apple.Safari");
+        let chrome_code_cache = dir.join("Library/Application Support/Google/Chrome/Default/Code Cache");
+        let xcode_derived = dir.join("Library/Developer/Xcode/DerivedData");
+        let steam_depot = dir.join("Library/Application Support/Steam/depotcache");
+        for p in [&safari_cache, &chrome_code_cache, &xcode_derived, &steam_depot] {
+            std::fs::create_dir_all(p).unwrap();
+        }
+        assert_eq!(expand(&dir, "Library/Caches/*")[0], safari_cache);
+        assert_eq!(
+            expand(&dir, "Library/Application Support/Google/Chrome/*/Code Cache"),
+            vec![chrome_code_cache]
+        );
+        assert_eq!(expand(&dir, "Library/Developer/Xcode/DerivedData"), vec![xcode_derived]);
+        assert_eq!(expand(&dir, "Library/Application Support/Steam/depotcache"), vec![steam_depot]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1486,6 +1597,126 @@ mod tests {
         let after_remove = remove_custom_rule_in(&data_dir, "my_custom_cache").unwrap();
         assert!(after_remove.is_empty());
         assert!(find_with_custom(&data_dir, "my_custom_cache").is_none());
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn concurrent_custom_rules_import_and_remove_preserves_all_updates() {
+        let base_tmp =
+            std::fs::canonicalize(dirs::home_dir().unwrap_or_else(std::env::temp_dir)).unwrap();
+        let root = base_tmp.join(format!(
+            ".sweepr-custom-rules-concurrent-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        let data_dir = root.join("app_data");
+        std::fs::create_dir_all(&data_dir).unwrap();
+
+        let mut folder_paths = Vec::new();
+        for i in 0..16 {
+            let p = root.join(format!("app_{i}")).join("cache");
+            std::fs::create_dir_all(&p).unwrap();
+            folder_paths.push(p);
+        }
+
+        // Phase 1: 8 threads concurrently import 8 distinct non-overlapping rules behind a Barrier.
+        let barrier1 = std::sync::Arc::new(std::sync::Barrier::new(8));
+        std::thread::scope(|s| {
+            for i in 0..8 {
+                let b = barrier1.clone();
+                let d = &data_dir;
+                let p = &folder_paths[i];
+                s.spawn(move || {
+                    let payload = serde_json::json!([{
+                        "id": format!("concurrent_rule_{i}"),
+                        "name": format!("Concurrent Cache {i}"),
+                        "group": "apps",
+                        "paths": [p.to_string_lossy()],
+                        "min_age_hours": 1,
+                        "enabled": true
+                    }])
+                    .to_string();
+                    b.wait();
+                    import_custom_rules_in(d, &payload, false)
+                        .unwrap_or_else(|e| panic!("thread {i} import failed: {e}"));
+                });
+            }
+        });
+
+        let saved_after_8 = list_custom_rules_in(&data_dir);
+        assert_eq!(
+            saved_after_8.len(),
+            8,
+            "All 8 concurrent rule imports must be preserved (got {})",
+            saved_after_8.len()
+        );
+        for i in 0..8 {
+            let expected_id = format!("concurrent_rule_{i}");
+            assert!(
+                saved_after_8.iter().any(|r| r.id == expected_id),
+                "Missing {expected_id} after concurrent 8-thread import"
+            );
+        }
+
+        // Phase 2: Seed 2 removable rules, then concurrently import 6 new rules + remove the 2 seeded rules.
+        for r in 0..2 {
+            let payload = serde_json::json!([{
+                "id": format!("removable_rule_{r}"),
+                "name": format!("Removable Cache {r}"),
+                "group": "apps",
+                "paths": [folder_paths[8 + r].to_string_lossy()],
+                "min_age_hours": 0,
+                "enabled": true
+            }])
+            .to_string();
+            import_custom_rules_in(&data_dir, &payload, false).unwrap();
+        }
+
+        let barrier2 = std::sync::Arc::new(std::sync::Barrier::new(8));
+        std::thread::scope(|s| {
+            for i in 0..6 {
+                let b = barrier2.clone();
+                let d = &data_dir;
+                let p = &folder_paths[10 + i];
+                s.spawn(move || {
+                    let payload = serde_json::json!([{
+                        "id": format!("extra_rule_{i}"),
+                        "name": format!("Extra Cache {i}"),
+                        "group": "developer",
+                        "paths": [p.to_string_lossy()],
+                        "min_age_hours": 2,
+                        "enabled": true
+                    }])
+                    .to_string();
+                    b.wait();
+                    import_custom_rules_in(d, &payload, false)
+                        .unwrap_or_else(|e| panic!("extra import {i} failed: {e}"));
+                });
+            }
+            for r in 0..2 {
+                let b = barrier2.clone();
+                let d = &data_dir;
+                s.spawn(move || {
+                    let id = format!("removable_rule_{r}");
+                    b.wait();
+                    remove_custom_rule_in(d, &id)
+                        .unwrap_or_else(|e| panic!("remove {id} failed: {e}"));
+                });
+            }
+        });
+
+        let final_rules = list_custom_rules_in(&data_dir);
+        assert_eq!(final_rules.len(), 14, "Expected 8 + 6 surviving rules");
+        for i in 0..8 {
+            assert!(final_rules.iter().any(|r| r.id == format!("concurrent_rule_{i}")));
+        }
+        for i in 0..6 {
+            assert!(final_rules.iter().any(|r| r.id == format!("extra_rule_{i}")));
+        }
+        for r in 0..2 {
+            assert!(!final_rules.iter().any(|rule| rule.id == format!("removable_rule_{r}")));
+        }
 
         let _ = std::fs::remove_dir_all(&root);
     }

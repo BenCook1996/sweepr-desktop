@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import type { SeoStore } from "./seo/store.js";
 import { getActiveTelemetryTruthForSlug } from "./seo/telemetry-truth.js";
 import { escapeHtml as esc, isSafeObjectKey } from "./security.js";
 import {
@@ -824,7 +825,7 @@ export function extractPrimaryDisplayPath(rawPath: string): string {
   return firstPart || "%LOCALAPPDATA%\\Temp";
 }
 
-export function buildPseoTitle(item: CleanItem): string {
+export function buildPseoTitle(item: CleanItem, store?: SeoStore): string {
   const approved = approvedIntentGapOverrides.get(item.slug)?.title;
   if (approved && approved.length >= 30 && approved.length <= 115) {
     return approved;
@@ -857,7 +858,7 @@ export function buildPseoTitle(item: CleanItem): string {
     cleanName = acc.replace(/[&:,\-–—]+$/, "").trim() || cleanName.slice(0, 19).trim();
   }
 
-  const telemetry = getActiveTelemetryTruthForSlug(item.slug);
+  const telemetry = getActiveTelemetryTruthForSlug(item.slug, store);
   const spaceLabel = telemetry ? `${telemetry.median_gb}–${telemetry.p90_gb} GB` : formatCompactSpaceRange(item.avgSpace);
   const candidateTitle = `Can I Delete ${cleanName}? YES (${spaceLabel}) — Safe Guide`;
   if (candidateTitle.length >= 30 && candidateTitle.length <= 60 && candidateTitle.slice(0, 48).includes(")")) {
@@ -877,7 +878,7 @@ export function buildPseoTitle(item: CleanItem): string {
   return `Delete ${trimmedName}${suffix}`;
 }
 
-export function buildPseoDescription(item: CleanItem): string {
+export function buildPseoDescription(item: CleanItem, store?: SeoStore): string {
   const approvedDesc = approvedIntentGapOverrides.get(item.slug)?.metaDescription;
   if (approvedDesc && approvedDesc.length >= 70 && approvedDesc.length <= 160) {
     return approvedDesc;
@@ -887,7 +888,7 @@ export function buildPseoDescription(item: CleanItem): string {
   if (customDesc && customDesc.length >= 70 && customDesc.length <= 160) {
     return customDesc;
   }
-  const telemetry = getActiveTelemetryTruthForSlug(item.slug);
+  const telemetry = getActiveTelemetryTruthForSlug(item.slug, store);
   const spaceLabel = telemetry ? `${telemetry.median_gb}–${telemetry.p90_gb} GB` : formatCompactSpaceRange(item.avgSpace);
   let primaryPath = extractPrimaryDisplayPath(item.path);
 
@@ -1263,9 +1264,20 @@ export function renderPseoDirectory(): string {
         url: canonicalUrl,
         name: "Storage & Folder Safety Guides",
         description: pageDesc,
+        author: { "@id": "https://sweeprcleaner.com/#founder" },
+        publisher: { "@id": "https://sweeprcleaner.com/#organization" },
+        isPartOf: {
+          "@type": "WebSite",
+          "@id": "https://sweeprcleaner.com/#website",
+          name: "SWEEPR Cleaner",
+          url: "https://sweeprcleaner.com",
+          publisher: { "@id": "https://sweeprcleaner.com/#organization" },
+        },
+        mainEntity: { "@id": `${canonicalUrl}#itemlist` },
       },
       {
         "@type": "ItemList",
+        "@id": `${canonicalUrl}#itemlist`,
         name: "Verified Storage Cleanup Guides",
         numberOfItems: items.length,
         itemListElement: items.map((i, idx) => ({
@@ -1281,6 +1293,24 @@ export function renderPseoDirectory(): string {
           { "@type": "ListItem", position: 1, name: "Home", item: "https://sweeprcleaner.com/" },
           { "@type": "ListItem", position: 2, name: "Storage Guides", item: canonicalUrl },
         ],
+      },
+      {
+        "@type": "Person",
+        "@id": "https://sweeprcleaner.com/#founder",
+        name: "Benjamin Cook",
+        jobTitle: "Founder & Systems Engineer",
+        url: "https://sweeprcleaner.com/about",
+        sameAs: ["https://github.com/BenCook1996"],
+        worksFor: { "@id": "https://sweeprcleaner.com/#organization" },
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://sweeprcleaner.com/#organization",
+        name: "SWEEPR Cleaner",
+        url: "https://sweeprcleaner.com",
+        logo: ORGANIZATION_LOGO_URL,
+        sameAs: ORGANIZATION_SAME_AS,
+        founder: { "@id": "https://sweeprcleaner.com/#founder" },
       },
     ],
   };
@@ -1526,7 +1556,7 @@ ${renderEditorialHead({
   return htmlResult;
 }
 
-export function renderPseoPage(item: CleanItem): string {
+export function renderPseoPage(item: CleanItem, store?: SeoStore): string {
   const clusterId = classifyPseoCluster(item);
   const cluster = CLUSTER_META[classifyDirectoryGroup(item)];
   const platform =
@@ -1539,8 +1569,8 @@ export function renderPseoPage(item: CleanItem): string {
           ? "android"
           : "windows");
 
-  const pageTitle = buildPseoTitle(item);
-  const pageDesc = buildPseoDescription(item);
+  const pageTitle = buildPseoTitle(item, store);
+  const pageDesc = buildPseoDescription(item, store);
   const seoOverride = getApprovedIntentGapSeoOverride(item.slug);
   const mergedTargetSlug = seoOverride?.mergedIntoSlug || item.mergedIntoSlug;
   const mergedTargetItem = mergedTargetSlug
@@ -1556,7 +1586,7 @@ export function renderPseoPage(item: CleanItem): string {
 
   const { siblings, related } = getSiblingAndRelatedItems(item);
   const absorbedVariants = getAbsorbedRedirectVariants(item);
-  const telemetryTruth = getActiveTelemetryTruthForSlug(item.slug);
+  const telemetryTruth = getActiveTelemetryTruthForSlug(item.slug, store);
   const isStreamDeck = item.slug === "elgato-streamdeck-cache";
   const isWindows = platform === "windows";
   const isMac = platform === "mac";

@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { randomUUID } from "node:crypto";
 import { runSiteAudit, AUDIT_USER_AGENT, type PathFetcher } from "./audit.js";
 import { verifyBacklinks, isPublicHttpUrl } from "./backlinks.js";
@@ -125,6 +125,25 @@ interface Job {
 }
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso + "T00:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+
+const INVALID_PAYLOAD_BODY = {
+  ok: false,
+  error: "invalid_payload",
+  message: "Request body must be a non-null JSON object",
+} as const;
+
+async function readJsonObject(c: Context, requireNonEmpty = false): Promise<Record<string, any> | null> {
+  const rawText = await c.req.text().catch(() => "");
+  if (rawText.trim() === "") {
+    return requireNonEmpty ? null : {};
+  }
+  try {
+    const parsed = JSON.parse(rawText);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, any>) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function createSeoRouter(deps: SeoRouterDeps) {
   const { store, providers } = deps;
@@ -365,7 +384,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     })
   );
   router.post("/keywords", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const list: string[] = Array.isArray(body.keywords) ? body.keywords : String(body.keyword ?? "").split(/\r?\n|,/);
     const added = list.map((k) => store.addKeyword(String(k), String(body.cluster ?? "general"), body.target_path ? String(body.target_path) : null)).filter(Boolean);
     if (!added.length) return c.json({ error: "keyword_required" }, 400);
@@ -373,7 +393,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
   router.delete("/keywords/:id", (c) => (store.deleteKeyword(Number(c.req.param("id"))) ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404)));
   router.post("/keywords/import-gsc", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const w = gscWindow();
     if (!w) return c.json({ error: "no_gsc_data", message: "Sync Search Console first." }, 400);
     const limit = Math.min(Math.max(Number(body.limit) || 25, 1), 200);
@@ -414,7 +435,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/keywords/discover", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const report = await runKeywordDiscoveryPipeline(store, providers, {
       seeds: Array.isArray(body.seeds) ? body.seeds.map(String) : undefined,
       fetch_autocomplete: Boolean(body.fetch_autocomplete),
@@ -427,7 +449,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/keywords/opportunities/publish", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const slug = String(body.slug || "").trim().toLowerCase();
     if (!slug) return c.json({ ok: false, error: "slug_required" }, 400);
     const result = publishDiscoveredCleanItem(store, slug, {
@@ -446,8 +469,9 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     })
   );
 
-  const handleGscConfigUpdate = async (c: any) => {
-    const body = await c.req.json().catch(() => ({}));
+  const handleGscConfigUpdate = async (c: Context) => {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const siteUrlVal = body.site_url ?? body.gsc_site_url;
     if (typeof siteUrlVal === "string" && siteUrlVal.trim()) {
       store.setSetting("gsc_site_url", siteUrlVal.trim());
@@ -488,7 +512,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   router.post("/gsc/configure", handleGscConfigUpdate);
 
   router.post("/gsc/cloud-sync", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const syncSummary = await runCloudGoogleSeoSync(store, providers, {
       days: typeof body.days === "number" ? body.days : 90,
       maxInspectUrls: typeof body.max_inspect_urls === "number" ? body.max_inspect_urls : 6,
@@ -531,11 +556,12 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/gsc/ingest", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const rawRows: Array<Record<string, unknown>> = body.use_seed
       ? loadVerifiedGscSeedRows()
       : Array.isArray(body.rows)
-        ? body.rows
+        ? body.rows.filter((r: unknown): r is Record<string, unknown> => Boolean(r && typeof r === "object" && !Array.isArray(r)))
         : [];
     if (!rawRows.length) {
       return c.json({ error: "rows_required", message: "Pass rows: [...] or use_seed: true" }, 400);
@@ -636,10 +662,13 @@ export function createSeoRouter(deps: SeoRouterDeps) {
         last_run: store.getSetting("intent_gap_last_run", null),
       });
     }
+    const asOfRaw = c.req.query("as_of");
+    const asOfMs = asOfRaw ? Date.parse(asOfRaw) : NaN;
     const report = computeIntentGapReport(store, {
       from: w.from,
       to: w.to,
       siteUrl: providers.siteUrl,
+      now: Number.isFinite(asOfMs) ? asOfMs : undefined,
     });
     return c.json({
       configured: providerStatus(providers, store).gsc.configured,
@@ -649,7 +678,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/gsc/intent-gap/execute", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     let w = gscWindow();
     if (!w && body.use_seed !== false) {
       const seedRows = loadVerifiedGscSeedRows();
@@ -671,18 +701,21 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/gsc/intent-gap/approve", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    const optS = (v: unknown) => (typeof v === "string" ? v : undefined);
+    const parsedCpc = body.max_cpc_gbp !== undefined ? Number(body.max_cpc_gbp) : NaN;
     const res = approveIntentGapRecommendation(store, {
-      action_type: body.action_type,
-      decision: body.decision,
-      slug: body.slug,
-      title: body.title,
-      meta_description: body.meta_description,
-      query: body.query,
-      target_url: body.target_url,
-      max_cpc_gbp: body.max_cpc_gbp !== undefined ? Number(body.max_cpc_gbp) : undefined,
-      merge_into_slug: body.merge_into_slug,
-      reason: body.reason,
+      action_type: optS(body.action_type) as any,
+      decision: optS(body.decision) as any,
+      slug: optS(body.slug),
+      title: optS(body.title),
+      meta_description: optS(body.meta_description),
+      query: optS(body.query),
+      target_url: optS(body.target_url),
+      max_cpc_gbp: Number.isFinite(parsedCpc) ? parsedCpc : undefined,
+      merge_into_slug: optS(body.merge_into_slug),
+      reason: optS(body.reason),
       persist_state: body.persist_state !== false,
     });
     if (!res.ok) return c.json(res, 400);
@@ -700,7 +733,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/gsc/sync", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     if (!providerStatus(providers, store).gsc.configured) return c.json({ error: "gsc_not_configured", providers: providerStatus(providers, store) }, 400);
     const days = Math.min(Math.max(Number(body.days) || 90, 7), 480);
     return jobResponse(
@@ -738,7 +772,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
 
   // ---------------- Site audit ----------------
   router.post("/audit/run", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const source = body.source === "live" ? "live" : "local";
     const maxPages = Math.min(Math.max(Number(body.max_pages) || 150, 1), 500);
     const base = providers.siteUrl.replace(/\/+$/, "");
@@ -805,7 +840,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     });
   });
   router.post("/backlinks", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const url = String(body.source_url ?? body.url ?? "").trim();
     if (!isPublicHttpUrl(url)) return c.json({ error: "invalid_url" }, 400);
     if (isCrossProjectBacklink(url)) {
@@ -815,7 +851,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     return row ? c.json({ backlink: row }) : c.json({ error: "invalid_url" }, 400);
   });
   router.patch("/backlinks/:id", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const url = String(body.source_url ?? "").trim();
     if (!isPublicHttpUrl(url)) return c.json({ error: "invalid_url" }, 400);
     try {
@@ -828,7 +865,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   router.delete("/backlinks/:id", (c) => (store.deleteBacklink(Number(c.req.param("id"))) ? c.json({ ok: true }) : c.json({ error: "not_found" }, 404)));
   router.post("/backlinks/import-outreach", (c) => c.json({ added: store.importOutreachAsBacklinks(siteHost), summary: store.backlinkSummary() }));
   router.post("/backlinks/verify", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     let rows = store.listBacklinks();
     if (Array.isArray(body.ids) && body.ids.length) {
       const ids = new Set(body.ids.map(Number));
@@ -864,7 +902,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     });
   });
   router.put("/authority/competitors", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const list = (Array.isArray(body.competitors) ? body.competitors : String(body.competitors ?? "").split(/[\s,]+/))
       .map((d: unknown) => String(d).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "").trim())
       .filter((d: string) => /^[a-z0-9.-]+\.[a-z]{2,}$/.test(d))
@@ -904,7 +943,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     return c.json(await fetchDfsAccountStatus(store, providers, dfsFetch));
   });
   router.put("/dfs/spend-cap", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const cap = Math.max(0, Math.min(Number(body.spend_cap_usd ?? DEFAULT_DFS_SPEND_CAP_USD) || 0, 1000));
     store.setSetting("dfs_spend_cap_usd", cap);
     return c.json({ spend_cap_usd: cap, spend_logged_usd: store.dfsTotalSpend() });
@@ -921,10 +961,11 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     }
   });
   router.post("/dfs/domain-overview", async (c) => {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     if (!providerStatus(providers).dataforseo.configured) {
       return c.json({ error: "dfs_not_configured", message: "Set DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD in server/.env" }, 400);
     }
-    const body = await c.req.json().catch(() => ({}));
     const competitors = store.getSetting<string[]>("competitors", DEFAULT_COMPETITORS);
     const includeCompetitors = body.include_competitors !== false;
     try {
@@ -947,10 +988,11 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     }
   });
   router.post("/dfs/link-gap", async (c) => {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     if (!providerStatus(providers).dataforseo.configured) {
       return c.json({ error: "dfs_not_configured", message: "Set DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD in server/.env" }, 400);
     }
-    const body = await c.req.json().catch(() => ({}));
     const competitors = store.getSetting<string[]>("competitors", DEFAULT_COMPETITORS);
     const limit = Math.min(Math.max(Number(body.limit) || 50, 5), 200);
     try {
@@ -961,7 +1003,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     }
   });
   router.post("/dfs/link-gap/outreach", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const dom = String(body.domain ?? "").trim();
     if (!dom) return c.json({ error: "domain_required" }, 400);
     const res = store.pushLinkGapToOutreach(dom);
@@ -971,7 +1014,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   // ---------------- Core Web Vitals ----------------
   router.get("/cwv", (c) => c.json({ cwv: store.listCwv(), providers: providerStatus(providers, store) }));
   router.post("/pagespeed/run", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const path = String(body.path ?? "/").startsWith("/") ? String(body.path ?? "/") : "/";
     const url = providers.siteUrl.replace(/\/+$/, "") + path;
     const strategy = body.strategy === "desktop" ? "desktop" : "mobile";
@@ -982,7 +1026,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     }
   });
   router.post("/crux/run", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const formFactor = body.form_factor === "DESKTOP" ? "DESKTOP" : "PHONE";
     const target = body.path ? { url: providers.siteUrl.replace(/\/+$/, "") + String(body.path) } : { origin: new URL(providers.siteUrl).origin };
     try {
@@ -1020,28 +1065,38 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/bloat-watch/scan", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    const parsedMinScore = body.min_score != null ? Number(body.min_score) : NaN;
     const res = await scanBloatWatchSignals(store, {
-      custom_signals: Array.isArray(body.signals) ? body.signals : undefined,
+      custom_signals: Array.isArray(body.signals)
+        ? body.signals.filter(
+            (s: unknown): s is { title: string; summary?: string; source_name?: string; source_url?: string } =>
+              Boolean(s && typeof s === "object" && !Array.isArray(s) && typeof (s as any).title === "string" && (s as any).title.trim())
+          )
+        : undefined,
       fetch_live_feeds: Boolean(body.fetch_live_feeds),
-      min_score: body.min_score != null ? Number(body.min_score) : 7,
+      min_score: Number.isFinite(parsedMinScore) ? parsedMinScore : 7,
     });
     return c.json({ ok: true, ...res, posts: listBloatWatchPosts(store) });
   });
 
-  const handleMeasureBloatWatch = async (c: any) => {
-    const slug = c.req.param("slug");
-    const body = await c.req.json().catch(() => ({}));
+  const handleMeasureBloatWatch = async (c: Context) => {
+    const slug = c.req.param("slug") ?? "";
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    const optNum = (v: unknown) => (v != null && Number.isFinite(Number(v)) ? Number(v) : undefined);
+    const optS = (v: unknown) => (typeof v === "string" ? v : undefined);
     const updated = updateBloatWatchMeasurements(store, slug, {
-      before_gb: body.before_gb != null ? Number(body.before_gb) : undefined,
-      after_gb: body.after_gb != null ? Number(body.after_gb) : undefined,
-      reclaimed_gb: body.reclaimed_gb != null ? Number(body.reclaimed_gb) : undefined,
-      tested_os_build: body.tested_os_build,
-      app_version: body.app_version,
-      safe_verdict: body.safe_verdict,
-      vm_notes: body.vm_notes,
-      title: body.title,
-      summary: body.summary,
+      before_gb: optNum(body.before_gb),
+      after_gb: optNum(body.after_gb),
+      reclaimed_gb: optNum(body.reclaimed_gb),
+      tested_os_build: optS(body.tested_os_build),
+      app_version: optS(body.app_version),
+      safe_verdict: optS(body.safe_verdict),
+      vm_notes: optS(body.vm_notes),
+      title: optS(body.title),
+      summary: optS(body.summary),
     });
     if (!updated) return c.json({ error: "not_found" }, 404);
     return c.json({ ok: true, post: updated });
@@ -1051,7 +1106,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
 
   router.post("/bloat-watch/:slug/publish", async (c) => {
     const slug = c.req.param("slug");
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const res = await publishBloatWatchPost(store, slug, providers.siteUrl, body.ping_indexnow !== false);
     if (!res) return c.json({ error: "not_found" }, 404);
     return c.json({
@@ -1095,8 +1151,9 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   ]);
   const VALID_LISTING_TASK_STATUSES = new Set(["none", "open", "resolved"]);
 
-  const handleUpsertListing = async (c: any) => {
-    const body = await c.req.json().catch(() => ({}));
+  const handleUpsertListing = async (c: Context) => {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const platformId = String(body.platform_id ?? "").trim();
     const listingUrl = String(body.listing_url ?? "").trim();
     if (!platformId || !listingUrl) return c.json({ error: "platform_id_and_listing_url_required" }, 400);
@@ -1126,12 +1183,31 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   router.post("/listings", handleUpsertListing);
 
   router.post("/listings/check", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    let customHtmlByPlatform:
+      | Record<string, { html: string; httpStatus?: number; hasBacklink?: boolean; foundHref?: string }>
+      | undefined;
+    if (body.mock_html && typeof body.mock_html === "object" && !Array.isArray(body.mock_html)) {
+      const sanitized: Record<string, { html: string; httpStatus?: number; hasBacklink?: boolean; foundHref?: string }> = {};
+      for (const [k, v] of Object.entries(body.mock_html as Record<string, unknown>)) {
+        if (v && typeof v === "object" && !Array.isArray(v) && typeof (v as any).html === "string") {
+          const rec = v as Record<string, unknown>;
+          sanitized[k] = {
+            html: rec.html as string,
+            httpStatus: typeof rec.httpStatus === "number" && Number.isFinite(rec.httpStatus) ? rec.httpStatus : undefined,
+            hasBacklink: typeof rec.hasBacklink === "boolean" ? rec.hasBacklink : undefined,
+            foundHref: typeof rec.foundHref === "string" ? rec.foundHref : undefined,
+          };
+        }
+      }
+      if (Object.keys(sanitized).length > 0) customHtmlByPlatform = sanitized;
+    }
     const res = await checkDirectoryListings(store, {
       targetDomain: siteHost,
-      expectedVersion: body.expected_version ? String(body.expected_version) : undefined,
-      platformId: body.platform_id ? String(body.platform_id) : undefined,
-      customHtmlByPlatform: body.mock_html && typeof body.mock_html === "object" ? body.mock_html : undefined,
+      expectedVersion: typeof body.expected_version === "string" && body.expected_version.trim() ? body.expected_version : undefined,
+      platformId: typeof body.platform_id === "string" && body.platform_id.trim() ? body.platform_id : undefined,
+      customHtmlByPlatform,
     });
     return c.json({ ok: true, ...res });
   });
@@ -1151,10 +1227,11 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/telemetry-truth/ingest", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const res = ingestScanCompletedTelemetry(store, {
       platform: typeof body.platform === "string" ? body.platform : "windows",
-      ruleBytes: body.rule_bytes && typeof body.rule_bytes === "object" ? body.rule_bytes : null,
+      ruleBytes: body.rule_bytes && typeof body.rule_bytes === "object" && !Array.isArray(body.rule_bytes) ? body.rule_bytes : null,
       samples: Array.isArray(body.samples) ? body.samples : null,
     });
     return c.json({
@@ -1208,7 +1285,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/competitor-organic-gap", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const res = await harvestCompetitorOrganicPages(store, providers, {
       competitors: Array.isArray(body.competitors) ? body.competitors.map(String) : undefined,
       crawl_sitemaps: Boolean(body.crawl_sitemaps),
@@ -1219,7 +1297,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/competitor-organic-teardown", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const url = String(body.url ?? "").trim();
     if (!url) return c.json({ error: "url_required" }, 400);
     try {
@@ -1280,45 +1359,51 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/strategy-ledger", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
-    if (body.entry && typeof body.entry === "object") {
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    if (body.entry && typeof body.entry === "object" && !Array.isArray(body.entry)) {
       const e = body.entry;
+      const nonEmptyStr = (v: unknown, def: string) => (typeof v === "string" && v.trim() ? v.trim() : def);
+      const optStr = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+      const numOr = (v: unknown, def: number) => (v !== undefined && v !== null && Number.isFinite(Number(v)) ? Number(v) : def);
+      const optNum = (v: unknown) => (v !== undefined && v !== null && Number.isFinite(Number(v)) ? Number(v) : undefined);
+      const slug = nonEmptyStr(e.slug, "custom-target");
       store.upsertStrategyForecastLedger({
-        slug: String(e.slug || "custom-target"),
-        target_path: String(e.target_path || `/clean/app/${e.slug || "custom-target"}`),
-        primary_keyword: String(e.primary_keyword || e.slug || "windows 11 cleaner"),
-        cluster: String(e.cluster || "app"),
-        action_type: String(e.action_type || "create_pseo_app"),
-        status: e.status || "forecasted",
-        source_competitor_domain: e.source_competitor_domain ? String(e.source_competitor_domain) : null,
-        source_competitor_url: e.source_competitor_url ? String(e.source_competitor_url) : null,
+        slug,
+        target_path: nonEmptyStr(e.target_path, `/clean/app/${slug}`),
+        primary_keyword: nonEmptyStr(e.primary_keyword, typeof e.slug === "string" && e.slug.trim() ? e.slug.trim() : "windows 11 cleaner"),
+        cluster: nonEmptyStr(e.cluster, "app"),
+        action_type: nonEmptyStr(e.action_type, "create_pseo_app"),
+        status: nonEmptyStr(e.status, "forecasted") as any,
+        source_competitor_domain: optStr(e.source_competitor_domain) ?? null,
+        source_competitor_url: optStr(e.source_competitor_url) ?? null,
         replicated_patterns: Array.isArray(e.replicated_patterns) ? e.replicated_patterns.map(String) : [],
-        transactional_tier: String(e.transactional_tier || "BOFU_Tool_Intent"),
+        transactional_tier: nonEmptyStr(e.transactional_tier, "BOFU_Tool_Intent"),
         buyer_stage: e.buyer_stage === "MOFU" || e.buyer_stage === "TOFU" ? e.buyer_stage : "BOFU",
         difficulty_tier:
           e.difficulty_tier === "very_easy" || e.difficulty_tier === "moderate" || e.difficulty_tier === "hard"
             ? e.difficulty_tier
             : "easy",
-        forecast_opportunity_score: Number(e.forecast_opportunity_score ?? 85),
-        forecast_demand_score: Number(e.forecast_demand_score ?? 75),
-        forecast_low_comp_score: Number(e.forecast_low_comp_score ?? 82),
-        forecast_kd: Number(e.forecast_kd ?? 22),
-        forecast_est_days_to_top10: Number(e.forecast_est_days_to_top10 ?? 21),
-        forecast_est_days_to_top3: Number(e.forecast_est_days_to_top3 ?? 42),
-        forecast_monthly_volume: Number(e.forecast_monthly_volume ?? 650),
-        forecast_monthly_clicks: Number(e.forecast_monthly_clicks ?? 48),
-        forecast_target_position: Number(e.forecast_target_position ?? 3.5),
-        forecast_transactional_score: Number(e.forecast_transactional_score ?? 1.38),
-        forecast_cvr_pct: Number(e.forecast_cvr_pct ?? 4.1),
-        forecast_monthly_downloads: Number(e.forecast_monthly_downloads ?? 2.0),
-        forecast_monthly_conversions: Number(e.forecast_monthly_conversions ?? 0.3),
-        actual_impressions_28d: e.actual_impressions_28d !== undefined ? Number(e.actual_impressions_28d) : undefined,
-        actual_clicks_28d: e.actual_clicks_28d !== undefined ? Number(e.actual_clicks_28d) : undefined,
-        actual_ctr_28d: e.actual_ctr_28d !== undefined ? Number(e.actual_ctr_28d) : undefined,
-        actual_avg_position: e.actual_avg_position !== undefined ? Number(e.actual_avg_position) : undefined,
-        outcome_verdict: e.outcome_verdict || e.variance_status || undefined,
-        published_at: typeof e.published_at === "number" ? e.published_at : null,
-        notes: e.notes ? String(e.notes) : null,
+        forecast_opportunity_score: numOr(e.forecast_opportunity_score, 85),
+        forecast_demand_score: numOr(e.forecast_demand_score, 75),
+        forecast_low_comp_score: numOr(e.forecast_low_comp_score, 82),
+        forecast_kd: numOr(e.forecast_kd, 22),
+        forecast_est_days_to_top10: numOr(e.forecast_est_days_to_top10, 21),
+        forecast_est_days_to_top3: numOr(e.forecast_est_days_to_top3, 42),
+        forecast_monthly_volume: numOr(e.forecast_monthly_volume, 650),
+        forecast_monthly_clicks: numOr(e.forecast_monthly_clicks, 48),
+        forecast_target_position: numOr(e.forecast_target_position, 3.5),
+        forecast_transactional_score: numOr(e.forecast_transactional_score, 1.38),
+        forecast_cvr_pct: numOr(e.forecast_cvr_pct, 4.1),
+        forecast_monthly_downloads: numOr(e.forecast_monthly_downloads, 2.0),
+        forecast_monthly_conversions: numOr(e.forecast_monthly_conversions, 0.3),
+        actual_impressions_28d: optNum(e.actual_impressions_28d),
+        actual_clicks_28d: optNum(e.actual_clicks_28d),
+        actual_ctr_28d: optNum(e.actual_ctr_28d),
+        actual_avg_position: optNum(e.actual_avg_position),
+        outcome_verdict: (optStr(e.outcome_verdict) ?? optStr(e.variance_status)) as any,
+        published_at: typeof e.published_at === "number" && Number.isFinite(e.published_at) ? e.published_at : null,
+        notes: optStr(e.notes) ?? null,
       });
     }
 
@@ -1347,13 +1432,19 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/strategy-ledger/reconcile", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const gscSeed = loadVerifiedGscSeedRows();
     const calibration = store.reconcileStrategyLedgerActualsAndCalibrate({
       seedGscRows: gscSeed,
       recalibrate: body.recalibrate !== false,
-      actuals_override: Array.isArray(body.actuals_override) ? body.actuals_override : undefined,
-      paidKeywordCvrByTier: body.paid_keyword_cvr_by_tier || undefined,
+      actuals_override: Array.isArray(body.actuals_override)
+        ? body.actuals_override.filter((o: unknown): o is any => Boolean(o && typeof o === "object" && !Array.isArray(o)))
+        : undefined,
+      paidKeywordCvrByTier:
+        body.paid_keyword_cvr_by_tier && typeof body.paid_keyword_cvr_by_tier === "object" && !Array.isArray(body.paid_keyword_cvr_by_tier)
+          ? body.paid_keyword_cvr_by_tier
+          : undefined,
     });
     if (body.persist_json !== false) {
       store.exportStrategyLedgerToJsonFile();
@@ -1368,7 +1459,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/forecast-keyword", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const keyword = String(body.keyword ?? "").trim().toLowerCase();
     if (!keyword || keyword.length < 3) return c.json({ error: "keyword_required" }, 400);
     const compDomain = body.competitor_domain ? String(body.competitor_domain).trim().toLowerCase() : null;
@@ -1432,7 +1524,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
 
   // ---------------- A18: Self-Healing Underperformer Content Refresher ----------------
   router.post("/underperformer-refresh", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const res = await runUnderperformerAutoRefresh(store, {
       max_pages: typeof body.max_pages === "number" ? body.max_pages : 8,
       force: Boolean(body.force),
@@ -1442,22 +1535,25 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/strategy-ledger/baseline", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
-    const slug = String(body.slug ?? "").trim().toLowerCase();
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
+    const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     if (!slug) return c.json({ error: "slug_required" }, 400);
+    const optNum = (v: unknown) => (v !== undefined && v !== null && Number.isFinite(Number(v)) ? Number(v) : undefined);
+    const optS = (v: unknown) => (typeof v === "string" && v.trim() ? v : undefined);
     const snapshot = store.captureStrategyBaselineSnapshot({
       slug,
-      target_path: body.target_path ? String(body.target_path) : undefined,
-      primary_keyword: body.primary_keyword ? String(body.primary_keyword) : undefined,
-      optimization_type: String(body.optimization_type || "manual_optimization"),
+      target_path: optS(body.target_path),
+      primary_keyword: optS(body.primary_keyword),
+      optimization_type: optS(body.optimization_type) || "manual_optimization",
       force_refresh_baseline: Boolean(body.force_refresh_baseline || body.overwrite_baseline),
       overwrite_baseline: Boolean(body.overwrite_baseline || body.force_refresh_baseline),
-      pre_impressions_28d: body.pre_impressions_28d !== undefined ? Number(body.pre_impressions_28d) : undefined,
-      pre_clicks_28d: body.pre_clicks_28d !== undefined ? Number(body.pre_clicks_28d) : undefined,
-      pre_ctr_28d: body.pre_ctr_28d !== undefined ? Number(body.pre_ctr_28d) : undefined,
-      pre_avg_position: body.pre_avg_position !== undefined ? Number(body.pre_avg_position) : undefined,
-      pre_downloads_28d: body.pre_downloads_28d !== undefined ? Number(body.pre_downloads_28d) : undefined,
-      notes: body.notes ? String(body.notes) : undefined,
+      pre_impressions_28d: optNum(body.pre_impressions_28d),
+      pre_clicks_28d: optNum(body.pre_clicks_28d),
+      pre_ctr_28d: optNum(body.pre_ctr_28d),
+      pre_avg_position: optNum(body.pre_avg_position),
+      pre_downloads_28d: optNum(body.pre_downloads_28d),
+      notes: optS(body.notes),
     });
     return c.json({ ok: true, snapshot, entry: snapshot });
   });
@@ -1472,7 +1568,8 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/product-advisor/generate", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
+    if (!body) return c.json(INVALID_PAYLOAD_BODY, 400);
     const report = generateWeeklyContentToProductReport(store, {
       persist: body.persist !== false,
     });
@@ -1531,11 +1628,10 @@ export function createSeoRouter(deps: SeoRouterDeps) {
   });
 
   router.post("/changelog", async (c) => {
-    const rawBody = await c.req.json().catch(() => ({}));
-    if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
-      return c.json({ ok: false, error: "invalid_payload", message: "Request body must be a non-null JSON object" }, 400);
+    const body = await readJsonObject(c, true);
+    if (!body) {
+      return c.json(INVALID_PAYLOAD_BODY, 400);
     }
-    const body = rawBody;
 
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const description = typeof body.description === "string" ? body.description.trim() : "";
@@ -1553,8 +1649,13 @@ export function createSeoRouter(deps: SeoRouterDeps) {
     const diffOrDetails = typeof body.diff_or_details === "string" ? body.diff_or_details : "";
 
     const entry = store.addChangelogEntry({
-      project_id: body.project_id || body.projectId || "cleaner",
-      date: body.date,
+      project_id:
+        typeof body.project_id === "string" && body.project_id.trim()
+          ? body.project_id
+          : typeof body.projectId === "string" && body.projectId.trim()
+          ? body.projectId
+          : "cleaner",
+      date: typeof body.date === "string" ? body.date : undefined,
       category,
       title,
       description,
@@ -1562,10 +1663,14 @@ export function createSeoRouter(deps: SeoRouterDeps) {
       impact_area: impactArea,
       author,
       diff_or_details: diffOrDetails,
-      status: body.status || "completed",
-      target_urls: body.target_urls,
-      metadata: body.metadata,
-      metadata_json: body.metadata_json,
+      status: typeof body.status === "string" && body.status.trim() ? (body.status as any) : "completed",
+      target_urls: Array.isArray(body.target_urls)
+        ? body.target_urls.map(String)
+        : typeof body.target_urls === "string"
+        ? body.target_urls
+        : undefined,
+      metadata: body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata) ? body.metadata : undefined,
+      metadata_json: typeof body.metadata_json === "string" ? body.metadata_json : undefined,
     });
 
     // Non-blocking sync to central CRM hub

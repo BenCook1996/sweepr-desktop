@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="color-scheme" content="light">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enterprise Multi-Seat Admin Console | SWEEPR Cleaner</title>
+  <meta name="description" content="Manage SWEEPR Cleaner multi-seat team licenses (team_10, team_25, team_100), enrolled endpoints, MDM tokens, and ADMX / .mobileconfig policy exports.">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="canonical" href="https://sweeprcleaner.com/enterprise">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261031b">
+  <link rel="stylesheet" href="/vendor/tailwind.min.css">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="bg-gray-50 text-gray-800 min-h-screen">
+  <header class="bg-white border-b border-gray-200 py-4 px-4 sm:px-6 flex justify-between items-center gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="/" class="flex items-center gap-2.5 text-gray-900 no-underline">
+        <div class="logo-box text-sm w-8 h-8">S</div>
+        <div class="min-w-0">
+          <h1 class="font-bold text-base sm:text-lg truncate m-0 leading-tight">SWEEPR Enterprise Console</h1>
+          <p class="text-xs text-gray-500 m-0 hidden sm:block">Multi-Seat Fleet Licensing &amp; MDM Policy Administration</p>
+        </div>
+      </a>
+    </div>
+    <div class="flex items-center gap-3">
+      <a href="/dashboard" class="text-xs sm:text-sm font-medium text-emerald-700 hover:text-emerald-900">Customer Portal</a>
+      <button type="button" id="orgLogoutBtn" class="hidden text-xs sm:text-sm font-semibold text-gray-600 hover:text-gray-900 px-3 py-1.5 rounded-lg border border-gray-200 bg-white cursor-pointer">
+        Sign Out
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto p-4 sm:p-6 mt-4 sm:mt-6 space-y-6">
+    <div id="loadingBanner" class="text-center py-10 text-sm text-gray-500">Checking enterprise session...</div>
+
+    <!-- Sign-in View -->
+    <section id="loginView" class="hidden max-w-xl mx-auto bg-white rounded-2xl border border-gray-200 shadow-sm p-6 sm:p-8 space-y-5">
+      <div>
+        <span class="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 mb-2">
+          B2B Multi-Seat Console
+        </span>
+        <h2 class="text-xl sm:text-2xl font-bold text-gray-900 m-0">Sign in to Enterprise Admin Console</h2>
+        <p class="text-sm text-gray-600 mt-1.5 leading-relaxed">
+          Manage <strong>team_10</strong> (10 seats), <strong>team_25</strong> (25 seats), and <strong>team_100</strong> (100 seats) fleet deployments, seat revocation, Windows ADMX/ADML templates, and macOS <code>.mobileconfig</code> profiles.
+        </p>
+      </div>
+
+      <form id="orgLoginForm" class="space-y-4">
+        <div>
+          <label for="orgAdminKeyInput" class="block text-xs font-bold uppercase tracking-wide text-gray-600 mb-1.5">
+            Organization Admin Key
+          </label>
+          <input
+            id="orgAdminKeyInput"
+            type="password"
+            autocomplete="off"
+            placeholder="org_adm_..."
+            required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+          />
+        </div>
+        <div id="orgLoginError" class="hidden p-3 rounded-xl text-xs font-semibold bg-red-50 border border-red-200 text-red-700"></div>
+        <button
+          type="submit"
+          id="orgLoginSubmit"
+          class="w-full py-2.5 px-4 rounded-xl font-bold text-sm text-white bg-emerald-700 hover:bg-emerald-800 transition-colors cursor-pointer"
+        >
+          Sign In with Org Admin Key
+        </button>
+      </form>
+
+      <div class="pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-gray-600">
+        <span>Purchased a Team plan via email? Sign in as account owner:</span>
+        <a href="/login?next=/enterprise" class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg font-semibold bg-gray-100 hover:bg-gray-200 text-gray-800 no-underline">
+          Owner Portal Sign-In &rarr;
+        </a>
+      </div>
+    </section>
+
+    <!-- Authenticated Console View -->
+    <div id="consoleView" class="hidden space-y-6">
+      <div id="consoleNotice" class="hidden p-3.5 rounded-xl text-xs font-semibold"></div>
+
+      <!-- Org Overview & Seat Quota Bar -->
+      <section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="orgPlanBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800">TEAM_10</span>
+              <span id="orgStatusBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-gray-100 text-gray-700">ACTIVE</span>
+            </div>
+            <h2 id="orgTitle" class="text-xl sm:text-2xl font-bold text-gray-900 mt-2 mb-0.5">Enterprise Organization</h2>
+            <p id="orgDomainMeta" class="text-xs text-gray-500 m-0"></p>
+          </div>
+          <div class="sm:text-right">
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-500">Seat Utilization</div>
+            <div id="seatQuotaText" class="text-2xl font-black text-gray-900 tabular-nums">0 / 10 seats</div>
+          </div>
+        </div>
+
+        <div class="w-full bg-gray-100 rounded-full h-3 overflow-hidden border border-gray-200">
+          <div id="seatQuotaBar" class="bg-emerald-600 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <form id="orgSettingsForm" class="pt-4 border-t border-gray-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-end">
+          <div>
+            <label for="orgNameInput" class="block text-xs font-semibold text-gray-600 mb-1">Organization Name</label>
+            <input id="orgNameInput" type="text" maxlength="120" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+          </div>
+          <div>
+            <label for="orgDomainInput" class="block text-xs font-semibold text-gray-600 mb-1">Verified Domain</label>
+            <input id="orgDomainInput" type="text" maxlength="120" placeholder="corp.example.com" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+          </div>
+          <div>
+            <label for="quarantineBudgetInput" class="block text-xs font-semibold text-gray-600 mb-1">Undo Quarantine Cap (GB)</label>
+            <input id="quarantineBudgetInput" type="number" min="0" max="10" class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm" />
+          </div>
+          <label class="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+            <input id="telemetryLockedInput" type="checkbox" class="rounded border-gray-300" />
+            <span>Lock Zero-Telemetry (<code>DisableTelemetry=1</code>)</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+            <input id="updatesDisabledInput" type="checkbox" class="rounded border-gray-300" />
+            <span>Disable Self-Updates (<code>DisableUpdates=1</code>)</span>
+          </label>
+          <div class="flex items-center justify-between gap-3">
+            <label class="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer">
+              <input id="scheduledDisabledInput" type="checkbox" class="rounded border-gray-300" />
+              <span>Disable Scheduled Clean</span>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 cursor-pointer shrink-0">
+              Save Policy
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Seat & Device Roster -->
+      <section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-gray-900 m-0">Assigned Seats &amp; Enrolled Endpoints</h3>
+            <p class="text-xs text-gray-500 mt-0.5 mb-0">Revoking an endpoint immediately frees its seat for a replacement machine.</p>
+          </div>
+          <a id="exportCsvLink" href="/v1/org/export/csv" class="inline-flex items-center justify-center px-3.5 py-2 rounded-lg text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-800 no-underline border border-gray-200">
+            Download CSV Roster
+          </a>
+        </div>
+
+        <form id="assignSeatForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+          <input id="assignEmailInput" type="email" placeholder="user@corp.com (optional)" class="px-3 py-2 rounded-lg border border-gray-300 text-xs bg-white" />
+          <input id="assignLabelInput" type="text" maxlength="80" placeholder="Seat label (e.g. Eng-Laptop-04)" class="px-3 py-2 rounded-lg border border-gray-300 text-xs bg-white" />
+          <input id="assignDeviceIdInput" type="text" maxlength="128" placeholder="Device ID (auto if blank)" class="px-3 py-2 rounded-lg border border-gray-300 text-xs font-mono bg-white" />
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 cursor-pointer">
+            + Assign / Reserve Seat
+          </button>
+        </form>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-gray-200 text-gray-500 uppercase tracking-wider">
+                <th class="py-2.5 pr-3">Seat / Device</th>
+                <th class="py-2.5 pr-3">Assigned User</th>
+                <th class="py-2.5 pr-3">Platform</th>
+                <th class="py-2.5 pr-3">Last Seen</th>
+                <th class="py-2.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="devicesTableBody" class="divide-y divide-gray-100"></tbody>
+          </table>
+          <p id="noDevicesMsg" class="hidden text-xs text-gray-500 py-4 text-center">No endpoints enrolled yet. Generate an MDM token below or assign a seat above.</p>
+        </div>
+      </section>
+
+      <!-- MDM Provisioning & Policy Export -->
+      <section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-7 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-gray-900 m-0">MDM Fleet Provisioning &amp; Policy Downloads</h3>
+            <p class="text-xs text-gray-500 mt-0.5 mb-0">Generate multi-use <code>ptk_org_...</code> tokens for Microsoft Intune, AD Group Policy (ADMX/ADML), Jamf Pro, and Kandji.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a id="dlAdmxLink" href="/v1/org/export/mdm?format=admx" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 no-underline">SWEEPRCleaner.admx</a>
+            <a id="dlAdmlLink" href="/v1/org/export/mdm?format=adml" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 no-underline">SWEEPRCleaner.adml</a>
+            <a id="dlMobileconfigLink" href="/v1/org/export/mdm?format=mobileconfig" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 no-underline">.mobileconfig (macOS)</a>
+            <a id="dlBundleLink" href="/v1/org/export/mdm?format=bundle" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-gray-100 text-gray-800 border border-gray-200 hover:bg-gray-200 no-underline">JSON Bundle</a>
+          </div>
+        </div>
+
+        <form id="createMdmTokenForm" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
+          <input id="mdmLabelInput" type="text" maxlength="80" placeholder="Policy label (e.g. Intune Win11 Fleet)" class="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-300 text-xs bg-white" />
+          <input id="mdmTtlInput" type="number" min="1" max="3650" placeholder="TTL days (optional)" class="px-3 py-2 rounded-lg border border-gray-300 text-xs bg-white" />
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 cursor-pointer">
+            + Generate ptk_org_ Token
+          </button>
+        </form>
+
+        <div id="newMdmTokenBox" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+          <div class="text-xs font-bold text-amber-900">Copy this MDM Activation Token now (plaintext is shown once):</div>
+          <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <code id="newMdmTokenValue" class="flex-1 px-3 py-2 bg-white rounded-lg border border-amber-300 text-xs font-mono break-all"></code>
+            <button type="button" id="copyNewMdmTokenBtn" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-amber-700 text-white hover:bg-amber-800 cursor-pointer">Copy Token</button>
+          </div>
+        </div>
+
+        <div id="mdmTokensList" class="space-y-2 text-xs"></div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div class="bg-gray-900 text-gray-100 rounded-xl p-4 space-y-2">
+            <div class="text-xs font-bold text-emerald-400">Windows GPO / Intune Registry Snippet (HKLM)</div>
+            <pre id="winSnippet" class="text-[11px] font-mono overflow-x-auto m-0 whitespace-pre-wrap"></pre>
+          </div>
+          <div class="bg-gray-900 text-gray-100 rounded-xl p-4 space-y-2">
+            <div class="text-xs font-bold text-emerald-400">Headless CLI &amp; Jamf/Kandji Snippet</div>
+            <pre id="cliSnippet" class="text-[11px] font-mono overflow-x-auto m-0 whitespace-pre-wrap"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Org Admin Keys -->
+      <section class="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-7 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-gray-900 m-0">Org Admin Keys (<code>org_adm_...</code>)</h3>
+            <p class="text-xs text-gray-500 mt-0.5 mb-0">Rotate or revoke delegated IT administrator keys without sharing your billing account.</p>
+          </div>
+          <form id="createAdminKeyForm" class="flex gap-2">
+            <input id="adminKeyLabelInput" type="text" maxlength="80" placeholder="Key label (e.g. IT Helpdesk)" class="px-3 py-1.5 rounded-lg border border-gray-300 text-xs" />
+            <button type="submit" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-gray-800 hover:bg-gray-900 cursor-pointer">
+              + Mint Admin Key
+            </button>
+          </form>
+        </div>
+
+        <div id="newAdminKeyBox" class="hidden p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+          <div class="text-xs font-bold text-emerald-900">New Org Admin Key (copy now; stored as SHA-256 hash only):</div>
+          <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+            <code id="newAdminKeyValue" class="flex-1 px-3 py-2 bg-white rounded-lg border border-emerald-300 text-xs font-mono break-all"></code>
+            <button type="button" id="copyNewAdminKeyBtn" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer">Copy Key</button>
+          </div>
+        </div>
+
+        <div id="adminKeysList" class="space-y-2 text-xs"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      var sessionMdmToken = '';
+      var loadingBanner = document.getElementById('loadingBanner');
+      var loginView = document.getElementById('loginView');
+      var consoleView = document.getElementById('consoleView');
+      var logoutBtn = document.getElementById('orgLogoutBtn');
+      var noticeEl = document.getElementById('consoleNotice');
+
+      function showNotice(msg, isOk) {
+        if (!noticeEl) return;
+        noticeEl.textContent = msg;
+        noticeEl.className = 'p-3.5 rounded-xl text-xs font-semibold ' + (isOk
+          ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+          : 'bg-red-50 border border-red-200 text-red-700');
+        noticeEl.classList.remove('hidden');
+      }
+
+      function fmtDate(sec) {
+        if (!sec) return '—';
+        try { return new Date(sec * 1000).toLocaleString(); } catch (e) { return '—'; }
+      }
+
+      function updateSnippets() {
+        var tok = sessionMdmToken || 'ptk_org_REPLACE_WITH_PORTAL_TOKEN';
+        var winEl = document.getElementById('winSnippet');
+        var cliEl = document.getElementById('cliSnippet');
+        if (winEl) {
+          winEl.textContent =
+            '$p = "HKLM:\\SOFTWARE\\Policies\\SWEEPRCleaner"\n' +
+            'New-Item -Path $p -Force | Out-Null\n' +
+            'New-ItemProperty -Path $p -Name "ActivationToken" -Value "' + tok + '" -PropertyType String -Force | Out-Null\n' +
+            'New-ItemProperty -Path $p -Name "DisableTelemetry" -Value 1 -PropertyType DWord -Force | Out-Null';
+        }
+        if (cliEl) {
+          cliEl.textContent =
+            '# Silent MSI + Headless Token Activation\n' +
+            'msiexec.exe /i "Sweepr_Setup.msi" /qn /norestart\n' +
+            '"%ProgramFiles%\\SWEEPRCleaner\\sweepr.exe" --activate-token ' + tok;
+        }
+        var q = sessionMdmToken ? '&token=' + encodeURIComponent(sessionMdmToken) : '';
+        document.getElementById('dlAdmxLink').href = '/v1/org/export/mdm?format=admx' + q;
+        document.getElementById('dlAdmlLink').href = '/v1/org/export/mdm?format=adml' + q;
+        document.getElementById('dlMobileconfigLink').href = '/v1/org/export/mdm?format=mobileconfig' + q;
+        document.getElementById('dlBundleLink').href = '/v1/org/export/mdm?format=bundle' + q;
+      }
+
+      function renderConsole(data) {
+        var org = data.organization || {};
+        var billing = data.billing || {};
+        var used = Number(data.seats_used || 0);
+        var max = Math.max(1, Number(data.seats_max || org.seat_limit || 10));
+        var pct = Math.min(100, Math.round((used / max) * 100));
+
+        document.getElementById('orgPlanBadge').textContent = String(org.plan || 'team_10').toUpperCase();
+        document.getElementById('orgStatusBadge').textContent = String(billing.status || 'active').toUpperCase();
+        document.getElementById('orgTitle').textContent = org.name || 'Enterprise Organization';
+        document.getElementById('orgDomainMeta').textContent =
+          (org.domain ? 'Domain: ' + org.domain + ' · ' : '') + 'Org ID: ' + (org.id || '');
+        document.getElementById('seatQuotaText').textContent = used + ' / ' + max + ' seats';
+        document.getElementById('seatQuotaBar').style.width = pct + '%';
+
+        document.getElementById('orgNameInput').value = org.name || '';
+        document.getElementById('orgDomainInput').value = org.domain || '';
+        document.getElementById('quarantineBudgetInput').value = String(org.quarantine_budget_gb != null ? org.quarantine_budget_gb : 5);
+        document.getElementById('telemetryLockedInput').checked = Boolean(org.telemetry_locked_off);
+        document.getElementById('updatesDisabledInput').checked = Boolean(org.updates_disabled);
+        document.getElementById('scheduledDisabledInput').checked = Boolean(org.scheduled_clean_disabled);
+
+        var tbody = document.getElementById('devicesTableBody');
+        var noDev = document.getElementById('noDevicesMsg');
+        tbody.replaceChildren();
+        var devices = Array.isArray(data.devices) ? data.devices : [];
+        if (devices.length === 0) {
+          noDev.classList.remove('hidden');
+        } else {
+          noDev.classList.add('hidden');
+          devices.forEach(function (d) {
+            var tr = document.createElement('tr');
+            var td1 = document.createElement('td');
+            td1.className = 'py-2.5 pr-3';
+            var titleDiv = document.createElement('div');
+            titleDiv.className = 'font-semibold text-gray-900';
+            titleDiv.textContent = d.seat_label || d.device_name || d.id;
+            var idDiv = document.createElement('div');
+            idDiv.className = 'font-mono text-[11px] text-gray-500';
+            idDiv.textContent = d.id;
+            td1.appendChild(titleDiv);
+            td1.appendChild(idDiv);
+
+            var td2 = document.createElement('td');
+            td2.className = 'py-2.5 pr-3 text-gray-700';
+            td2.textContent = d.assigned_email || 'Unassigned';
+
+            var td3 = document.createElement('td');
+            td3.className = 'py-2.5 pr-3 text-gray-600 uppercase';
+            td3.textContent = d.platform || d.type || 'pc';
+
+            var td4 = document.createElement('td');
+            td4.className = 'py-2.5 pr-3 text-gray-500';
+            td4.textContent = fmtDate(d.last_seen);
+
+            var td5 = document.createElement('td');
+            td5.className = 'py-2.5 text-right';
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-2.5 py-1 rounded-lg font-bold text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 cursor-pointer';
+            btn.textContent = 'Revoke Seat';
+            btn.onclick = function () { revokeDevice(d.id); };
+            td5.appendChild(btn);
+
+            tr.appendChild(td1);
+            tr.appendChild(td2);
+            tr.appendChild(td3);
+            tr.appendChild(td4);
+            tr.appendChild(td5);
+            tbody.appendChild(tr);
+          });
+        }
+
+        var mdmList = document.getElementById('mdmTokensList');
+        mdmList.replaceChildren();
+        (data.mdm_tokens || []).forEach(function (t) {
+          var row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-200 bg-gray-50';
+          var left = document.createElement('div');
+          var lbl = document.createElement('div');
+          lbl.className = 'font-bold text-gray-900';
+          lbl.textContent = t.label + ' (' + t.token_prefix + '...)';
+          var meta = document.createElement('div');
+          meta.className = 'text-gray-500';
+          meta.textContent = 'Uses: ' + t.uses_count + (t.max_uses ? ' / ' + t.max_uses : '') + (t.revoked ? ' · REVOKED' : ' · ACTIVE');
+          left.appendChild(lbl);
+          left.appendChild(meta);
+          row.appendChild(left);
+          if (!t.revoked) {
+            var revBtn = document.createElement('button');
+            revBtn.type = 'button';
+            revBtn.className = 'px-2.5 py-1 rounded-lg font-bold text-red-700 bg-white border border-red-200 hover:bg-red-50 cursor-pointer';
+            revBtn.textContent = 'Revoke';
+            revBtn.onclick = function () { revokeMdmToken(t.id); };
+            row.appendChild(revBtn);
+          }
+          mdmList.appendChild(row);
+        });
+
+        var keysList = document.getElementById('adminKeysList');
+        keysList.replaceChildren();
+        (data.admin_keys || []).forEach(function (k) {
+          var row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-3 p-3 rounded-xl border border-gray-200 bg-gray-50';
+          var left = document.createElement('div');
+          var lbl = document.createElement('div');
+          lbl.className = 'font-bold text-gray-900';
+          lbl.textContent = k.label + ' (' + k.token_prefix + '...)';
+          var meta = document.createElement('div');
+          meta.className = 'text-gray-500';
+          meta.textContent = (k.revoked ? 'REVOKED' : 'ACTIVE') + ' · Created ' + fmtDate(k.created_at);
+          left.appendChild(lbl);
+          left.appendChild(meta);
+          row.appendChild(left);
+          if (!k.revoked) {
+            var revBtn = document.createElement('button');
+            revBtn.type = 'button';
+            revBtn.className = 'px-2.5 py-1 rounded-lg font-bold text-red-700 bg-white border border-red-200 hover:bg-red-50 cursor-pointer';
+            revBtn.textContent = 'Revoke Key';
+            revBtn.onclick = function () { revokeAdminKey(k.id); };
+            row.appendChild(revBtn);
+          }
+          keysList.appendChild(row);
+        });
+
+        updateSnippets();
+      }
+
+      async function loadSummary() {
+        try {
+          var res = await fetch('/v1/org/summary');
+          loadingBanner.classList.add('hidden');
+          if (res.ok) {
+            var data = await res.json();
+            loginView.classList.add('hidden');
+            consoleView.classList.remove('hidden');
+            logoutBtn.classList.remove('hidden');
+            renderConsole(data);
+            return;
+          }
+          consoleView.classList.add('hidden');
+          logoutBtn.classList.add('hidden');
+          loginView.classList.remove('hidden');
+        } catch (e) {
+          loadingBanner.classList.add('hidden');
+          loginView.classList.remove('hidden');
+        }
+      }
+
+      async function revokeDevice(deviceId) {
+        var res = await fetch('/v1/org/seats/' + encodeURIComponent(deviceId), { method: 'DELETE' });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok) {
+          showNotice('Seat revoked and freed for replacement enrollment.', true);
+          await loadSummary();
+        } else {
+          showNotice(data.error || 'Could not revoke device.', false);
+        }
+      }
+
+      async function revokeMdmToken(tokenId) {
+        var res = await fetch('/v1/org/mdm-tokens/' + encodeURIComponent(tokenId), { method: 'DELETE' });
+        if (res.ok) {
+          showNotice('MDM token revoked.', true);
+          await loadSummary();
+        }
+      }
+
+      async function revokeAdminKey(keyId) {
+        var res = await fetch('/v1/org/admin-keys/' + encodeURIComponent(keyId), { method: 'DELETE' });
+        if (res.ok) {
+          showNotice('Org Admin Key revoked.', true);
+          await loadSummary();
+        }
+      }
+
+      document.getElementById('orgLoginForm').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var errEl = document.getElementById('orgLoginError');
+        errEl.classList.add('hidden');
+        var token = document.getElementById('orgAdminKeyInput').value.trim();
+        var res = await fetch('/v1/org/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: token })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok && data.ok) {
+          document.getElementById('orgAdminKeyInput').value = '';
+          loginView.classList.add('hidden');
+          consoleView.classList.remove('hidden');
+          logoutBtn.classList.remove('hidden');
+          renderConsole(data);
+        } else {
+          errEl.textContent = data.error || 'Invalid or revoked Organization Admin Key.';
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      logoutBtn.addEventListener('click', async function () {
+        await fetch('/v1/org/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        sessionMdmToken = '';
+        await loadSummary();
+      });
+
+      document.getElementById('orgSettingsForm').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var res = await fetch('/v1/org/settings', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: document.getElementById('orgNameInput').value.trim(),
+            domain: document.getElementById('orgDomainInput').value.trim() || null,
+            quarantine_budget_gb: Number(document.getElementById('quarantineBudgetInput').value || 5),
+            telemetry_locked_off: document.getElementById('telemetryLockedInput').checked,
+            updates_disabled: document.getElementById('updatesDisabledInput').checked,
+            scheduled_clean_disabled: document.getElementById('scheduledDisabledInput').checked
+          })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok && data.ok) {
+          showNotice('Organization policy settings updated.', true);
+          renderConsole(data);
+        } else {
+          showNotice(data.error || 'Failed to update settings.', false);
+        }
+      });
+
+      document.getElementById('assignSeatForm').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var res = await fetch('/v1/org/seats/assign', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            assigned_email: document.getElementById('assignEmailInput').value.trim() || undefined,
+            seat_label: document.getElementById('assignLabelInput').value.trim() || undefined,
+            device_id: document.getElementById('assignDeviceIdInput').value.trim() || undefined
+          })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok && data.ok) {
+          document.getElementById('assignEmailInput').value = '';
+          document.getElementById('assignLabelInput').value = '';
+          document.getElementById('assignDeviceIdInput').value = '';
+          showNotice('Seat assigned.', true);
+          await loadSummary();
+        } else {
+          showNotice(data.error === 'device_limit' ? 'Seat quota reached. Revoke a seat first.' : (data.error || 'Seat assignment failed.'), false);
+        }
+      });
+
+      document.getElementById('createMdmTokenForm').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var ttlVal = document.getElementById('mdmTtlInput').value.trim();
+        var res = await fetch('/v1/org/mdm-tokens', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            label: document.getElementById('mdmLabelInput').value.trim() || 'Default Fleet Policy',
+            ttl_days: ttlVal ? Number(ttlVal) : null
+          })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok && data.token) {
+          sessionMdmToken = data.token;
+          document.getElementById('newMdmTokenValue').textContent = data.token;
+          document.getElementById('newMdmTokenBox').classList.remove('hidden');
+          document.getElementById('mdmLabelInput').value = '';
+          document.getElementById('mdmTtlInput').value = '';
+          await loadSummary();
+        } else {
+          showNotice(data.error || 'Could not generate MDM token.', false);
+        }
+      });
+
+      document.getElementById('copyNewMdmTokenBtn').addEventListener('click', function () {
+        var val = document.getElementById('newMdmTokenValue').textContent || '';
+        if (navigator.clipboard && val) navigator.clipboard.writeText(val);
+      });
+
+      document.getElementById('createAdminKeyForm').addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var res = await fetch('/v1/org/admin-keys', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            label: document.getElementById('adminKeyLabelInput').value.trim() || 'Rotated Admin Key'
+          })
+        });
+        var data = await res.json().catch(function () { return {}; });
+        if (res.ok && data.token) {
+          document.getElementById('newAdminKeyValue').textContent = data.token;
+          document.getElementById('newAdminKeyBox').classList.remove('hidden');
+          document.getElementById('adminKeyLabelInput').value = '';
+          await loadSummary();
+        }
+      });
+
+      document.getElementById('copyNewAdminKeyBtn').addEventListener('click', function () {
+        var val = document.getElementById('newAdminKeyValue').textContent || '';
+        if (navigator.clipboard && val) navigator.clipboard.writeText(val);
+      });
+
+      updateSnippets();
+      loadSummary();
+    })();
+  </script>
+</body>
+</html>

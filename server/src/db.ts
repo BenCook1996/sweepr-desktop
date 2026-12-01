@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { getMaxDevicesForPlan, isTeamPlanId, normalizePlanId } from "./pricing.js";
 
 export type EntStatus =
   | "trialing" | "active" | "past_due" | "canceled" | "unpaid"
@@ -148,9 +149,51 @@ export interface DeviceRecord {
   type: string;
   device_name?: string | null;
   platform?: string | null;
+  assigned_email?: string | null;
+  seat_label?: string | null;
+  assigned_at?: number | null;
   first_seen: number;
   last_seen: number;
   revoked: number;
+}
+
+export interface OrganizationRecord {
+  id: string;
+  owner_account_id: string;
+  name: string;
+  domain: string | null;
+  plan: string;
+  seat_limit: number;
+  telemetry_locked_off: number;
+  updates_disabled: number;
+  quarantine_budget_gb: number;
+  scheduled_clean_disabled: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface OrgAdminTokenRecord {
+  id: string;
+  org_id: string;
+  token_hash: string;
+  token_prefix: string;
+  label: string;
+  last_used_at: number | null;
+  revoked: number;
+  created_at: number;
+}
+
+export interface OrgMdmTokenRecord {
+  id: string;
+  org_id: string;
+  token_hash: string;
+  token_prefix: string;
+  label: string;
+  max_uses: number | null;
+  uses_count: number;
+  expires_at: number | null;
+  revoked: number;
+  created_at: number;
 }
 
 export interface CrmCustomerSummary {
@@ -415,6 +458,42 @@ export function openDb(path: string) {
     );
     CREATE INDEX IF NOT EXISTS idx_dl_recovery_email ON download_recovery_sessions(lower(email));
     CREATE INDEX IF NOT EXISTS idx_dl_recovery_outcome ON download_recovery_sessions(recovery_outcome, downloaded_at);
+    CREATE TABLE IF NOT EXISTS organizations (
+      id TEXT PRIMARY KEY,
+      owner_account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id),
+      name TEXT NOT NULL,
+      domain TEXT,
+      plan TEXT NOT NULL DEFAULT 'team_10',
+      seat_limit INTEGER NOT NULL DEFAULT 10,
+      telemetry_locked_off INTEGER NOT NULL DEFAULT 1,
+      updates_disabled INTEGER NOT NULL DEFAULT 1,
+      quarantine_budget_gb INTEGER NOT NULL DEFAULT 5,
+      scheduled_clean_disabled INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS org_admin_tokens (
+      id TEXT PRIMARY KEY,
+      org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      token_prefix TEXT NOT NULL,
+      label TEXT NOT NULL DEFAULT 'Primary Admin Key',
+      last_used_at INTEGER,
+      revoked INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS org_mdm_tokens (
+      id TEXT PRIMARY KEY,
+      org_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      token_prefix TEXT NOT NULL,
+      label TEXT NOT NULL DEFAULT 'Default Fleet Policy',
+      max_uses INTEGER,
+      uses_count INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER,
+      revoked INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
   `);
 
   ensureColumn(db, "download_recovery_sessions", "client_ip", "TEXT");
@@ -449,6 +528,9 @@ export function openDb(path: string) {
   ensureColumn(db, "devices", "token_hash", "TEXT");
   ensureColumn(db, "devices", "device_name", "TEXT");
   ensureColumn(db, "devices", "platform", "TEXT");
+  ensureColumn(db, "devices", "assigned_email", "TEXT");
+  ensureColumn(db, "devices", "seat_label", "TEXT");
+  ensureColumn(db, "devices", "assigned_at", "INTEGER");
   db.exec(`UPDATE devices SET refresh_token_hash = token_hash WHERE refresh_token_hash IS NULL AND token_hash IS NOT NULL`);
   ensureColumn(db, "entitlements", "addons", "TEXT NOT NULL DEFAULT '[]'");
   ensureColumn(db, "entitlements", "bonus_seconds", "INTEGER NOT NULL DEFAULT 0");
@@ -480,6 +562,8 @@ export function openDb(path: string) {
     CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_outreach_logs_status_reached ON outreach_logs(status, reached_out_at DESC);
     CREATE INDEX IF NOT EXISTS idx_email_actions_type_actioned ON email_automation_logs(action_type, actioned_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_org_admin_tokens_org ON org_admin_tokens(org_id, revoked);
+    CREATE INDEX IF NOT EXISTS idx_org_mdm_tokens_org ON org_mdm_tokens(org_id, revoked);
   `);
 
   // Periodic TTL cleanup for high-append tables (#63 Partitioning)
@@ -768,6 +852,14 @@ export class Repo {
     try {
       this.db.prepare("DELETE FROM qr_pairing_challenges WHERE approved_account_id = ?").run(accountId);
     } catch {}
+    try {
+      const org = this.db.prepare("SELECT id FROM organizations WHERE owner_account_id = ?").get(accountId) as { id: string } | undefined;
+      if (org) {
+        this.db.prepare("DELETE FROM org_mdm_tokens WHERE org_id = ?").run(org.id);
+        this.db.prepare("DELETE FROM org_admin_tokens WHERE org_id = ?").run(org.id);
+        this.db.prepare("DELETE FROM organizations WHERE id = ?").run(org.id);
+      }
+    } catch {}
     this.db.prepare("DELETE FROM analytics_events WHERE account_id = ?").run(accountId);
     this.db.prepare("DELETE FROM admin_notes WHERE account_id = ?").run(accountId);
     this.db.prepare("DELETE FROM activities WHERE account_id = ?").run(accountId);
@@ -783,15 +875,25 @@ export class Repo {
     const t = now();
     const existing = this.accountById(accountId);
     if (!existing) return;
-    const name = updates.name !== undefined ? updates.name : existing.name;
-    const email = updates.email !== undefined ? updates.email : existing.email;
-    const company = updates.company !== undefined ? updates.company : (existing.company ?? null);
-    const phone = updates.phone !== undefined ? updates.phone : (existing.phone ?? null);
-    const notes = updates.notes !== undefined ? updates.notes : existing.notes;
-    const country = updates.country !== undefined ? (updates.country ? updates.country.trim().toUpperCase().slice(0, 8) : null) : existing.country;
-    const lead_device = updates.lead_device !== undefined ? (updates.lead_device ? updates.lead_device.trim().slice(0, 64) : null) : existing.lead_device;
-    const health_score = updates.health_score !== undefined ? updates.health_score : existing.health_score;
-    const lifecycle_stage = updates.lifecycle_stage !== undefined ? updates.lifecycle_stage : existing.lifecycle_stage;
+    const name = typeof updates.name === "string" ? updates.name : existing.name;
+    const email = typeof updates.email === "string" ? updates.email : existing.email;
+    const company = updates.company === null ? null : typeof updates.company === "string" ? updates.company : (existing.company ?? null);
+    const phone = updates.phone === null ? null : typeof updates.phone === "string" ? updates.phone : (existing.phone ?? null);
+    const notes = typeof updates.notes === "string" ? updates.notes : existing.notes;
+    const country =
+      updates.country === null
+        ? null
+        : typeof updates.country === "string"
+        ? (updates.country.trim() ? updates.country.trim().toUpperCase().slice(0, 8) : null)
+        : existing.country;
+    const lead_device =
+      updates.lead_device === null
+        ? null
+        : typeof updates.lead_device === "string"
+        ? (updates.lead_device.trim() ? updates.lead_device.trim().slice(0, 64) : null)
+        : existing.lead_device;
+    const health_score = typeof updates.health_score === "number" && Number.isFinite(updates.health_score) ? updates.health_score : existing.health_score;
+    const lifecycle_stage = typeof updates.lifecycle_stage === "string" ? updates.lifecycle_stage : existing.lifecycle_stage;
 
     this.db.prepare(`
       UPDATE accounts
@@ -820,14 +922,16 @@ export class Repo {
     _maxMobile: number,
     meta?: { deviceName?: string | null; platform?: string | null }
   ): boolean {
-    const cleanName = meta?.deviceName ? String(meta.deviceName).trim().slice(0, 80) : null;
-    const cleanPlatform = meta?.platform ? String(meta.platform).trim().slice(0, 40) : null;
-    const existing = this.db.prepare("SELECT revoked, type FROM devices WHERE id = ? AND account_id = ?").get(deviceId, accountId) as { revoked: number; type: string } | undefined;
+    const safeDeviceId = String(deviceId ?? "").trim();
+    if (!safeDeviceId) return false;
+    const cleanName = typeof meta?.deviceName === "string" && meta.deviceName.trim() ? meta.deviceName.trim().slice(0, 80) : null;
+    const cleanPlatform = typeof meta?.platform === "string" && meta.platform.trim() ? meta.platform.trim().slice(0, 40) : null;
+    const existing = this.db.prepare("SELECT revoked, type FROM devices WHERE id = ? AND account_id = ?").get(safeDeviceId, accountId) as { revoked: number; type: string } | undefined;
     if (existing) {
       if (existing.revoked) return false;
       this.db
         .prepare("UPDATE devices SET last_seen = ?, type = ?, device_name = COALESCE(?, device_name), platform = COALESCE(?, platform) WHERE id = ? AND account_id = ?")
-        .run(now(), deviceType, cleanName, cleanPlatform, deviceId, accountId);
+        .run(now(), deviceType, cleanName, cleanPlatform, safeDeviceId, accountId);
       return true;
     }
     const { n } = this.db
@@ -837,22 +941,22 @@ export class Repo {
     if (n >= limit) return false;
     this.db
       .prepare("INSERT INTO devices (id, account_id, type, device_name, platform, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(deviceId, accountId, deviceType, cleanName, cleanPlatform, now(), now());
+      .run(safeDeviceId, accountId, deviceType, cleanName, cleanPlatform, now(), now());
 
     this.addAnalyticsEvent({
       event_name: "app_installed",
       platform: cleanPlatform || (deviceType === "mobile" ? "android" : "windows"),
       account_id: accountId,
-      metadata: { device_id: deviceId, device_type: deviceType, device_name: cleanName, source: "device_registration" },
+      metadata: { device_id: safeDeviceId, device_type: deviceType, device_name: cleanName, source: "device_registration" },
     });
 
     this.addActivity({
       account_id: accountId,
       type: "device_connected",
       title: "Device Connected",
-      description: `Hardware device ${cleanName || deviceId.slice(0, 8) + "..."} (${deviceType.toUpperCase()}) connected`,
+      description: `Hardware device ${cleanName || safeDeviceId.slice(0, 8) + "..."} (${deviceType.toUpperCase()}) connected`,
       actor: "system",
-      metadata: { device_id: deviceId, device_type: deviceType, device_name: cleanName, platform: cleanPlatform },
+      metadata: { device_id: safeDeviceId, device_type: deviceType, device_name: cleanName, platform: cleanPlatform },
     });
     return true;
   }
@@ -945,6 +1049,10 @@ export class Repo {
       }
     }
     const addonsJson = JSON.stringify(mergedAddons);
+    const safeStripeSubId = typeof e.stripe_subscription_id === "string" ? e.stripe_subscription_id : null;
+    const safeStatus: EntStatus = typeof e.status === "string" && e.status.trim() ? e.status : "none";
+    const safePlan = typeof e.plan === "string" && e.plan.trim() ? e.plan : "monthly";
+    const safePeriodEnd = typeof e.current_period_end === "number" && Number.isFinite(e.current_period_end) ? e.current_period_end : null;
     this.db.prepare(`
       INSERT INTO entitlements (account_id, stripe_subscription_id, status, plan, addons, current_period_end, cancel_at_period_end, bonus_seconds, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -957,63 +1065,71 @@ export class Repo {
         cancel_at_period_end = excluded.cancel_at_period_end,
         bonus_seconds = excluded.bonus_seconds,
         updated_at = excluded.updated_at
-    `).run(e.account_id, e.stripe_subscription_id, e.status, e.plan, addonsJson, e.current_period_end, cancelFlag, resolvedBonusSeconds, t);
+    `).run(e.account_id, safeStripeSubId, safeStatus, safePlan, addonsJson, safePeriodEnd, cancelFlag, resolvedBonusSeconds, t);
 
     // Also mirror to subscriptions table for CRM subscription history without overwriting existing custom prices
     const existingSub = this.db
       .prepare("SELECT * FROM subscriptions WHERE account_id = ? ORDER BY updated_at DESC, rowid DESC LIMIT 1")
       .get(e.account_id) as SubscriptionRecord | undefined;
-    const subId = e.stripe_subscription_id || existingSub?.id || `sub_${e.account_id}`;
+    const subId = safeStripeSubId || existingSub?.id || `sub_${e.account_id}`;
     const isFreeOrNone =
-      e.plan === "giveaway_6m" ||
-      e.plan === "none" ||
-      e.status === "none" ||
-      e.status === "incomplete" ||
-      e.status === "incomplete_expired";
+      safePlan === "giveaway_6m" ||
+      safePlan === "none" ||
+      safeStatus === "none" ||
+      safeStatus === "incomplete" ||
+      safeStatus === "incomplete_expired";
     const defaultAmount = isFreeOrNone
       ? 0
-      : e.plan === "lifetime"
-      ? 19900
-      : e.plan === "annual"
+      : safePlan === "lifetime"
+      ? 9999
+      : safePlan === "team_100"
+      ? 79999
+      : safePlan === "team_25"
+      ? 25999
+      : safePlan === "team_10"
+      ? 12999
+      : safePlan === "solo_annual"
+      ? 3999
+      : safePlan === "annual"
       ? 6499
-      : e.plan === "six_month"
+      : safePlan === "six_month"
       ? 4799
       : 1199;
     const defaultInterval =
-      e.plan === "lifetime"
+      safePlan === "lifetime"
         ? "lifetime"
-        : e.plan === "annual"
+        : safePlan === "annual" || safePlan === "solo_annual" || safePlan === "team_10" || safePlan === "team_25" || safePlan === "team_100"
         ? "year"
-        : e.plan === "six_month" || e.plan === "giveaway_6m"
+        : safePlan === "six_month" || safePlan === "giveaway_6m"
         ? "6-month"
         : "month";
     const resolvedAmount =
       isFreeOrNone
         ? 0
-        : existingSub && existingSub.plan === (e.plan || "monthly") && existingSub.amount_cents > 0
+        : existingSub && existingSub.plan === safePlan && existingSub.amount_cents > 0
         ? existingSub.amount_cents
         : defaultAmount;
     const resolvedCurrency = existingSub?.currency || "usd";
     const resolvedInterval =
-      existingSub && existingSub.plan === (e.plan || "monthly") && existingSub.billing_interval
+      existingSub && existingSub.plan === safePlan && existingSub.billing_interval
         ? existingSub.billing_interval
         : defaultInterval;
 
     this.upsertSubscription({
       id: subId,
       account_id: e.account_id,
-      stripe_subscription_id: e.stripe_subscription_id,
-      status: e.status,
-      plan: e.plan || "monthly",
+      stripe_subscription_id: safeStripeSubId,
+      status: safeStatus,
+      plan: safePlan,
       amount_cents: resolvedAmount,
       currency: resolvedCurrency,
       billing_interval: resolvedInterval,
       current_period_start: existingSub?.current_period_start ?? t,
-      current_period_end: e.current_period_end,
+      current_period_end: safePeriodEnd,
       cancel_at_period_end: cancelFlag,
-      canceled_at: e.status === "canceled" ? t : null,
-      trial_start: e.status === "trialing" ? (existingSub?.trial_start ?? t) : null,
-      trial_end: e.status === "trialing" ? e.current_period_end : null,
+      canceled_at: safeStatus === "canceled" ? t : null,
+      trial_start: safeStatus === "trialing" ? (existingSub?.trial_start ?? t) : null,
+      trial_end: safeStatus === "trialing" ? safePeriodEnd : null,
     });
 
     // Update account stage and health score
@@ -1148,20 +1264,22 @@ export class Repo {
   addNote(accountId: string, author: string, content: string): AdminNoteRecord {
     const id = `note_${now()}_${Math.random().toString(36).substring(2, 8)}`;
     const t = now();
+    const safeAuthor = typeof author === "string" && author.trim() ? author.trim() : "Admin";
+    const safeContent = typeof content === "string" ? content : String(content ?? "");
     this.db.prepare(`
       INSERT INTO admin_notes (id, account_id, author, content, created_at)
       VALUES (?, ?, ?, ?, ?)
-    `).run(id, accountId, author, content, t);
+    `).run(id, accountId, safeAuthor, safeContent, t);
 
     this.addActivity({
       account_id: accountId,
       type: "note_added",
       title: "Note Added",
-      description: content.length > 80 ? `${content.slice(0, 80)}...` : content,
-      actor: author,
+      description: safeContent.length > 80 ? `${safeContent.slice(0, 80)}...` : safeContent,
+      actor: safeAuthor,
     });
 
-    return { id, account_id: accountId, author, content, created_at: t };
+    return { id, account_id: accountId, author: safeAuthor, content: safeContent, created_at: t };
   }
 
   getNotes(accountId: string): AdminNoteRecord[] {
@@ -1214,10 +1332,10 @@ export class Repo {
         e.plan,
         CASE
           WHEN COALESCE(e.status, 'none') IN ('none', 'incomplete', 'incomplete_expired') OR COALESCE(e.plan, '') = 'giveaway_6m' THEN 0
-          ELSE COALESCE(s.amount_cents, CASE WHEN e.plan = 'lifetime' THEN 19900 WHEN e.plan = 'annual' THEN 6499 WHEN e.plan = 'six_month' THEN 4799 ELSE 999 END)
+          ELSE COALESCE(s.amount_cents, CASE WHEN e.plan = 'lifetime' THEN 9999 WHEN e.plan = 'team_100' THEN 79999 WHEN e.plan = 'team_25' THEN 25999 WHEN e.plan = 'team_10' THEN 12999 WHEN e.plan = 'solo_annual' THEN 3999 WHEN e.plan = 'annual' THEN 6499 WHEN e.plan = 'six_month' THEN 4799 ELSE 999 END)
         END as amount_cents,
         COALESCE(s.currency, 'usd') as currency,
-        COALESCE(s.billing_interval, CASE WHEN e.plan = 'lifetime' THEN 'lifetime' WHEN e.plan = 'annual' THEN 'year' WHEN e.plan IN ('six_month', 'giveaway_6m') THEN '6-month' ELSE 'month' END) as billing_interval,
+        COALESCE(s.billing_interval, CASE WHEN e.plan = 'lifetime' THEN 'lifetime' WHEN e.plan IN ('annual', 'solo_annual', 'team_10', 'team_25', 'team_100') THEN 'year' WHEN e.plan IN ('six_month', 'giveaway_6m') THEN '6-month' ELSE 'month' END) as billing_interval,
         e.current_period_end,
         COALESCE(e.cancel_at_period_end, 0) as cancel_at_period_end,
         COALESCE(dc.device_count, 0) as device_count,
@@ -1317,7 +1435,7 @@ export class Repo {
       SELECT SUM(
         CASE
           WHEN COALESCE(e.plan, '') IN ('lifetime', 'giveaway_6m', 'none') OR COALESCE(s.billing_interval, '') = 'lifetime' THEN 0
-          WHEN COALESCE(s.billing_interval, '') = 'year' OR e.plan = 'annual' THEN ROUND(COALESCE(s.amount_cents, 6499) / 12.0)
+          WHEN COALESCE(s.billing_interval, '') = 'year' OR e.plan IN ('annual', 'solo_annual', 'team_10', 'team_25', 'team_100') THEN ROUND(COALESCE(s.amount_cents, CASE WHEN e.plan = 'team_100' THEN 79999 WHEN e.plan = 'team_25' THEN 25999 WHEN e.plan = 'team_10' THEN 12999 WHEN e.plan = 'solo_annual' THEN 3999 ELSE 6499 END) / 12.0)
           WHEN COALESCE(s.billing_interval, '') IN ('6 months', '6-month', 'six_month') OR e.plan = 'six_month' THEN ROUND(COALESCE(s.amount_cents, 4799) / 6.0)
           ELSE COALESCE(s.amount_cents, 999)
         END
@@ -1654,38 +1772,48 @@ export class Repo {
     const referrerCode = this.ensureReferralCode(referrer.id);
     this.db.prepare(`UPDATE accounts SET referred_by = ?, updated_at = ? WHERE id = ?`).run(referrerCode, nowSec, referredAccountId);
 
-    // Reward referrer with +30 days on their active/trialing entitlement
+    // Reward referrer with +30 days on their active/trialing entitlement (preserve non-expiring lifetime licenses)
     const bonusDeltaSec = 30 * 86400;
+    const isReferrerLifetime = refEnt.plan === "lifetime";
     const baseEnd = refEnt.current_period_end && refEnt.current_period_end > nowSec ? refEnt.current_period_end : nowSec;
-    const newEnd = baseEnd + bonusDeltaSec;
-    const referrerBonusSec = Math.max(0, Number(refEnt.bonus_seconds ?? 0)) + bonusDeltaSec;
-    this.upsertEntitlement({
-      account_id: referrer.id,
-      stripe_subscription_id: refEnt.stripe_subscription_id ?? null,
-      status: "active",
-      plan: refEnt.plan ?? "monthly",
-      current_period_end: newEnd,
-      cancel_at_period_end: refEnt.cancel_at_period_end ?? 0,
-      bonus_seconds: referrerBonusSec,
-    });
+    const newEnd = isReferrerLifetime ? null : baseEnd + bonusDeltaSec;
+    const referrerBonusSec = isReferrerLifetime
+      ? Math.max(0, Number(refEnt.bonus_seconds ?? 0))
+      : Math.max(0, Number(refEnt.bonus_seconds ?? 0)) + bonusDeltaSec;
+    if (!isReferrerLifetime) {
+      this.upsertEntitlement({
+        account_id: referrer.id,
+        stripe_subscription_id: refEnt.stripe_subscription_id ?? null,
+        status: "active",
+        plan: refEnt.plan ?? "monthly",
+        current_period_end: newEnd,
+        cancel_at_period_end: refEnt.cancel_at_period_end ?? 0,
+        bonus_seconds: referrerBonusSec,
+      });
+    }
 
     // Also grant the referred account +30 days (either extending existing entitlement or granting a 30-day Pro trial)
     const referredEnt = this.entitlement(referredAccountId);
+    const isReferredLifetime = referredEnt?.plan === "lifetime" && referredEnt?.status === "active";
     const referredActive =
       referredEnt && (referredEnt.status === "active" || referredEnt.status === "trialing") && (referredEnt.current_period_end ?? 0) > nowSec;
     const referredBaseEnd = referredActive && referredEnt?.current_period_end ? referredEnt.current_period_end : nowSec;
-    const referredNewEnd = referredBaseEnd + bonusDeltaSec;
-    const referredBonusSec = Math.max(0, Number(referredEnt?.bonus_seconds ?? 0)) + bonusDeltaSec;
-    this.upsertEntitlement({
-      account_id: referredAccountId,
-      stripe_subscription_id: referredEnt?.stripe_subscription_id ?? null,
-      status: referredActive && referredEnt?.status === "active" ? "active" : "trialing",
-      plan: referredEnt?.plan ?? "monthly",
-      addons_list: this.addonsForAccount(referredAccountId),
-      current_period_end: referredNewEnd,
-      cancel_at_period_end: referredEnt?.cancel_at_period_end ?? 0,
-      bonus_seconds: referredBonusSec,
-    });
+    const referredNewEnd = isReferredLifetime ? null : referredBaseEnd + bonusDeltaSec;
+    const referredBonusSec = isReferredLifetime
+      ? Math.max(0, Number(referredEnt?.bonus_seconds ?? 0))
+      : Math.max(0, Number(referredEnt?.bonus_seconds ?? 0)) + bonusDeltaSec;
+    if (!isReferredLifetime) {
+      this.upsertEntitlement({
+        account_id: referredAccountId,
+        stripe_subscription_id: referredEnt?.stripe_subscription_id ?? null,
+        status: referredActive && referredEnt?.status === "active" ? "active" : "trialing",
+        plan: referredEnt?.plan ?? "monthly",
+        addons_list: this.addonsForAccount(referredAccountId),
+        current_period_end: referredNewEnd,
+        cancel_at_period_end: referredEnt?.cancel_at_period_end ?? 0,
+        bonus_seconds: referredBonusSec,
+      });
+    }
 
     this.addActivity({
       account_id: referrer.id,
@@ -1737,6 +1865,9 @@ export class Repo {
     const ent = this.entitlement(accountId);
     if (!ent || ent.status !== "active" || !(ent.stripe_subscription_id || (acc.total_spend_cents ?? 0) > 0)) {
       return { ok: false, error: "no_active_subscription" };
+    }
+    if (ent.plan === "lifetime") {
+      return { ok: false, error: "lifetime_non_expiring" };
     }
 
     const winbackBonusSec = days * 86400;
@@ -2538,5 +2669,408 @@ export class Repo {
   deleteEmailActionLog(id: number): boolean {
     const res = this.db.prepare("DELETE FROM email_automation_logs WHERE id = ?").run(id);
     return Number(res.changes || 0) > 0;
+  }
+
+  // ---------- Enterprise Multi-Seat Organizations, Admin Keys & MDM Tokens ----------
+
+  organizationById(orgId: string): OrganizationRecord | undefined {
+    return this.db.prepare("SELECT * FROM organizations WHERE id = ?").get(orgId) as OrganizationRecord | undefined;
+  }
+
+  organizationByOwner(accountId: string): OrganizationRecord | undefined {
+    return this.db.prepare("SELECT * FROM organizations WHERE owner_account_id = ?").get(accountId) as
+      | OrganizationRecord
+      | undefined;
+  }
+
+  ensureOrganizationForAccount(
+    accountId: string,
+    opts?: { plan?: string | null; name?: string | null; domain?: string | null }
+  ): OrganizationRecord {
+    const t = now();
+    const acc = this.accountById(accountId);
+    const ent = this.entitlement(accountId);
+    const resolvedPlan = normalizePlanId(opts?.plan || ent?.plan || "team_10", "team_10");
+    const seatLimit = isTeamPlanId(resolvedPlan) ? getMaxDevicesForPlan(resolvedPlan, 10) : getMaxDevicesForPlan(ent?.plan, 10);
+    const existing = this.organizationByOwner(accountId);
+    if (existing) {
+      const nextName =
+        typeof opts?.name === "string" && opts.name.trim()
+          ? opts.name.trim().slice(0, 120)
+          : existing.name;
+      const nextDomain =
+        opts?.domain !== undefined
+          ? opts.domain
+            ? opts.domain.trim().toLowerCase().slice(0, 120)
+            : null
+          : existing.domain;
+      if (
+        existing.plan !== resolvedPlan ||
+        existing.seat_limit !== seatLimit ||
+        existing.name !== nextName ||
+        existing.domain !== nextDomain
+      ) {
+        this.db
+          .prepare(
+            "UPDATE organizations SET plan = ?, seat_limit = ?, name = ?, domain = ?, updated_at = ? WHERE id = ?"
+          )
+          .run(resolvedPlan, seatLimit, nextName, nextDomain, t, existing.id);
+      }
+      return this.organizationById(existing.id)!;
+    }
+
+    const emailDomain =
+      acc?.email && acc.email.includes("@") && !acc.email.endsWith("@pending.sweeprcleaner.com")
+        ? acc.email.split("@")[1]?.trim().toLowerCase().slice(0, 120) || null
+        : null;
+    const defaultName =
+      (typeof opts?.name === "string" && opts.name.trim()) ||
+      acc?.company?.trim() ||
+      acc?.name?.trim() ||
+      (emailDomain ? `${emailDomain} Fleet` : "Enterprise Organization");
+    const orgId = `org_${randomBytes(12).toString("base64url")}`;
+    const resolvedDomain =
+      opts?.domain !== undefined
+        ? opts.domain
+          ? opts.domain.trim().toLowerCase().slice(0, 120)
+          : null
+        : emailDomain;
+
+    this.db
+      .prepare(
+        `INSERT INTO organizations (
+          id, owner_account_id, name, domain, plan, seat_limit,
+          telemetry_locked_off, updates_disabled, quarantine_budget_gb, scheduled_clean_disabled,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 1, 1, 5, 0, ?, ?)`
+      )
+      .run(orgId, accountId, defaultName.slice(0, 120), resolvedDomain, resolvedPlan, seatLimit, t, t);
+
+    this.addActivity({
+      account_id: accountId,
+      type: "org_provisioned",
+      title: "Enterprise Organization Provisioned",
+      description: `Provisioned ${resolvedPlan} organization (${seatLimit} seats)`,
+      actor: "system",
+      metadata: { org_id: orgId, plan: resolvedPlan, seat_limit: seatLimit },
+    });
+
+    return this.organizationById(orgId)!;
+  }
+
+  updateOrganizationSettings(
+    orgId: string,
+    patch: {
+      name?: string;
+      domain?: string | null;
+      telemetry_locked_off?: boolean;
+      updates_disabled?: boolean;
+      quarantine_budget_gb?: number;
+      scheduled_clean_disabled?: boolean;
+    }
+  ): OrganizationRecord | undefined {
+    const existing = this.organizationById(orgId);
+    if (!existing) return undefined;
+    const name =
+      typeof patch.name === "string" && patch.name.trim()
+        ? patch.name.trim().slice(0, 120)
+        : existing.name;
+    const domain =
+      patch.domain === null
+        ? null
+        : typeof patch.domain === "string"
+        ? patch.domain.trim().toLowerCase().slice(0, 120) || null
+        : existing.domain;
+    const telemetryLockedOff =
+      typeof patch.telemetry_locked_off === "boolean"
+        ? patch.telemetry_locked_off
+          ? 1
+          : 0
+        : existing.telemetry_locked_off;
+    const updatesDisabled =
+      typeof patch.updates_disabled === "boolean"
+        ? patch.updates_disabled
+          ? 1
+          : 0
+        : existing.updates_disabled;
+    const quarantineBudgetGb =
+      typeof patch.quarantine_budget_gb === "number" && Number.isFinite(patch.quarantine_budget_gb)
+        ? patch.quarantine_budget_gb <= 0
+          ? 0
+          : Math.min(10, Math.max(2, Math.round(patch.quarantine_budget_gb)))
+        : existing.quarantine_budget_gb;
+    const scheduledCleanDisabled =
+      typeof patch.scheduled_clean_disabled === "boolean"
+        ? patch.scheduled_clean_disabled
+          ? 1
+          : 0
+        : existing.scheduled_clean_disabled;
+    const t = now();
+    this.db
+      .prepare(
+        `UPDATE organizations
+         SET name = ?, domain = ?, telemetry_locked_off = ?, updates_disabled = ?,
+             quarantine_budget_gb = ?, scheduled_clean_disabled = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .run(
+        name,
+        domain,
+        telemetryLockedOff,
+        updatesDisabled,
+        quarantineBudgetGb,
+        scheduledCleanDisabled,
+        t,
+        orgId
+      );
+    return this.organizationById(orgId);
+  }
+
+  createOrgAdminToken(orgId: string, label = "Primary Admin Key"): { record: OrgAdminTokenRecord; rawKey: string } {
+    const id = `oat_${randomBytes(12).toString("base64url")}`;
+    const rawKey = `org_adm_${randomBytes(32).toString("base64url")}`;
+    const tokenHash = createHash("sha256").update(rawKey).digest("hex");
+    const tokenPrefix = rawKey.slice(0, 14);
+    const cleanLabel = String(label || "Primary Admin Key").trim().slice(0, 80) || "Primary Admin Key";
+    const t = now();
+    this.db
+      .prepare(
+        `INSERT INTO org_admin_tokens (id, org_id, token_hash, token_prefix, label, last_used_at, revoked, created_at)
+         VALUES (?, ?, ?, ?, ?, NULL, 0, ?)`
+      )
+      .run(id, orgId, tokenHash, tokenPrefix, cleanLabel, t);
+    const record = this.db
+      .prepare("SELECT * FROM org_admin_tokens WHERE id = ?")
+      .get(id) as unknown as OrgAdminTokenRecord;
+    return { record, rawKey };
+  }
+
+  ensureInitialOrgAdminKey(
+    orgId: string,
+    label = "Initial Org Admin Key"
+  ): { id: string; rawKey: string; tokenPrefix: string } | null {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS n FROM org_admin_tokens WHERE org_id = ? AND revoked = 0")
+      .get(orgId) as { n: number };
+    if (Number(row?.n || 0) > 0) return null;
+    const created = this.createOrgAdminToken(orgId, label);
+    return {
+      id: created.record.id,
+      rawKey: created.rawKey,
+      tokenPrefix: created.record.token_prefix,
+    };
+  }
+
+  verifyOrgAdminToken(rawKey: string): { org: OrganizationRecord; tokenRecord: OrgAdminTokenRecord } | null {
+    const trimmed = String(rawKey ?? "").trim();
+    if (!trimmed.startsWith("org_adm_") || trimmed.length < 24) return null;
+    const tokenHash = createHash("sha256").update(trimmed).digest("hex");
+    const tokenRecord = this.db
+      .prepare("SELECT * FROM org_admin_tokens WHERE token_hash = ? AND revoked = 0 LIMIT 1")
+      .get(tokenHash) as unknown as OrgAdminTokenRecord | undefined;
+    if (!tokenRecord) return null;
+    const org = this.organizationById(tokenRecord.org_id);
+    if (!org) return null;
+    this.db.prepare("UPDATE org_admin_tokens SET last_used_at = ? WHERE id = ?").run(now(), tokenRecord.id);
+    return { org, tokenRecord };
+  }
+
+  orgAdminTokenById(orgId: string, keyId: string): OrgAdminTokenRecord | undefined {
+    return this.db
+      .prepare("SELECT * FROM org_admin_tokens WHERE id = ? AND org_id = ? LIMIT 1")
+      .get(keyId, orgId) as unknown as OrgAdminTokenRecord | undefined;
+  }
+
+  listOrgAdminTokens(orgId: string): Array<Omit<OrgAdminTokenRecord, "token_hash">> {
+    return this.db
+      .prepare(
+        "SELECT id, org_id, token_prefix, label, last_used_at, revoked, created_at FROM org_admin_tokens WHERE org_id = ? ORDER BY created_at DESC"
+      )
+      .all(orgId) as unknown as Array<Omit<OrgAdminTokenRecord, "token_hash">>;
+  }
+
+  revokeOrgAdminToken(orgId: string, keyId: string): boolean {
+    const res = this.db
+      .prepare("UPDATE org_admin_tokens SET revoked = 1 WHERE id = ? AND org_id = ? AND revoked = 0")
+      .run(keyId, orgId);
+    return Number(res.changes || 0) > 0;
+  }
+
+  createOrgMdmToken(
+    orgId: string,
+    opts?: { label?: string; maxUses?: number | null; ttlDays?: number | null }
+  ): { record: OrgMdmTokenRecord; rawToken: string } {
+    const id = `mdt_${randomBytes(12).toString("base64url")}`;
+    const rawToken = `ptk_org_${randomBytes(24).toString("base64url")}`;
+    const tokenHash = createHash("sha256").update(rawToken).digest("hex");
+    const tokenPrefix = rawToken.slice(0, 14);
+    const cleanLabel = String(opts?.label || "Default Fleet Policy").trim().slice(0, 80) || "Default Fleet Policy";
+    const maxUses =
+      typeof opts?.maxUses === "number" && Number.isFinite(opts.maxUses) && opts.maxUses > 0
+        ? Math.round(opts.maxUses)
+        : null;
+    const t = now();
+    const expiresAt =
+      typeof opts?.ttlDays === "number" && Number.isFinite(opts.ttlDays) && opts.ttlDays > 0
+        ? t + Math.round(opts.ttlDays) * 86400
+        : null;
+    this.db
+      .prepare(
+        `INSERT INTO org_mdm_tokens (id, org_id, token_hash, token_prefix, label, max_uses, uses_count, expires_at, revoked, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?, 0, ?)`
+      )
+      .run(id, orgId, tokenHash, tokenPrefix, cleanLabel, maxUses, expiresAt, t);
+    const record = this.db
+      .prepare("SELECT * FROM org_mdm_tokens WHERE id = ?")
+      .get(id) as unknown as OrgMdmTokenRecord;
+    return { record, rawToken };
+  }
+
+  listOrgMdmTokens(orgId: string): Array<Omit<OrgMdmTokenRecord, "token_hash">> {
+    return this.db
+      .prepare(
+        "SELECT id, org_id, token_prefix, label, max_uses, uses_count, expires_at, revoked, created_at FROM org_mdm_tokens WHERE org_id = ? ORDER BY created_at DESC"
+      )
+      .all(orgId) as unknown as Array<Omit<OrgMdmTokenRecord, "token_hash">>;
+  }
+
+  revokeOrgMdmToken(orgId: string, tokenId: string): boolean {
+    const res = this.db
+      .prepare("UPDATE org_mdm_tokens SET revoked = 1 WHERE id = ? AND org_id = ? AND revoked = 0")
+      .run(tokenId, orgId);
+    return Number(res.changes || 0) > 0;
+  }
+
+  lookupOrgMdmToken(
+    rawToken: string,
+    nowSec = now()
+  ): { tokenRecord: OrgMdmTokenRecord; org: OrganizationRecord } | null {
+    const trimmed = String(rawToken ?? "").trim();
+    if (!trimmed.startsWith("ptk_org_")) return null;
+    const tokenHash = createHash("sha256").update(trimmed).digest("hex");
+    const tokenRecord = this.db
+      .prepare(
+        `SELECT * FROM org_mdm_tokens
+         WHERE token_hash = ? AND revoked = 0
+           AND (expires_at IS NULL OR expires_at >= ?)
+           AND (max_uses IS NULL OR uses_count < max_uses)
+         LIMIT 1`
+      )
+      .get(tokenHash, nowSec) as unknown as OrgMdmTokenRecord | undefined;
+    if (!tokenRecord) return null;
+    const org = this.organizationById(tokenRecord.org_id);
+    if (!org) return null;
+    return { tokenRecord, org };
+  }
+
+  incrementOrgMdmTokenUse(tokenId: string): boolean {
+    const res = this.db
+      .prepare(
+        `UPDATE org_mdm_tokens
+         SET uses_count = uses_count + 1
+         WHERE id = ? AND revoked = 0 AND (max_uses IS NULL OR uses_count < max_uses)`
+      )
+      .run(tokenId);
+    return Number(res.changes || 0) > 0;
+  }
+
+  listOrgDevices(accountId: string): DeviceRecord[] {
+    return this.db
+      .prepare(
+        `SELECT id, account_id, type, device_name, platform, assigned_email, seat_label, assigned_at, first_seen, last_seen, revoked
+         FROM devices WHERE account_id = ? AND revoked = 0 ORDER BY last_seen DESC, first_seen DESC`
+      )
+      .all(accountId) as unknown as DeviceRecord[];
+  }
+
+  assignOrgSeat(
+    accountId: string,
+    opts: {
+      deviceId: string;
+      seatLimit: number;
+      assignedEmail?: string | null;
+      seatLabel?: string | null;
+      deviceType?: "pc" | "mobile";
+      deviceName?: string | null;
+      platform?: string | null;
+    }
+  ): { ok: true; device: DeviceRecord } | { ok: false; error: "device_limit" | "device_revoked" } {
+    const safeDeviceId = String(opts.deviceId ?? "").trim();
+    const deviceType = opts.deviceType === "mobile" ? "mobile" : "pc";
+    const assignedEmail = opts.assignedEmail ? String(opts.assignedEmail).trim().toLowerCase().slice(0, 254) : null;
+    const seatLabel = opts.seatLabel ? String(opts.seatLabel).trim().slice(0, 80) : null;
+    const deviceName = opts.deviceName ? String(opts.deviceName).trim().slice(0, 80) : seatLabel;
+    const platform = opts.platform ? String(opts.platform).trim().slice(0, 40) : null;
+    const t = now();
+
+    const existing = this.db
+      .prepare("SELECT * FROM devices WHERE id = ? AND account_id = ?")
+      .get(safeDeviceId, accountId) as unknown as DeviceRecord | undefined;
+
+    if (existing) {
+      if (existing.revoked) return { ok: false, error: "device_revoked" };
+      this.db
+        .prepare(
+          `UPDATE devices
+           SET assigned_email = COALESCE(?, assigned_email),
+               seat_label = COALESCE(?, seat_label),
+               device_name = COALESCE(?, device_name),
+               platform = COALESCE(?, platform),
+               assigned_at = COALESCE(assigned_at, ?),
+               last_seen = ?
+           WHERE id = ? AND account_id = ?`
+        )
+        .run(assignedEmail, seatLabel, deviceName, platform, t, t, safeDeviceId, accountId);
+    } else {
+      const { n } = this.db
+        .prepare("SELECT COUNT(*) AS n FROM devices WHERE account_id = ? AND revoked = 0")
+        .get(accountId) as { n: number };
+      const limit = Math.max(1, opts.seatLimit || 10);
+      if (n >= limit) return { ok: false, error: "device_limit" };
+      this.db
+        .prepare(
+          `INSERT INTO devices (
+            id, account_id, type, device_name, platform, assigned_email, seat_label, assigned_at, first_seen, last_seen, revoked
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
+        )
+        .run(safeDeviceId, accountId, deviceType, deviceName, platform, assignedEmail, seatLabel, t, t, t);
+    }
+
+    this.addActivity({
+      account_id: accountId,
+      type: "seat_assigned",
+      title: "Enterprise Seat Assigned",
+      description: `Assigned seat ${seatLabel || safeDeviceId}${assignedEmail ? ` (${assignedEmail})` : ""}`,
+      actor: "org_admin",
+      metadata: { device_id: safeDeviceId, assigned_email: assignedEmail, seat_label: seatLabel },
+    });
+
+    const updated = this.db
+      .prepare(
+        `SELECT id, account_id, type, device_name, platform, assigned_email, seat_label, assigned_at, first_seen, last_seen, revoked
+         FROM devices WHERE id = ? AND account_id = ?`
+      )
+      .get(safeDeviceId, accountId) as unknown as DeviceRecord;
+    return { ok: true, device: updated };
+  }
+
+  removeOrgDevice(accountId: string, deviceId: string, actor = "org_admin"): boolean {
+    const existing = this.db
+      .prepare("SELECT id, device_name, seat_label, assigned_email FROM devices WHERE id = ? AND account_id = ?")
+      .get(deviceId, accountId) as
+      | { id: string; device_name?: string | null; seat_label?: string | null; assigned_email?: string | null }
+      | undefined;
+    if (!existing) return false;
+    const res = this.db.prepare("DELETE FROM devices WHERE id = ? AND account_id = ?").run(deviceId, accountId);
+    if (Number(res.changes || 0) === 0) return false;
+    this.addActivity({
+      account_id: accountId,
+      type: "device_revoked",
+      title: "Enterprise Seat Revoked",
+      description: `Revoked seat ${existing.seat_label || existing.device_name || deviceId.slice(0, 12)} (${existing.assigned_email || deviceId})`,
+      actor,
+      metadata: { device_id: deviceId },
+    });
+    return true;
   }
 }

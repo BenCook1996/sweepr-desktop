@@ -408,6 +408,29 @@ pub fn build_drive_optimize_spec(letter: char, is_ssd: bool) -> (&'static str, S
     }
 }
 
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn classify_optimizable_drive(
+    kind: &str,
+    is_removable: bool,
+) -> (bool, &'static str, Option<String>) {
+    if is_removable || kind == "removable" {
+        return (
+            false,
+            "unsupported",
+            Some("Removable USB/SD drives are skipped to avoid unnecessary flash wear.".into()),
+        );
+    }
+    match kind {
+        "ssd" => (true, "retrim", None),
+        "hdd" => (true, "defrag", None),
+        _ => (
+            false,
+            "unsupported",
+            Some("Drive media type could not be verified as SSD or HDD.".into()),
+        ),
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn list_optimizable_drives_blocking() -> Vec<OptimizableDrive> {
     let disks = sysinfo::Disks::new_with_refreshed_list();
@@ -428,20 +451,8 @@ fn list_optimizable_drives_blocking() -> Vec<OptimizableDrive> {
         }
         let (_is_ssd, kind, media_label, _, _, _) =
             shredder::classify_drive_media(d.kind(), d.is_removable(), true);
-        let (optimizable, recommended_action, block_reason) = match kind {
-            "ssd" => (true, "retrim".to_string(), None),
-            "hdd" => (true, "defrag".to_string(), None),
-            "removable" => (
-                false,
-                "unsupported".to_string(),
-                Some("Removable USB/SD drives are skipped to avoid unnecessary flash wear.".into()),
-            ),
-            _ => (
-                false,
-                "unsupported".to_string(),
-                Some("Drive media type could not be verified as SSD or HDD.".into()),
-            ),
-        };
+        let (optimizable, recommended_action, block_reason) =
+            classify_optimizable_drive(kind, d.is_removable());
         let disk_name = d.name().to_string_lossy().trim().to_string();
         let drive_letter = format!("{letter}:");
         let name = if disk_name.is_empty() {
@@ -457,7 +468,7 @@ fn list_optimizable_drives_blocking() -> Vec<OptimizableDrive> {
             media_kind: kind.to_string(),
             media_label: media_label.to_string(),
             optimizable,
-            recommended_action,
+            recommended_action: recommended_action.to_string(),
             block_reason,
             available_bytes: d.available_space(),
             total_bytes: total,
@@ -732,6 +743,19 @@ mod tests {
 
         let ok_res = format_macos_maintenance_result(t_dns, Some(0), "", "").unwrap();
         assert!(ok_res.success);
+        assert!(ok_res.message.contains("DNS cache flushed"));
+
+        let ok_spot = format_macos_maintenance_result(t_spot, Some(0), "/:\n\tIndexing enabled.\n", "").unwrap();
+        assert!(ok_spot.success);
+        assert_eq!(ok_spot.task, "spotlight_reindex");
+        assert!(ok_spot.message.contains("Spotlight index reset triggered"));
+        assert!(ok_spot.output.contains("Indexing enabled"));
+
+        let ok_ls = format_macos_maintenance_result(t_ls, Some(0), "lsregister ok", "").unwrap();
+        assert!(ok_ls.success);
+        assert_eq!(ok_ls.task, "launch_services_rebuild");
+        assert!(ok_ls.message.contains("LaunchServices database rebuilt"));
+
         let cancel_err = format_macos_maintenance_result(
             t_spot,
             Some(1),
@@ -740,6 +764,21 @@ mod tests {
         )
         .unwrap_err();
         assert!(cancel_err.to_string().to_ascii_lowercase().contains("cancelled"));
+
+        let stderr_err = format_macos_maintenance_result(
+            t_ls,
+            Some(1),
+            "",
+            "lsregister: operation not permitted",
+        )
+        .unwrap_err();
+        assert!(stderr_err.to_string().contains("operation not permitted"));
+
+        let empty_err = format_macos_maintenance_result(t_dns, Some(2), "", "").unwrap_err();
+        assert!(empty_err.to_string().contains("exited with code Some(2)"));
+
+        let none_err = format_macos_maintenance_result(t_spot, None, "", "").unwrap_err();
+        assert!(none_err.to_string().contains("exited with code None"));
     }
 
     #[test]
@@ -823,5 +862,78 @@ The following sleep states are not available on this system:
         // Success never retries; unrelated error when already elevated does not re-prompt UAC
         assert!(!should_retry_with_uac(Some(0), "", false));
         assert!(!should_retry_with_uac(Some(1), "Invalid parameters", true));
+    }
+
+    #[test]
+    fn classify_optimizable_drive_covers_all_media_variants() {
+        assert_eq!(classify_optimizable_drive("ssd", false), (true, "retrim", None));
+        assert_eq!(classify_optimizable_drive("hdd", false), (true, "defrag", None));
+
+        let (rem_opt, rem_act, rem_reason) = classify_optimizable_drive("removable", true);
+        assert!(!rem_opt);
+        assert_eq!(rem_act, "unsupported");
+        assert!(rem_reason.is_some());
+
+        let (rem_flag_opt, rem_flag_act, rem_flag_reason) = classify_optimizable_drive("hdd", true);
+        assert!(!rem_flag_opt);
+        assert_eq!(rem_flag_act, "unsupported");
+        assert!(rem_flag_reason.is_some());
+
+        let (unk_opt, unk_act, unk_reason) = classify_optimizable_drive("unknown", false);
+        assert!(!unk_opt);
+        assert_eq!(unk_act, "unsupported");
+        assert!(unk_reason.is_some());
+    }
+
+    #[test]
+    fn hibernation_edge_cases_and_fallback_branches() {
+        assert_eq!(parse_powercfg_a_output(""), None);
+        assert_eq!(
+            parse_powercfg_a_output("The system does not support hibernation."),
+            Some(false)
+        );
+        assert_eq!(
+            parse_powercfg_a_output("Die folgenden Standbymodusfunktionen sind auf diesem System verfügbar:\n    Ruhezustand"),
+            None
+        );
+
+        // Registry absent (reg_hibernate == None): falls back to powercfg_enabled, then hiberfil_bytes > 0
+        let via_powercfg_on = evaluate_hibernation_state(None, Some(1), Some(true), Some(4096));
+        assert!(via_powercfg_on.enabled);
+        assert!(via_powercfg_on.fast_startup_enabled);
+
+        let via_powercfg_off = evaluate_hibernation_state(None, Some(1), Some(false), None);
+        assert!(!via_powercfg_off.enabled);
+        assert!(!via_powercfg_off.fast_startup_enabled);
+
+        let via_hiberfil_nonzero = evaluate_hibernation_state(None, None, None, Some(4096));
+        assert!(via_hiberfil_nonzero.enabled);
+        assert!(via_hiberfil_nonzero.hiberfil_exists);
+        assert!(!via_hiberfil_nonzero.fast_startup_enabled);
+
+        let via_hiberfil_zero = evaluate_hibernation_state(None, None, None, Some(0));
+        assert!(!via_hiberfil_zero.enabled);
+        assert!(via_hiberfil_zero.hiberfil_exists);
+
+        let all_missing = evaluate_hibernation_state(None, None, None, None);
+        assert!(!all_missing.enabled);
+        assert!(!all_missing.hiberfil_exists);
+        assert_eq!(all_missing.hiberfil_bytes, 0);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn inspect_hiberfil_size_via_read_dir_matches_case_insensitively() {
+        let dir = std::env::temp_dir().join(format!("sweepr-hiberfil-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        assert_eq!(inspect_hiberfil_size_via_read_dir(&dir), None);
+
+        let hiber = dir.join("HiberFil.sys");
+        std::fs::write(&hiber, vec![0u8; 1024]).unwrap();
+        assert_eq!(inspect_hiberfil_size_via_read_dir(&dir), Some(1024));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

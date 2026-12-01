@@ -149,6 +149,7 @@
         <a href="/tools/pc-cache-calculator">PC Cache Calculator</a>
         <a href="/state-of-windows-storage">2026 Storage Study</a>
         <a href="/pricing">Pricing</a>
+        <a href="/trust">Trust &amp; Verification</a>
         <a href="/about">About</a>
         <a href="/dashboard">My Account</a>
       </div>
@@ -207,6 +208,7 @@
       <ul>
         <li><strong>Developer GitHub Profile:</strong> <a href="https://github.com/BenCook1996" target="_blank" rel="noopener noreferrer">github.com/BenCook1996</a></li>
         <li><strong>Desktop Releases &amp; Checksums:</strong> <a href="https://github.com/BenCook1996/sweepr-desktop/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">github.com/BenCook1996/sweepr-desktop (v0.1.0)</a> &amp; <a href="/release-manifest.json">release-manifest.json</a></li>
+        <li><strong>Public Rules &amp; Network Manifest:</strong> <a href="https://github.com/BenCook1996/sweepr-public-rules" target="_blank" rel="noopener noreferrer">BenCook1996/sweepr-public-rules</a> (71 rules, 455 patterns, <code class="ed-code">telemetry_default_enabled: false</code>)</li>
         <li><strong>Windows Package Manager (Winget):</strong> <a href="https://github.com/microsoft/winget-pkgs/tree/master/manifests/s/Sweepr/SweeprCleaner" target="_blank" rel="noopener noreferrer">microsoft/winget-pkgs &mdash; Sweepr.SweeprCleaner</a> (<code class="ed-code">winget install Sweepr.SweeprCleaner</code>)</li>
         <li><strong>Scoop Official Bucket:</strong> <a href="https://github.com/BenCook1996/scoop-sweepr" target="_blank" rel="noopener noreferrer">BenCook1996/scoop-sweepr</a> (<code class="ed-code">scoop install sweepr-cleaner</code>)</li>
         <li><strong>Chocolatey Package:</strong> <a href="https://community.chocolatey.org/packages/sweepr-cleaner/0.1.0" target="_blank" rel="noopener noreferrer">community.chocolatey.org/packages/sweepr-cleaner/0.1.0</a> (<code class="ed-code">choco install sweepr-cleaner</code>)</li>
@@ -252,7 +254,14 @@
         </table>
       </div>
       <p style="margin-top:14px;font-size:0.9rem;color:var(--muted);">
-        <strong>Windows Code Signing:</strong> <code class="ed-code">SWEEPRCleaner.exe</code> is digitally signed with an SSL.com <strong>Individual Validation (IV)</strong> Authenticode certificate issued to <code class="ed-code">CN=Benjamin Cook, O=Benjamin Cook, L=Worthing, C=GB</code> (SHA-1 thumbprint <code class="ed-code">1800DBEA6FE847D384E549D02CA372C3D45D8B81</code>).
+        <strong>Windows Code Signing &amp; VirusTotal Verification:</strong> <code class="ed-code">SWEEPRCleaner.exe</code> is digitally signed with an SSL.com <strong>Individual Validation (IV)</strong> Authenticode certificate issued to <code class="ed-code">CN=Benjamin Cook, O=Benjamin Cook, L=Worthing, C=GB</code> (SHA-1 thumbprint <code class="ed-code">1800DBEA6FE847D384E549D02CA372C3D45D8B81</code>). On disk for v0.1.0, <code class="ed-code">Sweepr_Setup.msi</code> is verified via SHA-256 and its detached Ed25519 signature (<code class="ed-code">Sweepr_Setup.msi.sig</code>) locally and receives Azure Artifact Signing in CI release builds. In-app updates are verified against Ed25519 public key <code class="ed-code" style="word-break:break-all;">t04hn-7TfW5RIemEhi4mKbZy6rHRYBO6HxeN5OOIR_8</code>.
+      </p>
+      <p style="margin-top:10px;font-size:0.9rem;color:var(--muted);">
+        <strong>VirusTotal Permalinks:</strong>
+        <a href="https://www.virustotal.com/gui/file/FEAE464CA121CF897D27916C632F4DB8F84A87D4B79642403AD1B0E0F2BB706A" target="_blank" rel="noopener noreferrer">SWEEPRCleaner.exe (5/68)</a> &middot;
+        <a href="https://www.virustotal.com/gui/file/33E5427E84AB8FC4F3D01DFD17404F7CB38B70B9731A8C2CCFBB62876711933A" target="_blank" rel="noopener noreferrer">Sweepr_Setup.msi (0/61 clean)</a> &middot;
+        <a href="https://www.virustotal.com/gui/file/88F3DF54147B629AFBC636274B215871871C8BB510BFFCC7095956E790EBE952" target="_blank" rel="noopener noreferrer">SWEEPRCleaner.dmg (pending upload)</a> &middot;
+        <a href="/trust">Full Trust &amp; Verification Center</a>
       </p>
     </section>
 
@@ -267,7 +276,7 @@
         <li><strong>Direct Developer Email:</strong> <!--email_off--><a href="mailto:support@sweeprcleaner.com">support@sweeprcleaner.com</a><!--/email_off--></li>
         <li><strong>Support Portal:</strong> <a href="/support">SWEEPR Support &amp; Help Center</a></li>
         <li><strong>Typical Response Window:</strong> Within 1 business day (UK time)</li>
-        <li><strong>Policies &amp; Consumer Rights:</strong> <a href="/refund">14-Day Refund Policy</a> &middot; <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Service</a></li>
+        <li><strong>Policies &amp; Consumer Rights:</strong> <a href="/refund">30-Day / 14-Day Refund Policy</a> &middot; <a href="/trust">Trust &amp; Verification</a> &middot; <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms of Service</a></li>
       </ul>
     </section>
 
@@ -295,6 +304,7 @@
         <a href="/vs/cleanmymac">vs CleanMyMac</a>
         <a href="/alternatives/cleanmymac">CleanMyMac Alternatives</a>
         <a href="/pricing">Pricing</a>
+        <a href="/trust">Trust &amp; Verification</a>
         <a href="/about">About</a>
         <a href="/support">Support</a>
         <a href="/privacy">Privacy Policy</a>

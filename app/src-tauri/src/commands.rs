@@ -31,6 +31,10 @@ pub struct AppState {
 
 const FREE_ALLOWANCE_FILENAME: &str = "free_allowance.json";
 static FREE_ALLOWANCE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static CLEANING_HISTORY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static EXCLUSIONS_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static UI_PREFERENCES_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static COOKIE_ALLOWLIST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct FreeAllowanceRecord {
@@ -162,7 +166,7 @@ pub struct CleanHistoryEntry {
     pub mode: String,
 }
 
-fn load_cleaning_history(data_dir: &Path) -> Vec<CleanHistoryEntry> {
+fn load_cleaning_history_unlocked(data_dir: &Path) -> Vec<CleanHistoryEntry> {
     let path = data_dir.join("cleaning_history.json");
     std::fs::read_to_string(&path)
         .ok()
@@ -170,12 +174,18 @@ fn load_cleaning_history(data_dir: &Path) -> Vec<CleanHistoryEntry> {
         .unwrap_or_default()
 }
 
+pub(crate) fn load_cleaning_history(data_dir: &Path) -> Vec<CleanHistoryEntry> {
+    let _guard = CLEANING_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_cleaning_history_unlocked(data_dir)
+}
+
 pub fn append_cleaning_history_pub(data_dir: &Path, entry: CleanHistoryEntry) -> std::io::Result<()> {
     append_cleaning_history(data_dir, entry)
 }
 
 fn append_cleaning_history(data_dir: &Path, entry: CleanHistoryEntry) -> std::io::Result<()> {
-    let mut list = load_cleaning_history(data_dir);
+    let _guard = CLEANING_HISTORY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = load_cleaning_history_unlocked(data_dir);
     list.insert(0, entry);
     if list.len() > 100 {
         list.truncate(100);
@@ -256,16 +266,18 @@ pub async fn clean_categories(
         .map_err(join_err)?;
     }
 
+    let policy = crate::licensing::read_enterprise_policy();
+    let q_budget = load_ui_preferences_with_policy(&state.data_dir, &policy).quarantine_budget_bytes;
+    let effective_use_trash = effective_clean_use_trash(use_trash, &policy) || q_budget == 0;
     let exclusions = safety::load_exclusions(&state.data_dir);
     let data_dir_clone = state.data_dir.clone();
-    let q_budget = load_ui_preferences(&state.data_dir).quarantine_budget_bytes;
     let reports = tauri::async_runtime::spawn_blocking(move || {
         selected
             .iter()
             .map(|r| {
                 cleaner::clean_with_exclusions_quarantine_and_options(
                     r,
-                    use_trash,
+                    effective_use_trash,
                     &exclusions,
                     Some(&data_dir_clone),
                     None,
@@ -286,7 +298,7 @@ pub async fn clean_categories(
             bytes_freed: total_freed,
             files_removed: total_removed,
             categories: ids,
-            mode: if use_trash { "Recycle Bin".into() } else { "Sweepr Quarantine (7d undo)".into() },
+            mode: if effective_use_trash { "Recycle Bin".into() } else { "Sweepr Quarantine (7d undo)".into() },
         };
         let _ = append_cleaning_history(&state.data_dir, entry);
     }
@@ -295,19 +307,30 @@ pub async fn clean_categories(
 }
 
 #[tauri::command]
-pub fn list_quarantine(state: State<'_, AppState>) -> Vec<QuarantineEntry> {
-    cleaner::list_quarantine_entries(&state.data_dir)
+pub async fn list_quarantine(state: State<'_, AppState>) -> AppResult<Vec<QuarantineEntry>> {
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || cleaner::list_quarantine_entries(&data_dir))
+        .await
+        .map_err(join_err)
 }
 
 #[tauri::command]
-pub fn get_quarantine_status(state: State<'_, AppState>) -> cleaner::QuarantineStatus {
-    let budget = load_ui_preferences(&state.data_dir).quarantine_budget_bytes;
-    cleaner::quarantine_status(&state.data_dir, budget)
+pub async fn get_quarantine_status(state: State<'_, AppState>) -> AppResult<cleaner::QuarantineStatus> {
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let budget = load_ui_preferences(&data_dir).quarantine_budget_bytes;
+        cleaner::quarantine_status(&data_dir, budget)
+    })
+    .await
+    .map_err(join_err)
 }
 
 #[tauri::command]
 pub async fn restore_quarantine_item(state: State<'_, AppState>, id: String) -> AppResult<String> {
-    cleaner::restore_quarantine_entry(&state.data_dir, &id)
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || cleaner::restore_quarantine_entry(&data_dir, &id))
+        .await
+        .map_err(join_err)?
 }
 
 #[tauri::command]
@@ -337,38 +360,54 @@ pub fn record_cleaning_history(
     Ok(load_cleaning_history(&state.data_dir))
 }
 
-#[tauri::command]
-pub fn list_exclusions(state: State<'_, AppState>) -> Vec<String> {
-    safety::load_exclusions(&state.data_dir)
+pub fn list_exclusions_from(data_dir: &Path) -> Vec<String> {
+    let _guard = EXCLUSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    safety::load_exclusions(data_dir)
         .into_iter()
         .map(|p| p.to_string_lossy().into_owned())
         .collect()
 }
 
-#[tauri::command]
-pub async fn add_exclusion(state: State<'_, AppState>, path: String) -> AppResult<Vec<String>> {
+pub fn add_exclusion_to(data_dir: &Path, path: &str) -> AppResult<Vec<String>> {
     let trimmed = path.trim();
     let candidate = PathBuf::from(trimmed);
     if !candidate.is_absolute() {
         return Err(AppError::Other("Exclusion path must be an absolute path.".into()));
     }
-    let mut list = safety::load_exclusions(&state.data_dir);
+    let _guard = EXCLUSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = safety::load_exclusions(data_dir);
     if !safety::is_excluded(&candidate, &list) {
         list.push(candidate);
-        safety::save_exclusions(&state.data_dir, &list)
+        safety::save_exclusions(data_dir, &list)
             .map_err(|e| AppError::Other(format!("Could not save exclusion list: {e}")))?;
     }
     Ok(list.into_iter().map(|p| p.to_string_lossy().into_owned()).collect())
 }
 
-#[tauri::command]
-pub async fn remove_exclusion(state: State<'_, AppState>, path: String) -> AppResult<Vec<String>> {
-    let target = PathBuf::from(path.trim());
-    let mut list = safety::load_exclusions(&state.data_dir);
-    list.retain(|p| p != &target && !p.to_string_lossy().eq_ignore_ascii_case(path.trim()));
-    safety::save_exclusions(&state.data_dir, &list)
+pub fn remove_exclusion_from(data_dir: &Path, path: &str) -> AppResult<Vec<String>> {
+    let trimmed = path.trim();
+    let target = PathBuf::from(trimmed);
+    let _guard = EXCLUSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = safety::load_exclusions(data_dir);
+    list.retain(|p| p != &target && !p.to_string_lossy().eq_ignore_ascii_case(trimmed));
+    safety::save_exclusions(data_dir, &list)
         .map_err(|e| AppError::Other(format!("Could not save exclusion list: {e}")))?;
     Ok(list.into_iter().map(|p| p.to_string_lossy().into_owned()).collect())
+}
+
+#[tauri::command]
+pub fn list_exclusions(state: State<'_, AppState>) -> Vec<String> {
+    list_exclusions_from(&state.data_dir)
+}
+
+#[tauri::command]
+pub async fn add_exclusion(state: State<'_, AppState>, path: String) -> AppResult<Vec<String>> {
+    add_exclusion_to(&state.data_dir, &path)
+}
+
+#[tauri::command]
+pub async fn remove_exclusion(state: State<'_, AppState>, path: String) -> AppResult<Vec<String>> {
+    remove_exclusion_from(&state.data_dir, &path)
 }
 
 #[tauri::command]
@@ -1742,9 +1781,52 @@ async fn fetch_latest_update_manifest(
     }
 }
 
+pub(crate) fn policy_disabled_update_info(current: &str) -> AppUpdateInfo {
+    AppUpdateInfo {
+        update_available: false,
+        latest_version: current.to_string(),
+        current_version: current.to_string(),
+        min_version: current.to_string(),
+        force_update: false,
+        notes: "In-app updates are disabled by enterprise policy.".into(),
+        url: String::new(),
+        source: "policy".into(),
+        sha256: None,
+        signature: None,
+        signature_url: None,
+    }
+}
+
+pub(crate) fn check_update_policy_with(
+    current: &str,
+    policy: &crate::licensing::EnterprisePolicy,
+) -> Option<AppUpdateInfo> {
+    if policy.disable_updates == Some(true) {
+        Some(policy_disabled_update_info(current))
+    } else {
+        None
+    }
+}
+
+pub(crate) fn ensure_updates_allowed_with(
+    policy: &crate::licensing::EnterprisePolicy,
+) -> AppResult<()> {
+    if policy.disable_updates == Some(true) {
+        Err(AppError::Other(
+            "In-app updates are disabled by enterprise policy.".into(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 #[tauri::command]
 pub async fn check_app_update(app: AppHandle, state: State<'_, AppState>) -> AppResult<AppUpdateInfo> {
     let current = app.package_info().version.to_string();
+    let policy = crate::licensing::read_enterprise_policy();
+    if let Some(blocked) = check_update_policy_with(&current, &policy) {
+        return Ok(blocked);
+    }
     let api_url = state.licensing.api_url().to_string();
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(8))
@@ -1879,6 +1961,8 @@ pub async fn install_app_update(
     state: State<'_, AppState>,
 ) -> AppResult<String> {
     use sha2::{Digest, Sha256};
+
+    ensure_updates_allowed_with(&crate::licensing::read_enterprise_policy())?;
 
     let current = app.package_info().version.to_string();
     let api_url = state.licensing.api_url().trim_end_matches('/').to_string();
@@ -2220,16 +2304,47 @@ fn ui_preferences_file(data_dir: &Path) -> PathBuf {
     data_dir.join("ui_preferences.json")
 }
 
+pub fn apply_enterprise_policy_to_prefs(
+    prefs: &mut UiPreferences,
+    policy: &crate::licensing::EnterprisePolicy,
+) {
+    if policy.disable_telemetry == Some(true) {
+        prefs.telemetry_enabled = false;
+    }
+    if let Some(gb) = policy.quarantine_budget_gb {
+        if gb == 0 {
+            prefs.quarantine_budget_bytes = 0;
+        } else {
+            let clamped_gb = gb.clamp(2, 10);
+            prefs.quarantine_budget_bytes =
+                cleaner::clamp_quarantine_budget(clamped_gb.saturating_mul(1024 * 1024 * 1024));
+        }
+    }
+}
+
+pub(crate) fn effective_clean_use_trash(
+    requested_use_trash: bool,
+    policy: &crate::licensing::EnterprisePolicy,
+) -> bool {
+    requested_use_trash || policy.quarantine_budget_gb == Some(0)
+}
+
 pub fn is_telemetry_enabled(data_dir: &Path) -> bool {
+    if crate::licensing::read_enterprise_policy().disable_telemetry == Some(true) {
+        return false;
+    }
     load_ui_preferences(data_dir).telemetry_enabled
 }
 
-pub fn load_ui_preferences(data_dir: &Path) -> UiPreferences {
+fn load_ui_preferences_unlocked_with_policy(
+    data_dir: &Path,
+    policy: &crate::licensing::EnterprisePolicy,
+) -> UiPreferences {
     let file = ui_preferences_file(data_dir);
-    let Ok(raw) = std::fs::read_to_string(&file) else {
-        return UiPreferences::default();
-    };
-    let mut prefs: UiPreferences = serde_json::from_str(&raw).unwrap_or_default();
+    let mut prefs: UiPreferences = std::fs::read_to_string(&file)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default();
     prefs.theme = if prefs.theme.trim().eq_ignore_ascii_case("dark") {
         "dark".to_string()
     } else {
@@ -2242,12 +2357,31 @@ pub fn load_ui_preferences(data_dir: &Path) -> UiPreferences {
         "en".to_string()
     };
     prefs.quarantine_budget_bytes = cleaner::clamp_quarantine_budget(prefs.quarantine_budget_bytes);
+    apply_enterprise_policy_to_prefs(&mut prefs, policy);
     prefs
 }
 
-pub fn save_ui_preferences_to(data_dir: &Path, prefs: &UiPreferences) -> AppResult<UiPreferences> {
+fn load_ui_preferences_unlocked(data_dir: &Path) -> UiPreferences {
+    let policy = crate::licensing::read_enterprise_policy();
+    load_ui_preferences_unlocked_with_policy(data_dir, &policy)
+}
+
+pub(crate) fn load_ui_preferences_with_policy(
+    data_dir: &Path,
+    policy: &crate::licensing::EnterprisePolicy,
+) -> UiPreferences {
+    let _guard = UI_PREFERENCES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_ui_preferences_unlocked_with_policy(data_dir, policy)
+}
+
+pub fn load_ui_preferences(data_dir: &Path) -> UiPreferences {
+    let _guard = UI_PREFERENCES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_ui_preferences_unlocked(data_dir)
+}
+
+fn save_ui_preferences_unlocked(data_dir: &Path, prefs: &UiPreferences) -> AppResult<UiPreferences> {
     std::fs::create_dir_all(data_dir).map_err(|e| AppError::Other(e.to_string()))?;
-    let normalized = UiPreferences {
+    let mut normalized = UiPreferences {
         theme: if prefs.theme.trim().eq_ignore_ascii_case("dark") {
             "dark".to_string()
         } else {
@@ -2265,9 +2399,45 @@ pub fn save_ui_preferences_to(data_dir: &Path, prefs: &UiPreferences) -> AppResu
         quarantine_budget_bytes: cleaner::clamp_quarantine_budget(prefs.quarantine_budget_bytes),
         telemetry_enabled: prefs.telemetry_enabled,
     };
+    let policy = crate::licensing::read_enterprise_policy();
+    apply_enterprise_policy_to_prefs(&mut normalized, &policy);
     let json = serde_json::to_string_pretty(&normalized).map_err(|e| AppError::Other(e.to_string()))?;
-    std::fs::write(ui_preferences_file(data_dir), json).map_err(|e| AppError::Other(e.to_string()))?;
+    safety::atomic_write(&ui_preferences_file(data_dir), json.as_bytes())
+        .map_err(|e| AppError::Other(e.to_string()))?;
     Ok(normalized)
+}
+
+pub fn save_ui_preferences_to(data_dir: &Path, prefs: &UiPreferences) -> AppResult<UiPreferences> {
+    let _guard = UI_PREFERENCES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    save_ui_preferences_unlocked(data_dir, prefs)
+}
+
+pub fn update_ui_preferences_in(
+    data_dir: &Path,
+    theme: Option<String>,
+    language: Option<String>,
+    sidebar_collapsed: Option<bool>,
+    quarantine_budget_bytes: Option<u64>,
+    telemetry_enabled: Option<bool>,
+) -> AppResult<UiPreferences> {
+    let _guard = UI_PREFERENCES_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut current = load_ui_preferences_unlocked(data_dir);
+    if let Some(t) = theme {
+        current.theme = t;
+    }
+    if let Some(l) = language {
+        current.language = l;
+    }
+    if let Some(sc) = sidebar_collapsed {
+        current.sidebar_collapsed = sc;
+    }
+    if let Some(qb) = quarantine_budget_bytes {
+        current.quarantine_budget_bytes = qb;
+    }
+    if let Some(te) = telemetry_enabled {
+        current.telemetry_enabled = te;
+    }
+    save_ui_preferences_unlocked(data_dir, &current)
 }
 
 #[tauri::command]
@@ -2284,23 +2454,14 @@ pub fn save_ui_preferences(
     quarantine_budget_bytes: Option<u64>,
     telemetry_enabled: Option<bool>,
 ) -> AppResult<UiPreferences> {
-    let mut current = load_ui_preferences(&state.data_dir);
-    if let Some(t) = theme {
-        current.theme = t;
-    }
-    if let Some(l) = language {
-        current.language = l;
-    }
-    if let Some(sc) = sidebar_collapsed {
-        current.sidebar_collapsed = sc;
-    }
-    if let Some(qb) = quarantine_budget_bytes {
-        current.quarantine_budget_bytes = qb;
-    }
-    if let Some(te) = telemetry_enabled {
-        current.telemetry_enabled = te;
-    }
-    save_ui_preferences_to(&state.data_dir, &current)
+    update_ui_preferences_in(
+        &state.data_dir,
+        theme,
+        language,
+        sidebar_collapsed,
+        quarantine_budget_bytes,
+        telemetry_enabled,
+    )
 }
 
 #[derive(Serialize)]
@@ -3000,6 +3161,7 @@ fn normalize_domain(raw: &str) -> Option<String> {
 }
 
 pub fn load_cookie_allowlist_from(data_dir: &Path) -> Vec<String> {
+    let _guard = COOKIE_ALLOWLIST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let path = data_dir.join("cookie_allowlist.json");
     if let Ok(raw) = std::fs::read_to_string(&path) {
         if let Ok(list) = serde_json::from_str::<Vec<String>>(&raw) {
@@ -3018,10 +3180,11 @@ pub fn save_cookie_allowlist_to(data_dir: &Path, domains: Vec<String>) -> AppRes
             }
         }
     }
+    let _guard = COOKIE_ALLOWLIST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let _ = std::fs::create_dir_all(data_dir);
     let json = serde_json::to_string_pretty(&normalized)
         .map_err(|e| AppError::Other(format!("Failed serializing cookie allowlist: {e}")))?;
-    std::fs::write(data_dir.join("cookie_allowlist.json"), json)
+    safety::atomic_write(&data_dir.join("cookie_allowlist.json"), json.as_bytes())
         .map_err(|e| AppError::Other(format!("Failed saving cookie allowlist: {e}")))?;
     Ok(normalized)
 }
@@ -3210,99 +3373,110 @@ fn resolve_extension_msg(version_dir: &Path, raw: &str) -> Option<String> {
     None
 }
 
+fn collect_extensions_in_dir(
+    ext_root: &Path,
+    browser_label: &str,
+    out: &mut Vec<BrowserExtensionItem>,
+) {
+    let Ok(ext_ids) = std::fs::read_dir(ext_root) else {
+        return;
+    };
+    for id_entry in ext_ids.flatten() {
+        let id_path = id_entry.path();
+        if !id_path.is_dir() {
+            continue;
+        }
+        let ext_id = id_entry.file_name().to_string_lossy().into_owned();
+        if ext_id.eq_ignore_ascii_case("Temp") {
+            continue;
+        }
+        let Ok(ver_dirs) = std::fs::read_dir(&id_path) else {
+            continue;
+        };
+        // Pick the latest version directory that has a manifest.json
+        let mut versions: Vec<PathBuf> = ver_dirs
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.join("manifest.json").is_file())
+            .collect();
+        versions.sort();
+        let Some(ver_dir) = versions.pop() else {
+            continue;
+        };
+        let manifest_path = ver_dir.join("manifest.json");
+        let Ok(raw) = std::fs::read_to_string(&manifest_path) else {
+            continue;
+        };
+        let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            continue;
+        };
+
+        let raw_name = val.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let short_name = val.get("short_name").and_then(|v| v.as_str()).unwrap_or("");
+        let name = if raw_name.starts_with("__MSG_") {
+            resolve_extension_msg(&ver_dir, raw_name)
+                .or_else(|| {
+                    if !short_name.is_empty() && !short_name.starts_with("__MSG_") {
+                        Some(short_name.to_string())
+                    } else {
+                        resolve_extension_msg(&ver_dir, short_name)
+                    }
+                })
+                .unwrap_or_else(|| {
+                    let prefix: String = ext_id.chars().take(8).collect();
+                    format!("Extension ({prefix})")
+                })
+        } else if !raw_name.trim().is_empty() {
+            raw_name.trim().to_string()
+        } else if !short_name.trim().is_empty() {
+            short_name.trim().to_string()
+        } else {
+            ext_id.clone()
+        };
+
+        let version = val
+            .get("version")
+            .and_then(|v| v.as_str())
+            .unwrap_or("1.0")
+            .to_string();
+
+        let raw_desc = val.get("description").and_then(|v| v.as_str()).unwrap_or("");
+        let description = if raw_desc.starts_with("__MSG_") {
+            resolve_extension_msg(&ver_dir, raw_desc).unwrap_or_default()
+        } else {
+            raw_desc.trim().to_string()
+        };
+
+        let perms = val
+            .get("permissions")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0);
+        let host_perms = val
+            .get("host_permissions")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0);
+
+        out.push(BrowserExtensionItem {
+            id: ext_id,
+            browser: browser_label.to_string(),
+            name,
+            version,
+            description,
+            permissions_count: perms + host_perms,
+            path: ver_dir.to_string_lossy().into_owned(),
+        });
+    }
+}
+
 #[tauri::command]
 pub async fn list_browser_extensions() -> AppResult<Vec<BrowserExtensionItem>> {
     tauri::async_runtime::spawn_blocking(|| {
         let mut out = Vec::new();
         for (_id, browser_label, user_data_root) in memory::chromium_user_data_roots() {
             let ext_root = user_data_root.join("Default").join("Extensions");
-            let Ok(ext_ids) = std::fs::read_dir(&ext_root) else {
-                continue;
-            };
-            for id_entry in ext_ids.flatten() {
-                let id_path = id_entry.path();
-                if !id_path.is_dir() {
-                    continue;
-                }
-                let ext_id = id_entry.file_name().to_string_lossy().into_owned();
-                if ext_id.eq_ignore_ascii_case("Temp") {
-                    continue;
-                }
-                let Ok(ver_dirs) = std::fs::read_dir(&id_path) else {
-                    continue;
-                };
-                // Pick the latest version directory that has a manifest.json
-                let mut versions: Vec<PathBuf> = ver_dirs
-                    .flatten()
-                    .map(|e| e.path())
-                    .filter(|p| p.join("manifest.json").is_file())
-                    .collect();
-                versions.sort();
-                let Some(ver_dir) = versions.pop() else {
-                    continue;
-                };
-                let manifest_path = ver_dir.join("manifest.json");
-                let Ok(raw) = std::fs::read_to_string(&manifest_path) else {
-                    continue;
-                };
-                let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
-                    continue;
-                };
-
-                let raw_name = val.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                let short_name = val.get("short_name").and_then(|v| v.as_str()).unwrap_or("");
-                let name = if raw_name.starts_with("__MSG_") {
-                    resolve_extension_msg(&ver_dir, raw_name)
-                        .or_else(|| {
-                            if !short_name.is_empty() && !short_name.starts_with("__MSG_") {
-                                Some(short_name.to_string())
-                            } else {
-                                resolve_extension_msg(&ver_dir, short_name)
-                            }
-                        })
-                        .unwrap_or_else(|| format!("Extension ({})", &ext_id[..ext_id.len().min(8)]))
-                } else if !raw_name.trim().is_empty() {
-                    raw_name.trim().to_string()
-                } else if !short_name.trim().is_empty() {
-                    short_name.trim().to_string()
-                } else {
-                    ext_id.clone()
-                };
-
-                let version = val
-                    .get("version")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("1.0")
-                    .to_string();
-
-                let raw_desc = val.get("description").and_then(|v| v.as_str()).unwrap_or("");
-                let description = if raw_desc.starts_with("__MSG_") {
-                    resolve_extension_msg(&ver_dir, raw_desc).unwrap_or_default()
-                } else {
-                    raw_desc.trim().to_string()
-                };
-
-                let perms = val
-                    .get("permissions")
-                    .and_then(|v| v.as_array())
-                    .map(|a| a.len())
-                    .unwrap_or(0);
-                let host_perms = val
-                    .get("host_permissions")
-                    .and_then(|v| v.as_array())
-                    .map(|a| a.len())
-                    .unwrap_or(0);
-
-                out.push(BrowserExtensionItem {
-                    id: ext_id,
-                    browser: browser_label.to_string(),
-                    name,
-                    version,
-                    description,
-                    permissions_count: perms + host_perms,
-                    path: ver_dir.to_string_lossy().into_owned(),
-                });
-            }
+            collect_extensions_in_dir(&ext_root, browser_label, &mut out);
         }
         out
     })
@@ -3620,7 +3794,7 @@ pub async fn scan_stale_dev_artifacts(
     min_inactive_days: Option<u64>,
 ) -> AppResult<scanner::StaleDevArtifactsReport> {
     let exclusions = safety::load_exclusions(&state.data_dir);
-    let days = min_inactive_days.unwrap_or(30).max(1);
+    let days = scanner::clamp_min_inactive_days(min_inactive_days);
     let roots: Vec<PathBuf> = match custom_roots {
         Some(list) if !list.is_empty() => {
             let valid: Vec<PathBuf> = list
@@ -4207,6 +4381,337 @@ mod tests {
             build_explorer_icon_value(verbatim),
             r#""C:\Program Files\SWEEPR Cleaner\sweepr.exe",0"#
         );
+    }
+
+    #[test]
+    fn concurrent_cleaning_history_and_exclusions_are_serialized_without_data_loss() {
+        use std::sync::{Arc, Barrier};
+
+        let dir = std::env::temp_dir().join(format!("sweepr-cmd-concurrent-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 1. 8 threads on Barrier calling append_cleaning_history_pub -> all 8 entries preserved
+        let threads = 8usize;
+        let barrier = Arc::new(Barrier::new(threads));
+        let mut handles = Vec::with_capacity(threads);
+        for t in 0..threads {
+            let d = dir.clone();
+            let b = Arc::clone(&barrier);
+            handles.push(std::thread::spawn(move || {
+                b.wait();
+                append_cleaning_history_pub(
+                    &d,
+                    CleanHistoryEntry {
+                        id: format!("h_{t}"),
+                        timestamp: 1764000000 + t as u64,
+                        bytes_freed: 1024 * (t as u64 + 1),
+                        files_removed: t as u64 + 1,
+                        categories: vec![format!("cat_{t}")],
+                        mode: "Concurrent Test".into(),
+                    },
+                )
+                .expect("append_cleaning_history_pub must succeed under concurrent lock");
+            }));
+        }
+        for h in handles {
+            h.join().expect("history thread panicked");
+        }
+        let history = load_cleaning_history(&dir);
+        assert_eq!(history.len(), threads, "All 8 concurrent cleaning history entries must be retained");
+        for t in 0..threads {
+            let id = format!("h_{t}");
+            assert!(history.iter().any(|e| e.id == id), "Missing history entry {id}");
+        }
+
+        // 2. 8 threads on Barrier calling add_exclusion_to -> all 8 exclusions preserved,
+        //    then 8 threads on Barrier calling remove_exclusion_from -> 0 remaining
+        let add_barrier = Arc::new(Barrier::new(threads));
+        let mut add_handles = Vec::with_capacity(threads);
+        let paths: Vec<String> = (0..threads)
+            .map(|t| dir.join(format!("excluded_folder_{t}")).to_string_lossy().into_owned())
+            .collect();
+        for p in &paths {
+            let d = dir.clone();
+            let b = Arc::clone(&add_barrier);
+            let p_clone = p.clone();
+            add_handles.push(std::thread::spawn(move || {
+                b.wait();
+                add_exclusion_to(&d, &p_clone).expect("add_exclusion_to must succeed under concurrent lock");
+            }));
+        }
+        for h in add_handles {
+            h.join().expect("add_exclusion thread panicked");
+        }
+        let exclusions = list_exclusions_from(&dir);
+        assert_eq!(exclusions.len(), threads, "All 8 concurrent exclusions must be retained");
+
+        let rm_barrier = Arc::new(Barrier::new(threads));
+        let mut rm_handles = Vec::with_capacity(threads);
+        for p in &paths {
+            let d = dir.clone();
+            let b = Arc::clone(&rm_barrier);
+            let p_clone = p.clone();
+            rm_handles.push(std::thread::spawn(move || {
+                b.wait();
+                remove_exclusion_from(&d, &p_clone).expect("remove_exclusion_from must succeed under concurrent lock");
+            }));
+        }
+        for h in rm_handles {
+            h.join().expect("remove_exclusion thread panicked");
+        }
+        let remaining_exclusions = list_exclusions_from(&dir);
+        assert!(
+            remaining_exclusions.is_empty(),
+            "Concurrent remove_exclusion_from must leave 0 exclusions, found {:?}",
+            remaining_exclusions
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn concurrent_ui_preferences_and_cookie_allowlist_writes_remain_atomic_and_consistent() {
+        use std::sync::{Arc, Barrier};
+
+        let dir = std::env::temp_dir().join(format!("sweepr-prefs-cookies-concurrent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 1. Concurrent save_ui_preferences_to across 8 threads on Barrier + independent field updates
+        let threads = 8usize;
+        let barrier = Arc::new(Barrier::new(threads));
+        let mut pref_handles = Vec::with_capacity(threads);
+        for t in 0..threads {
+            let d = dir.clone();
+            let b = Arc::clone(&barrier);
+            pref_handles.push(std::thread::spawn(move || {
+                b.wait();
+                save_ui_preferences_to(
+                    &d,
+                    &UiPreferences {
+                        theme: if t % 2 == 0 { "dark".into() } else { "light".into() },
+                        language: if t % 2 == 0 { "de".into() } else { "fr".into() },
+                        sidebar_collapsed: t % 2 == 0,
+                        quarantine_budget_bytes: ((t as u64 % 5) + 2) * 1024 * 1024 * 1024,
+                        telemetry_enabled: false,
+                    },
+                )
+                .expect("save_ui_preferences_to must succeed under concurrent lock");
+            }));
+        }
+        for h in pref_handles {
+            h.join().expect("save_ui_preferences_to thread panicked");
+        }
+        let prefs_raw = std::fs::read_to_string(ui_preferences_file(&dir)).expect("ui_preferences.json must exist");
+        let parsed_prefs: UiPreferences =
+            serde_json::from_str(&prefs_raw).expect("ui_preferences.json must remain valid JSON");
+        assert!(parsed_prefs.theme == "dark" || parsed_prefs.theme == "light");
+
+        // Independent field updates via update_ui_preferences_in must not clobber each other
+        save_ui_preferences_to(&dir, &UiPreferences::default()).unwrap();
+        let upd_barrier = Arc::new(Barrier::new(3));
+        let h1 = {
+            let d = dir.clone();
+            let b = Arc::clone(&upd_barrier);
+            std::thread::spawn(move || {
+                b.wait();
+                update_ui_preferences_in(&d, Some("dark".into()), None, None, None, None).unwrap();
+            })
+        };
+        let h2 = {
+            let d = dir.clone();
+            let b = Arc::clone(&upd_barrier);
+            std::thread::spawn(move || {
+                b.wait();
+                update_ui_preferences_in(&d, None, Some("es".into()), None, None, None).unwrap();
+            })
+        };
+        let h3 = {
+            let d = dir.clone();
+            let b = Arc::clone(&upd_barrier);
+            std::thread::spawn(move || {
+                b.wait();
+                update_ui_preferences_in(&d, None, None, Some(true), None, None).unwrap();
+            })
+        };
+        h1.join().unwrap();
+        h2.join().unwrap();
+        h3.join().unwrap();
+        let merged_prefs = load_ui_preferences(&dir);
+        assert_eq!(merged_prefs.theme, "dark");
+        assert_eq!(merged_prefs.language, "es");
+        assert!(merged_prefs.sidebar_collapsed);
+
+        // 2. Concurrent save_cookie_allowlist_to across 8 threads on Barrier
+        let cookie_barrier = Arc::new(Barrier::new(threads));
+        let mut cookie_handles = Vec::with_capacity(threads);
+        for t in 0..threads {
+            let d = dir.clone();
+            let b = Arc::clone(&cookie_barrier);
+            cookie_handles.push(std::thread::spawn(move || {
+                b.wait();
+                save_cookie_allowlist_to(
+                    &d,
+                    vec![format!("site{t}.example.com"), "github.com".into()],
+                )
+                .expect("save_cookie_allowlist_to must succeed under concurrent lock");
+            }));
+        }
+        for h in cookie_handles {
+            h.join().expect("cookie allowlist thread panicked");
+        }
+        let cookie_raw =
+            std::fs::read_to_string(dir.join("cookie_allowlist.json")).expect("cookie_allowlist.json must exist");
+        let parsed_cookies: Vec<String> =
+            serde_json::from_str(&cookie_raw).expect("cookie_allowlist.json must remain valid JSON");
+        assert_eq!(parsed_cookies.len(), 2);
+        assert!(parsed_cookies.contains(&"github.com".to_string()));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn list_browser_extensions_handles_non_ascii_utf8_folder_names_without_panic() {
+        let dir = std::env::temp_dir().join(format!("sweepr-ext-utf8-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // 1. Multi-byte UTF-8 straddling byte offset 8 ("ab_测试_ext": '试' occupies bytes 6..9)
+        let ver_dir_1 = dir.join("ab_测试_ext").join("1.2.3");
+        std::fs::create_dir_all(&ver_dir_1).unwrap();
+        std::fs::write(
+            ver_dir_1.join("manifest.json"),
+            r#"{"name": "__MSG_missing__", "version": "1.2.3"}"#,
+        )
+        .unwrap();
+
+        // 2. 4-byte astral emoji straddling byte offset 8 ("abcdef_🚀_ext": '🚀' occupies bytes 7..11)
+        let ver_dir_2 = dir.join("abcdef_🚀_ext").join("2.0.0");
+        std::fs::create_dir_all(&ver_dir_2).unwrap();
+        std::fs::write(
+            ver_dir_2.join("manifest.json"),
+            r#"{"name": "__MSG_also_missing__", "version": "2.0.0"}"#,
+        )
+        .unwrap();
+
+        // 3. Short multi-byte folder name (< 8 chars)
+        let ver_dir_3 = dir.join("测试").join("0.1.0");
+        std::fs::create_dir_all(&ver_dir_3).unwrap();
+        std::fs::write(
+            ver_dir_3.join("manifest.json"),
+            r#"{"name": "__MSG_none__", "version": "0.1.0"}"#,
+        )
+        .unwrap();
+
+        let mut out = Vec::new();
+        collect_extensions_in_dir(&dir, "Chrome", &mut out);
+        assert_eq!(out.len(), 3);
+
+        let item1 = out.iter().find(|e| e.id == "ab_测试_ext").expect("ab_测试_ext missing");
+        assert_eq!(item1.name, "Extension (ab_测试_ex)");
+
+        let item2 = out.iter().find(|e| e.id == "abcdef_🚀_ext").expect("abcdef_🚀_ext missing");
+        assert_eq!(item2.name, "Extension (abcdef_🚀)");
+
+        let item3 = out.iter().find(|e| e.id == "测试").expect("测试 missing");
+        assert_eq!(item3.name, "Extension (测试)");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn enterprise_policy_enforces_prefs_telemetry_quarantine_and_updates() {
+        use crate::licensing::EnterprisePolicy;
+
+        // 1. Telemetry lock forces telemetry_enabled = false
+        let mut prefs = UiPreferences {
+            telemetry_enabled: true,
+            quarantine_budget_bytes: 5 * 1024 * 1024 * 1024,
+            ..UiPreferences::default()
+        };
+        let lock_policy = EnterprisePolicy {
+            disable_telemetry: Some(true),
+            quarantine_budget_gb: Some(8),
+            ..EnterprisePolicy::default()
+        };
+        apply_enterprise_policy_to_prefs(&mut prefs, &lock_policy);
+        assert!(!prefs.telemetry_enabled);
+        assert_eq!(prefs.quarantine_budget_bytes, 8 * 1024 * 1024 * 1024);
+
+        // 2. QuarantineBudgetGB = 0 sets budget to 0 and forces OS Trash routing
+        let mut zero_prefs = UiPreferences {
+            telemetry_enabled: true,
+            quarantine_budget_bytes: 5 * 1024 * 1024 * 1024,
+            ..UiPreferences::default()
+        };
+        let zero_q_policy = EnterprisePolicy {
+            disable_telemetry: Some(false),
+            quarantine_budget_gb: Some(0),
+            ..EnterprisePolicy::default()
+        };
+        apply_enterprise_policy_to_prefs(&mut zero_prefs, &zero_q_policy);
+        assert!(zero_prefs.telemetry_enabled);
+        assert_eq!(zero_prefs.quarantine_budget_bytes, 0);
+        assert!(effective_clean_use_trash(false, &zero_q_policy));
+        assert!(!effective_clean_use_trash(false, &lock_policy));
+        assert!(effective_clean_use_trash(true, &lock_policy));
+
+        // 3. Out-of-range positive QuarantineBudgetGB values clamp to [2 GiB, 10 GiB] without overflow
+        let mut low_prefs = UiPreferences::default();
+        apply_enterprise_policy_to_prefs(
+            &mut low_prefs,
+            &EnterprisePolicy {
+                quarantine_budget_gb: Some(1),
+                ..EnterprisePolicy::default()
+            },
+        );
+        assert_eq!(low_prefs.quarantine_budget_bytes, cleaner::QUARANTINE_MIN_BUDGET_BYTES);
+
+        let mut high_prefs = UiPreferences::default();
+        apply_enterprise_policy_to_prefs(
+            &mut high_prefs,
+            &EnterprisePolicy {
+                quarantine_budget_gb: Some(u64::MAX),
+                ..EnterprisePolicy::default()
+            },
+        );
+        assert_eq!(high_prefs.quarantine_budget_bytes, cleaner::QUARANTINE_MAX_BUDGET_BYTES);
+
+        // 4. Update policy guards block check_app_update & install_app_update when disable_updates == Some(true)
+        let updates_blocked = EnterprisePolicy {
+            disable_updates: Some(true),
+            ..EnterprisePolicy::default()
+        };
+        let blocked_info = check_update_policy_with("0.1.0", &updates_blocked)
+            .expect("disable_updates=true must return policy AppUpdateInfo");
+        assert!(!blocked_info.update_available);
+        assert_eq!(blocked_info.current_version, "0.1.0");
+        assert_eq!(blocked_info.latest_version, "0.1.0");
+        assert_eq!(blocked_info.min_version, "0.1.0");
+        assert!(!blocked_info.force_update);
+        assert_eq!(
+            blocked_info.notes,
+            "In-app updates are disabled by enterprise policy."
+        );
+        assert_eq!(blocked_info.url, "");
+        assert_eq!(blocked_info.source, "policy");
+        assert!(blocked_info.sha256.is_none());
+        assert!(blocked_info.signature.is_none());
+        assert!(blocked_info.signature_url.is_none());
+
+        let err = ensure_updates_allowed_with(&updates_blocked)
+            .expect_err("install_app_update guard must fail when disabled by policy");
+        assert_eq!(
+            err.to_string(),
+            "In-app updates are disabled by enterprise policy."
+        );
+
+        let updates_allowed = EnterprisePolicy {
+            disable_updates: Some(false),
+            ..EnterprisePolicy::default()
+        };
+        assert!(check_update_policy_with("0.1.0", &updates_allowed).is_none());
+        assert!(ensure_updates_allowed_with(&updates_allowed).is_ok());
     }
 }
 

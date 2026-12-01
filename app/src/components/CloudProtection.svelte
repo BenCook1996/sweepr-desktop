@@ -11,6 +11,7 @@
     type VaultEntry,
   } from "../lib/api";
   import { formatBytes, shortenPath } from "../lib/format";
+  import { createMonotonicSeq } from "../lib/ui-guards";
 
   let { license }: { license: LicenseStatus | null } = $props();
 
@@ -18,6 +19,7 @@
   let error = $state("");
   let status = $state("");
   let scheduleSync = $state(false);
+  let syncScheduleBusy = $state(false);
   let scheduleFreq = $state("daily");
   let addonPriceLabel = $state("£9.99/yr");
   let osPlatform = $state("");
@@ -89,11 +91,16 @@
   }
 
   async function toggleScheduleSync(enabled: boolean, inputEl?: HTMLInputElement) {
+    if (syncScheduleBusy) {
+      if (inputEl) inputEl.checked = scheduleSync;
+      return;
+    }
     if (!hasCloudBundle) {
       if (inputEl) inputEl.checked = scheduleSync;
       await unlockBundle();
       return;
     }
+    syncScheduleBusy = true;
     try {
       const cfg = await api.getScheduleConfig();
       const updated = await api.saveScheduleConfig({
@@ -109,6 +116,8 @@
     } catch (e) {
       if (inputEl) inputEl.checked = scheduleSync;
       handle(e, "Automatic Cloud Backup");
+    } finally {
+      syncScheduleBusy = false;
     }
   }
 
@@ -130,8 +139,9 @@
   let entries = $state<VaultEntry[]>([]);
   let unlocked = $state(false);
   let vaultBusy = $state(false);
+  let pickingFolder = $state(false);
   let vaultDragOver = $state(false);
-  let vaultSwitchSeq = 0;
+  const vaultGuard = createMonotonicSeq();
 
   const isWindowsHost = $derived(
     osPlatform
@@ -160,6 +170,7 @@
   function handleVaultDrop(e: DragEvent) {
     e.preventDefault();
     vaultDragOver = false;
+    if (vaultBusy || pickingFolder) return;
     const files = e.dataTransfer?.files;
     if (!files || files.length === 0) return;
     const next = [...pendingFiles];
@@ -174,10 +185,19 @@
   }
 
   async function pickVaultDir() {
+    if (vaultBusy || pickingFolder) return;
     error = "";
-    const picked = await api
-      .pickFolder("Choose a folder for your locked vault (for example, inside OneDrive or Google Drive)")
-      .catch(() => null);
+    const seq = vaultGuard.next();
+    pickingFolder = true;
+    let picked: string | null = null;
+    try {
+      picked = await api
+        .pickFolder("Choose a folder for your locked vault (for example, inside OneDrive or Google Drive)")
+        .catch(() => null);
+    } finally {
+      pickingFolder = false;
+    }
+    if (!vaultGuard.isCurrent(seq)) return;
     if (picked?.trim()) {
       await switchVaultDir(picked.trim());
     }
@@ -186,31 +206,37 @@
   async function switchVaultDir(nextDir: string) {
     const trimmed = nextDir.trim();
     if (!trimmed) return;
-    const seq = ++vaultSwitchSeq;
+    const seq = vaultGuard.next();
     try {
       const listed = await cloudApi.vaultList(trimmed, undefined);
-      if (seq !== vaultSwitchSeq) return;
+      if (!vaultGuard.isCurrent(seq)) return;
       error = "";
       vaultDir = trimmed;
       entries = listed;
       unlocked = false;
     } catch (e) {
-      if (seq !== vaultSwitchSeq) return;
+      if (!vaultGuard.isCurrent(seq)) return;
       error = errorMessage(e);
     }
   }
 
   async function refreshVault(withPassword = false) {
+    const seq = vaultGuard.next();
+    const targetDir = vaultDir;
+    const pwToUse = withPassword && password.length >= 8 ? password : undefined;
     try {
-      const pwToUse = withPassword && password.length >= 8 ? password : undefined;
-      entries = await cloudApi.vaultList(vaultDir, pwToUse);
-      unlocked = Boolean(pwToUse && entries.some((e) => e.original_name));
+      const listed = await cloudApi.vaultList(targetDir, pwToUse);
+      if (!vaultGuard.isCurrent(seq)) return;
+      entries = listed;
+      unlocked = Boolean(pwToUse && listed.some((e) => e.original_name));
     } catch (e) {
+      if (!vaultGuard.isCurrent(seq)) return;
       error = errorMessage(e);
     }
   }
 
   async function lockVault() {
+    vaultGuard.invalidate();
     password = "";
     confirmPassword = "";
     showPassword = false;
@@ -220,13 +246,23 @@
   }
 
   async function addFile() {
-    const picked = await api.pickFile("Choose a photo or document to lock with a password").catch(() => null);
+    if (vaultBusy || pickingFolder) return;
+    const seq = vaultGuard.next();
+    pickingFolder = true;
+    let picked: string | null = null;
+    try {
+      picked = await api.pickFile("Choose a photo or document to lock with a password").catch(() => null);
+    } finally {
+      pickingFolder = false;
+    }
+    if (!vaultGuard.isCurrent(seq) || vaultBusy) return;
     if (picked?.trim() && !pendingFiles.includes(picked.trim())) {
       pendingFiles = [...pendingFiles, picked.trim()];
     }
   }
 
   async function encrypt() {
+    if (vaultBusy || pickingFolder) return;
     error = "";
     status = "";
     if (password.length < 8) return void (error = "Please use a password of at least 8 characters.");
@@ -253,14 +289,25 @@
   }
 
   async function restore(entry: VaultEntry) {
+    if (vaultBusy || pickingFolder) return;
     error = "";
     status = "";
-    if (!password) return void (error = "Please enter your vault password first.");
-    const dest = await api.pickFolder("Choose a folder to unlock this file into").catch(() => null);
+    const unlockPassword = password;
+    const currentVaultDir = vaultDir;
+    if (!unlockPassword) return void (error = "Please enter your vault password first.");
+    const seq = vaultGuard.next();
+    pickingFolder = true;
+    let dest: string | null = null;
+    try {
+      dest = await api.pickFolder("Choose a folder to unlock this file into").catch(() => null);
+    } finally {
+      pickingFolder = false;
+    }
+    if (!vaultGuard.isCurrent(seq) || !unlockPassword || vaultDir !== currentVaultDir) return;
     if (!dest?.trim()) return;
     vaultBusy = true;
     try {
-      const rep = await cloudApi.vaultDecrypt([entry.vault_path], password, dest.trim(), false);
+      const rep = await cloudApi.vaultDecrypt([entry.vault_path], unlockPassword, dest.trim(), false);
       status = rep.processed.length
         ? `Unlocked "${rep.processed[0].original_name}" into ${dest.trim()}.`
         : `Could not unlock: ${rep.skipped.join("; ")}`;
@@ -284,30 +331,42 @@
   });
 
   async function pick(kind: "src" | "dst") {
-    const picked = await api
-      .pickFolder(
-        kind === "src"
-          ? "Choose the folder you want to protect (e.g. OneDrive\\Documents)"
-          : "Choose where to save the backup copy (e.g. Google Drive\\Backups)"
-      )
-      .catch(() => null);
-    if (!picked?.trim()) return;
+    if (syncBusy !== null || pickingFolder) return;
+    pickingFolder = true;
+    let picked: string | null = null;
+    try {
+      picked = await api
+        .pickFolder(
+          kind === "src"
+            ? "Choose the folder you want to protect (e.g. OneDrive\\Documents)"
+            : "Choose where to save the backup copy (e.g. Google Drive\\Backups)"
+        )
+        .catch(() => null);
+    } finally {
+      pickingFolder = false;
+    }
+    if (!picked?.trim() || syncBusy !== null) return;
     if (kind === "src") syncSource = picked.trim();
     else syncDest = picked.trim();
   }
 
   async function addPair() {
+    if (syncBusy !== null || pickingFolder || !syncSource || !syncDest) return;
     error = "";
+    syncBusy = "add";
     try {
       pairs = await cloudApi.syncAdd(syncSource, syncDest);
       syncSource = "";
       syncDest = "";
     } catch (e) {
       handle(e, "Cloud Backup");
+    } finally {
+      syncBusy = null;
     }
   }
 
   async function runPair(id?: string) {
+    if (syncBusy !== null) return;
     error = "";
     status = "";
     syncBusy = id ?? "all";
@@ -325,7 +384,13 @@
   }
 
   async function removePair(id: string) {
-    pairs = await cloudApi.syncRemove(id).catch(() => pairs);
+    if (syncBusy !== null) return;
+    syncBusy = id;
+    try {
+      pairs = await cloudApi.syncRemove(id).catch(() => pairs);
+    } finally {
+      syncBusy = null;
+    }
   }
 
   const providerOf = (path: string) =>
@@ -372,9 +437,9 @@
         </div>
         <span class="spacer"></span>
         {#if unlocked}
-          <button class="ghost small-btn" onclick={lockVault}>Lock Vault</button>
+          <button class="ghost small-btn" onclick={lockVault} disabled={vaultBusy || pickingFolder}>Lock Vault</button>
         {/if}
-        <button class="ghost small-btn" onclick={addFile}>+ Add File</button>
+        <button class="ghost small-btn" onclick={addFile} disabled={vaultBusy || pickingFolder}>+ Add File</button>
       </div>
 
       <div class="field">
@@ -385,6 +450,7 @@
             type={showPassword ? "text" : "password"}
             placeholder="Vault password (8+ chars)"
             bind:value={password}
+            disabled={vaultBusy || pickingFolder}
             oninput={() => {
               if (password.length >= 8 && entries.length > 0) {
                 refreshVault(true);
@@ -408,6 +474,7 @@
             type={showPassword ? "text" : "password"}
             placeholder="Confirm password"
             bind:value={confirmPassword}
+            disabled={vaultBusy || pickingFolder}
             autocomplete="new-password"
             aria-invalid={pwMismatch}
           />
@@ -422,14 +489,15 @@
               <span class="path grow" title={f}>{shortenPath(f, 52)}</span>
               <button
                 class="ghost small-btn"
-                onclick={() => (pendingFiles = pendingFiles.filter((x) => x !== f))}
+                onclick={() => { if (!vaultBusy && !pickingFolder) pendingFiles = pendingFiles.filter((x) => x !== f); }}
+                disabled={vaultBusy || pickingFolder}
               >
                 ×
               </button>
             </div>
           {/each}
           <label class="check">
-            <input type="checkbox" bind:checked={removeOriginals} />
+            <input type="checkbox" bind:checked={removeOriginals} disabled={vaultBusy || pickingFolder} />
             <span>Remove original file</span>
           </label>
         </div>
@@ -438,7 +506,7 @@
       <button
         class="primary"
         onclick={encrypt}
-        disabled={vaultBusy || !pendingFiles.length}
+        disabled={vaultBusy || pickingFolder || !pendingFiles.length}
         aria-busy={vaultBusy}
       >
         {vaultBusy ? "Locking…" : "Lock Files"}
@@ -456,6 +524,7 @@
           e.preventDefault();
           e.stopPropagation();
           vaultDragOver = false;
+          if (vaultBusy || pickingFolder) return;
           const item = e.dataTransfer?.items?.[0];
           const entry = item?.webkitGetAsEntry?.();
           const f = e.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
@@ -487,7 +556,7 @@
         <span class="path" title={vaultDir || "SWEEPR Private Vault"}>
           {vaultDir ? shortenPath(vaultDir, 38) : "SWEEPR Private Vault"}
         </span>
-        <button class="ghost small-btn" onclick={pickVaultDir}>Folder…</button>
+        <button class="ghost small-btn" onclick={pickVaultDir} disabled={vaultBusy || pickingFolder}>Folder…</button>
       </div>
 
       <div class="vault-list">
@@ -495,7 +564,7 @@
           <div class="row small sub-box">
             <span class="grow">{unlocked && e.original_name ? e.original_name : "Locked File"}</span>
             <span class="muted">{formatBytes(e.size)}</span>
-            <button class="ghost small-btn" onclick={() => restore(e)} disabled={vaultBusy}>
+            <button class="ghost small-btn" onclick={() => restore(e)} disabled={vaultBusy || pickingFolder}>
               Unlock
             </button>
           </div>
@@ -519,17 +588,17 @@
           <span class="path small grow" title={syncSource}>
             {syncSource ? shortenPath(syncSource, 44) : "Source folder"}
           </span>
-          <button class="ghost small-btn" onclick={() => pick("src")}>Choose</button>
+          <button class="ghost small-btn" onclick={() => pick("src")} disabled={syncBusy !== null || pickingFolder}>Choose</button>
         </div>
 
         <div class="row sub-box">
           <span class="path small grow" title={syncDest}>
             {syncDest ? shortenPath(syncDest, 44) : "Backup folder"}
           </span>
-          <button class="ghost small-btn" onclick={() => pick("dst")}>Choose</button>
+          <button class="ghost small-btn" onclick={() => pick("dst")} disabled={syncBusy !== null || pickingFolder}>Choose</button>
         </div>
 
-        <button class="primary" onclick={addPair} disabled={!syncSource || !syncDest}>
+        <button class="primary" onclick={addPair} disabled={!syncSource || !syncDest || syncBusy !== null}>
           Save Rule
         </button>
       </div>
@@ -546,7 +615,7 @@
             <div class="row small muted" style="margin-top: 4px;">
               <span>{fmtTime(p.last_run_at)}</span>
               <span class="spacer"></span>
-              <button class="ghost small-btn" onclick={() => removePair(p.id)}>Remove</button>
+              <button class="ghost small-btn" onclick={() => removePair(p.id)} disabled={syncBusy !== null}>Remove</button>
               <button
                 class="primary small-btn"
                 onclick={() => runPair(p.id)}
@@ -565,6 +634,7 @@
         <input
           type="checkbox"
           checked={scheduleSync && hasCloudBundle}
+          disabled={syncScheduleBusy}
           onchange={(e) => {
             const target = e.currentTarget as HTMLInputElement;
             toggleScheduleSync(target.checked, target);

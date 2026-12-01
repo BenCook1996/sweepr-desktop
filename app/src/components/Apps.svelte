@@ -74,6 +74,8 @@
   let skippedBrokenPaths = $state<Record<string, boolean>>({});
   let regIssues = $state<RegistryIssue[]>(cachedRegIssues);
   let regBackups = $state<RegistryBackupEntry[]>(cachedRegBackups);
+  let restoringBackupIds = $state<Record<string, boolean>>({});
+  let fixingRegKeys = $state<Record<string, boolean>>({});
   let showLeftoverDetails = $state(false);
   let orphansLoading = $state(false);
   let orphansLoaded = $state(cachedOrphansLoaded);
@@ -84,6 +86,7 @@
   let proNotice = $state<string | null>(null);
   let error = $state<string | null>(null);
   let confirmUninstallId = $state<string | null>(null);
+  let uninstallingId = $state<string | null>(null);
   let searchInputEl = $state<HTMLInputElement | null>(null);
   let showOrphansConfirm = $state(false);
   let pendingSingleRegIssue = $state<RegistryIssue | null>(null);
@@ -130,7 +133,7 @@
             a.name.toLowerCase().includes(q) ||
             (a.publisher && a.publisher.toLowerCase().includes(q))
         )
-      : byKind.filter((a) => a.estimated_size > 0 || a.kind === "uwp");
+      : byKind.filter((a) => a.estimated_size > 0 || a.kind === "uwp" || a.kind === "linux" || a.kind === "macos");
     return [...base].sort((a, b) => b.estimated_size - a.estimated_size);
   });
 
@@ -188,6 +191,7 @@
   }
 
   async function uninstall(app: InstalledApp) {
+    if (batchRunning || uninstallingId !== null) return;
     if (!license?.active) {
       handleError({ kind: "payment_required" }, "App uninstaller");
       return;
@@ -197,6 +201,7 @@
       return;
     }
     confirmUninstallId = null;
+    uninstallingId = app.id;
     error = null;
     proNotice = null;
     batchReport = null;
@@ -211,9 +216,15 @@
       statusNotice =
         app.kind === "uwp"
           ? `Removed Microsoft Store app ${app.name}.`
-          : `Opened the uninstaller for ${app.name}.`;
+          : app.kind === "macos"
+            ? `Moved ${app.name} to Trash.`
+            : app.kind === "linux"
+              ? `Removed ${app.name}.`
+              : `Opened the uninstaller for ${app.name}.`;
     } catch (e) {
       handleError(e, "App uninstaller");
+    } finally {
+      uninstallingId = null;
     }
   }
 
@@ -231,6 +242,7 @@
   }
 
   async function runBatchUninstall() {
+    if (batchRunning || uninstallingId !== null) return;
     const ids = selectedAppList.map((a) => a.id);
     if (ids.length === 0) return;
     if (!license?.active) {
@@ -269,6 +281,7 @@
   }
 
   async function openForceRemovePreview(id: string) {
+    if (forcePreviewLoading !== null || forceRemoving || batchRunning || uninstallingId !== null) return;
     error = null;
     forceReport = null;
     forcePreviewLoading = id;
@@ -282,7 +295,7 @@
   }
 
   async function executeForceRemove() {
-    if (!forcePreview) return;
+    if (!forcePreview || forceRemoving || batchRunning || uninstallingId !== null) return;
     if (!license?.active) {
       handleError({ kind: "payment_required" }, "Force Remove Leftovers");
       return;
@@ -331,6 +344,7 @@
   }
 
   async function upgradePkg(pkg: OutdatedApp) {
+    if (upgradingId !== null || batchRunning || uninstallingId !== null) return;
     if (!license?.active) {
       handleError({ kind: "payment_required" }, "App updater");
       return;
@@ -351,6 +365,7 @@
   }
 
   async function scanAllOrphans() {
+    if (orphansLoading || cleaningOrphans) return;
     orphansLoading = true;
     orphansLoaded = true;
     error = null;
@@ -377,6 +392,8 @@
       handleError({ kind: "payment_required" }, "Registry cleaner");
       return;
     }
+    if (fixingRegKeys[issue.key] || cleaningOrphans || orphansLoading) return;
+    fixingRegKeys = { ...fixingRegKeys, [issue.key]: true };
     error = null;
     try {
       await api.fixRegistryIssue(issue.key);
@@ -385,10 +402,15 @@
       statusNotice = `Backed up and fixed registry key: ${issue.name}`;
     } catch (e) {
       handleError(e, "Registry cleaner");
+    } finally {
+      const { [issue.key]: _, ...rest } = fixingRegKeys;
+      fixingRegKeys = rest;
     }
   }
 
   async function restoreRegBackup(backup: RegistryBackupEntry) {
+    if (restoringBackupIds[backup.id]) return;
+    restoringBackupIds = { ...restoringBackupIds, [backup.id]: true };
     error = null;
     try {
       await api.restoreRegistryBackup(backup.id);
@@ -397,6 +419,9 @@
       statusNotice = `Restored registry key: ${backup.name}`;
     } catch (e) {
       handleError(e, "Registry repair");
+    } finally {
+      const { [backup.id]: _, ...rest } = restoringBackupIds;
+      restoringBackupIds = rest;
     }
   }
 
@@ -477,12 +502,13 @@
   const appsConfirmTotalItems = $derived(pendingSingleRegIssue ? 1 : totalOrphanCount);
 
   function requestCleanAllOrphans() {
-    if (totalOrphanCount === 0) return;
+    if (cleaningOrphans || orphansLoading || Object.keys(fixingRegKeys).length > 0 || totalOrphanCount === 0) return;
     pendingSingleRegIssue = null;
     showOrphansConfirm = true;
   }
 
   function requestFixRegistry(issue: RegistryIssue) {
+    if (fixingRegKeys[issue.key] || cleaningOrphans || orphansLoading) return;
     pendingSingleRegIssue = issue;
     showOrphansConfirm = true;
   }
@@ -499,6 +525,7 @@
   }
 
   async function cleanAllOrphans() {
+    if (cleaningOrphans || orphansLoading || Object.keys(fixingRegKeys).length > 0) return;
     if (!license?.active) {
       handleError({ kind: "payment_required" }, "Leftovers cleanup");
       return;
@@ -697,11 +724,11 @@
                 <strong class="app-name">{res.name}</strong>
                 <span class="muted small">{res.message}</span>
               </div>
-              {#if !res.ok && !res.id.startsWith("UWP:")}
+              {#if !res.ok && (res.id.startsWith("HKLM") || res.id.startsWith("HKCU"))}
                 <button
                   type="button"
                   class="ghost small-btn"
-                  disabled={forcePreviewLoading === res.id}
+                  disabled={forcePreviewLoading !== null || forceRemoving || batchRunning || uninstallingId !== null}
                   onclick={() => openForceRemovePreview(res.id)}
                 >
                   {forcePreviewLoading === res.id ? "…" : "Force Remove Leftovers"}
@@ -768,7 +795,7 @@
               <button
                 type="button"
                 class="ghost small-btn"
-                disabled={batchRunning || forcePreviewLoading === app.id}
+                disabled={forcePreviewLoading !== null || forceRemoving || batchRunning || uninstallingId !== null}
                 onclick={() => openForceRemovePreview(app.id)}
                 title="Remove orphaned install directory, AppData leftovers, and Uninstall registry key"
               >
@@ -778,10 +805,10 @@
             <button
               class={confirmUninstallId === app.id ? "primary small-btn" : "ghost small-btn"}
               style={confirmUninstallId === app.id ? "background: var(--danger);" : ""}
-              disabled={batchRunning}
+              disabled={batchRunning || uninstallingId === app.id}
               onclick={() => uninstall(app)}
             >
-              {confirmUninstallId === app.id ? "Confirm Uninstall" : "Uninstall"}
+              {uninstallingId === app.id ? "Uninstalling…" : confirmUninstallId === app.id ? "Confirm Uninstall" : "Uninstall"}
             </button>
           </div>
         {/each}
@@ -821,7 +848,7 @@
                 <div class="spacer"></div>
                 <button
                   class="primary small-btn"
-                  disabled={upgradingId === pkg.id}
+                  disabled={upgradingId !== null || batchRunning || uninstallingId !== null}
                   onclick={() => upgradePkg(pkg)}
                 >
                   {upgradingId === pkg.id ? "…" : "Update"}
@@ -836,7 +863,7 @@
       <section class="card maint-card">
         <div class="row" style="justify-content: space-between; align-items: center;">
           <h3>App Leftovers &amp; Safe Registry Repair</h3>
-          <button class="ghost small-btn" disabled={orphansLoading} onclick={scanAllOrphans}>
+          <button class="ghost small-btn" disabled={orphansLoading || cleaningOrphans} onclick={scanAllOrphans}>
             {orphansLoading ? "…" : "Scan"}
           </button>
         </div>
@@ -862,7 +889,7 @@
             <div class="row" style="gap: 8px; margin-top: 10px;">
               <button
                 class="primary small-btn"
-                disabled={cleaningOrphans || totalOrphanCount === 0}
+                disabled={cleaningOrphans || orphansLoading || totalOrphanCount === 0}
                 onclick={requestCleanAllOrphans}
               >
                 {cleaningOrphans ? "Cleaning…" : "Clean Leftovers"}
@@ -919,7 +946,13 @@
                     <strong class="app-name">{reg.name}</strong>
                     <span class="muted small">{reg.issue_type} · {shortenPath(reg.key, 50)}</span>
                   </div>
-                  <button class="ghost small-btn" onclick={() => requestFixRegistry(reg)}>Fix</button>
+                  <button
+                    class="ghost small-btn"
+                    disabled={!!fixingRegKeys[reg.key] || cleaningOrphans || orphansLoading}
+                    onclick={() => requestFixRegistry(reg)}
+                  >
+                    {fixingRegKeys[reg.key] ? "Fixing…" : "Fix"}
+                  </button>
                 </div>
               {/each}
             </div>
@@ -941,7 +974,13 @@
                     <span class="badge">Force Remove Snapshot</span>
                     <span class="badge free">Files in Recycle Bin</span>
                   {:else}
-                    <button class="ghost small-btn" onclick={() => restoreRegBackup(bkp)}>Restore</button>
+                    <button
+                      class="ghost small-btn"
+                      disabled={!!restoringBackupIds[bkp.id]}
+                      onclick={() => restoreRegBackup(bkp)}
+                    >
+                      {restoringBackupIds[bkp.id] ? "Restoring…" : "Restore"}
+                    </button>
                   {/if}
                 </div>
               {/each}

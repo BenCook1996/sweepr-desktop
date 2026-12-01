@@ -456,6 +456,8 @@ export function applyRoasReallocation(
 
   if (Array.isArray(input.keyword_overrides)) {
     for (const item of input.keyword_overrides) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      if (typeof item.query !== "string") continue;
       const q = normalizeKeyword(item.query);
       if (!q) continue;
       existingOverrides[q] = {

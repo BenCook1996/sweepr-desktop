@@ -12,9 +12,11 @@ use crate::safety;
 use crate::scanner;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const TASK_NAME: &str = "SweeprScheduledClean";
+static SCHEDULE_CONFIG_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct ScheduleConfig {
@@ -99,7 +101,35 @@ fn normalize_day_of_week(raw: &str) -> String {
     }
 }
 
-pub fn load_config(data_dir: &Path) -> ScheduleConfig {
+pub(crate) fn apply_enterprise_policy_to_schedule_config(
+    cfg: &mut ScheduleConfig,
+    policy: &crate::licensing::EnterprisePolicy,
+) {
+    if policy.disable_scheduled_clean == Some(true) {
+        cfg.enabled = false;
+    }
+}
+
+pub(crate) fn ensure_scheduled_clean_allowed_with(
+    policy: &crate::licensing::EnterprisePolicy,
+) -> AppResult<()> {
+    if policy.disable_scheduled_clean == Some(true) {
+        Err(AppError::Other(
+            "Scheduled cleaning is disabled by enterprise policy.".into(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+pub(crate) fn scheduled_clean_use_trash(
+    policy: &crate::licensing::EnterprisePolicy,
+    quarantine_budget_bytes: u64,
+) -> bool {
+    policy.quarantine_budget_gb == Some(0) || quarantine_budget_bytes == 0
+}
+
+fn load_config_unlocked(data_dir: &Path) -> ScheduleConfig {
     let path = config_path(data_dir);
     let mut cfg: ScheduleConfig = std::fs::read_to_string(&path)
         .ok()
@@ -115,11 +145,25 @@ pub fn load_config(data_dir: &Path) -> ScheduleConfig {
     cfg.day_of_week = normalize_day_of_week(&cfg.day_of_week);
     cfg.day_of_month = cfg.day_of_month.clamp(1, 28);
     cfg.os_task_registered = is_os_task_registered();
+    let policy = crate::licensing::read_enterprise_policy();
+    apply_enterprise_policy_to_schedule_config(&mut cfg, &policy);
     cfg
 }
 
-pub fn save_config(data_dir: &Path, mut cfg: ScheduleConfig) -> AppResult<ScheduleConfig> {
-    let _ = std::fs::create_dir_all(data_dir);
+pub fn load_config(data_dir: &Path) -> ScheduleConfig {
+    let _guard = SCHEDULE_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    load_config_unlocked(data_dir)
+}
+
+fn save_config_inner_with_policy(
+    data_dir: &Path,
+    mut cfg: ScheduleConfig,
+    sync_os: bool,
+    policy: &crate::licensing::EnterprisePolicy,
+) -> AppResult<ScheduleConfig> {
+    if cfg.enabled {
+        ensure_scheduled_clean_allowed_with(policy)?;
+    }
     cfg.frequency = match cfg.frequency.trim().to_ascii_lowercase().as_str() {
         "weekly" => "weekly".into(),
         "monthly" => "monthly".into(),
@@ -133,15 +177,62 @@ pub fn save_config(data_dir: &Path, mut cfg: ScheduleConfig) -> AppResult<Schedu
     cfg.day_of_week = normalize_day_of_week(&cfg.day_of_week);
     cfg.day_of_month = cfg.day_of_month.clamp(1, 28);
 
-    // Sync with OS Task Scheduler
-    sync_os_task(&cfg, data_dir)?;
-    cfg.os_task_registered = is_os_task_registered();
+    let _guard = SCHEDULE_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = std::fs::create_dir_all(data_dir);
+
+    if sync_os {
+        // Sync with OS Task Scheduler
+        sync_os_task(&cfg, data_dir)?;
+        cfg.os_task_registered = is_os_task_registered();
+    }
 
     let json = serde_json::to_string_pretty(&cfg)
         .map_err(|e| AppError::Other(format!("Failed to serialize schedule config: {e}")))?;
-    std::fs::write(config_path(data_dir), json)
+    crate::safety::atomic_write(&config_path(data_dir), json.as_bytes())
         .map_err(|e| AppError::Other(format!("Failed to save schedule config: {e}")))?;
     Ok(cfg)
+}
+
+fn save_config_inner(
+    data_dir: &Path,
+    cfg: ScheduleConfig,
+    sync_os: bool,
+) -> AppResult<ScheduleConfig> {
+    let policy = crate::licensing::read_enterprise_policy();
+    save_config_inner_with_policy(data_dir, cfg, sync_os, &policy)
+}
+
+pub fn save_config(data_dir: &Path, cfg: ScheduleConfig) -> AppResult<ScheduleConfig> {
+    save_config_inner(data_dir, cfg, true)
+}
+
+fn apply_scheduled_run_status(
+    data_dir: &Path,
+    run_at: u64,
+    bytes_found: u64,
+    bytes_freed: u64,
+    files_removed: u64,
+    cloud_synced: Option<(u64, u64)>,
+    os_task_registered: bool,
+) -> ScheduleConfig {
+    let _guard = SCHEDULE_CONFIG_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = std::fs::create_dir_all(data_dir);
+    // Reload latest config from disk so user edits made mid-run are never overwritten.
+    let mut latest = load_config_unlocked(data_dir);
+    latest.last_run_at = Some(run_at);
+    latest.last_bytes_found = Some(bytes_found);
+    latest.last_bytes_freed = Some(bytes_freed);
+    latest.last_files_removed = Some(files_removed);
+    if let Some((copied, bytes)) = cloud_synced {
+        latest.last_cloud_files_synced = Some(copied);
+        latest.last_cloud_bytes_synced = Some(bytes);
+    }
+    latest.os_task_registered = os_task_registered;
+
+    if let Ok(json) = serde_json::to_string_pretty(&latest) {
+        let _ = crate::safety::atomic_write(&config_path(data_dir), json.as_bytes());
+    }
+    latest
 }
 
 #[cfg(target_os = "windows")]
@@ -301,8 +392,10 @@ fn sync_os_task(_cfg: &ScheduleConfig, _data_dir: &Path) -> AppResult<()> {
 }
 
 pub async fn execute_scheduled_run(data_dir: &Path, licensing: &Licensing) -> AppResult<ScheduleConfig> {
+    let policy = crate::licensing::read_enterprise_policy();
+    ensure_scheduled_clean_allowed_with(&policy)?;
     licensing.require_active().await?;
-    let mut cfg = load_config(data_dir);
+    let cfg = load_config(data_dir);
     let exclusions = safety::load_exclusions(data_dir);
     let all_rules = rules::all_with_custom(data_dir);
 
@@ -332,13 +425,14 @@ pub async fn execute_scheduled_run(data_dir: &Path, licensing: &Licensing) -> Ap
         let clean_ids: Vec<String> = cleanable_rules.iter().map(|r| r.id.to_string()).collect();
         let data_dir_clean = data_dir.to_path_buf();
         let q_budget = crate::commands::load_ui_preferences(&data_dir_clean).quarantine_budget_bytes;
+        let use_trash = scheduled_clean_use_trash(&policy, q_budget);
         let reports = tokio::task::spawn_blocking(move || {
             cleanable_rules
                 .iter()
                 .map(|r| {
                     cleaner::clean_with_exclusions_quarantine_and_options(
                         r,
-                        false,
+                        use_trash,
                         &exclusions,
                         Some(&data_dir_clean),
                         None,
@@ -374,6 +468,7 @@ pub async fn execute_scheduled_run(data_dir: &Path, licensing: &Licensing) -> Ap
         let _ = append_cleaning_history_pub(data_dir, entry);
     }
 
+    let mut cloud_synced: Option<(u64, u64)> = None;
     if cfg.sync_cloud_backups && licensing.require_addon(crate::cloud_commands::CLOUD_BUNDLE_ADDON).await.is_ok() {
         let data_dir_sync = data_dir.to_path_buf();
         if let Ok(Ok(reps)) = tokio::task::spawn_blocking(move || {
@@ -383,22 +478,21 @@ pub async fn execute_scheduled_run(data_dir: &Path, licensing: &Licensing) -> Ap
         {
             let copied: u64 = reps.iter().map(|r| r.files_copied).sum();
             let bytes: u64 = reps.iter().map(|r| r.bytes_copied).sum();
-            cfg.last_cloud_files_synced = Some(copied);
-            cfg.last_cloud_bytes_synced = Some(bytes);
+            cloud_synced = Some((copied, bytes));
         }
     }
 
-    cfg.last_run_at = Some(now_secs());
-    cfg.last_bytes_found = Some(report.total_bytes);
-    cfg.last_bytes_freed = Some(total_freed);
-    cfg.last_files_removed = Some(total_removed);
-    cfg.os_task_registered = is_os_task_registered();
+    let updated = apply_scheduled_run_status(
+        data_dir,
+        now_secs(),
+        report.total_bytes,
+        total_freed,
+        total_removed,
+        cloud_synced,
+        is_os_task_registered(),
+    );
 
-    if let Ok(json) = serde_json::to_string_pretty(&cfg) {
-        let _ = std::fs::write(config_path(data_dir), json);
-    }
-
-    Ok(cfg)
+    Ok(updated)
 }
 
 pub fn resolve_validated_data_dir(args: &[String]) -> PathBuf {
@@ -505,6 +599,190 @@ mod tests {
         assert_eq!(loaded.day_of_month, 28);
         assert_eq!(loaded.categories, vec!["system_temp".to_string()]);
         assert!(loaded.sync_cloud_backups);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn concurrent_save_config_and_run_status_merge_preserves_user_edits() {
+        use std::sync::{Arc, Barrier};
+
+        let dir = std::env::temp_dir().join(format!(
+            "sweepr-sched-concurrent-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // 1. Mid-run user edit simulation: run starts with initial snapshot (`enabled: true, daily`),
+        // user updates config mid-run (`enabled: false, weekly, 21:15`), then run finishes and calls
+        // `apply_scheduled_run_status`.
+        let initial = ScheduleConfig {
+            enabled: true,
+            frequency: "daily".into(),
+            time: "03:00".into(),
+            categories: vec!["system_temp".into()],
+            ..ScheduleConfig::default()
+        };
+        save_config_inner(&dir, initial, false).unwrap();
+
+        let _run_started_snapshot = load_config(&dir);
+
+        let user_edit = ScheduleConfig {
+            enabled: false,
+            frequency: "weekly".into(),
+            time: "21:15".into(),
+            day_of_week: "FRI".into(),
+            categories: vec!["chrome".into()],
+            sync_cloud_backups: true,
+            ..ScheduleConfig::default()
+        };
+        save_config_inner(&dir, user_edit, false).unwrap();
+
+        let merged = apply_scheduled_run_status(
+            &dir,
+            1764000123,
+            4096,
+            2048,
+            3,
+            Some((5, 10240)),
+            false,
+        );
+        assert!(!merged.enabled, "mid-run user disable must be preserved");
+        assert_eq!(merged.frequency, "weekly");
+        assert_eq!(merged.time, "21:15");
+        assert_eq!(merged.day_of_week, "FRI");
+        assert_eq!(merged.categories, vec!["chrome".to_string()]);
+        assert!(merged.sync_cloud_backups);
+        assert_eq!(merged.last_run_at, Some(1764000123));
+        assert_eq!(merged.last_bytes_found, Some(4096));
+        assert_eq!(merged.last_bytes_freed, Some(2048));
+        assert_eq!(merged.last_files_removed, Some(3));
+        assert_eq!(merged.last_cloud_files_synced, Some(5));
+        assert_eq!(merged.last_cloud_bytes_synced, Some(10240));
+
+        // 2. Multi-threaded Barrier stress test: concurrent save_config_inner + apply_scheduled_run_status
+        // must serialize cleanly via SCHEDULE_CONFIG_LOCK + safety::atomic_write with zero parse errors.
+        let rounds = 10usize;
+        for r in 0..rounds {
+            let barrier = Arc::new(Barrier::new(6));
+            let mut handles = Vec::with_capacity(6);
+            for t in 0..4 {
+                let d = dir.clone();
+                let b = Arc::clone(&barrier);
+                handles.push(std::thread::spawn(move || {
+                    b.wait();
+                    let cfg = ScheduleConfig {
+                        enabled: false,
+                        frequency: if t % 2 == 0 { "weekly".into() } else { "monthly".into() },
+                        time: format!("{:02}:30", 8 + t),
+                        day_of_month: (t as u8) + 1,
+                        categories: vec![format!("cat_{t}")],
+                        ..ScheduleConfig::default()
+                    };
+                    save_config_inner(&d, cfg, false).expect("save_config_inner must not fail under contention");
+                }));
+            }
+            for s in 0..2 {
+                let d = dir.clone();
+                let b = Arc::clone(&barrier);
+                handles.push(std::thread::spawn(move || {
+                    b.wait();
+                    let _ = apply_scheduled_run_status(
+                        &d,
+                        1764001000 + (r as u64) * 10 + (s as u64),
+                        8192,
+                        4096,
+                        7,
+                        None,
+                        false,
+                    );
+                }));
+            }
+            for h in handles {
+                h.join().expect("scheduler concurrency thread panicked");
+            }
+
+            let raw = std::fs::read_to_string(config_path(&dir)).expect("schedule_config.json must exist");
+            let parsed: ScheduleConfig =
+                serde_json::from_str(&raw).expect("schedule_config.json must remain valid JSON");
+            assert!(
+                parsed.frequency == "weekly" || parsed.frequency == "monthly",
+                "unexpected frequency: {}",
+                parsed.frequency
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn enterprise_policy_blocks_scheduled_clean_and_honors_zero_quarantine() {
+        use crate::licensing::EnterprisePolicy;
+
+        let dir = std::env::temp_dir().join(format!("sweepr-sched-policy-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let blocked = EnterprisePolicy {
+            disable_scheduled_clean: Some(true),
+            quarantine_budget_gb: Some(0),
+            ..EnterprisePolicy::default()
+        };
+        let allowed = EnterprisePolicy {
+            disable_scheduled_clean: Some(false),
+            quarantine_budget_gb: Some(5),
+            ..EnterprisePolicy::default()
+        };
+
+        // 1. Load helper forces cfg.enabled = false when policy disables scheduled clean
+        let mut cfg = ScheduleConfig {
+            enabled: true,
+            ..ScheduleConfig::default()
+        };
+        apply_enterprise_policy_to_schedule_config(&mut cfg, &allowed);
+        assert!(cfg.enabled);
+        apply_enterprise_policy_to_schedule_config(&mut cfg, &blocked);
+        assert!(!cfg.enabled);
+
+        // 2. Save with enabled=true under blocked policy returns Err; enabled=false still saves cleanly
+        let enabled_cfg = ScheduleConfig {
+            enabled: true,
+            ..ScheduleConfig::default()
+        };
+        let err = save_config_inner_with_policy(&dir, enabled_cfg.clone(), false, &blocked)
+            .expect_err("enabling schedule must fail under DisableScheduledClean=1");
+        assert_eq!(
+            err.to_string(),
+            "Scheduled cleaning is disabled by enterprise policy."
+        );
+
+        let disabled_cfg = ScheduleConfig {
+            enabled: false,
+            ..ScheduleConfig::default()
+        };
+        let saved_disabled = save_config_inner_with_policy(&dir, disabled_cfg, false, &blocked)
+            .expect("disabling schedule must still succeed under policy");
+        assert!(!saved_disabled.enabled);
+
+        let saved_allowed = save_config_inner_with_policy(&dir, enabled_cfg, false, &allowed)
+            .expect("saving enabled schedule must succeed when policy allows");
+        assert!(saved_allowed.enabled);
+
+        // 3. Execution guard rejects blocked policy
+        let exec_err = ensure_scheduled_clean_allowed_with(&blocked)
+            .expect_err("execute_scheduled_run guard must reject blocked policy");
+        assert_eq!(
+            exec_err.to_string(),
+            "Scheduled cleaning is disabled by enterprise policy."
+        );
+        assert!(ensure_scheduled_clean_allowed_with(&allowed).is_ok());
+
+        // 4. QuarantineBudgetGB=0 routes scheduled clean to OS Trash
+        assert!(scheduled_clean_use_trash(&blocked, 0));
+        assert!(scheduled_clean_use_trash(&blocked, 5 * 1024 * 1024 * 1024));
+        assert!(scheduled_clean_use_trash(&allowed, 0));
+        assert!(!scheduled_clean_use_trash(&allowed, 5 * 1024 * 1024 * 1024));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

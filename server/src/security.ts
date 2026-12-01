@@ -313,6 +313,21 @@ export function isSameOriginRequest(c: Context, publicUrl: string, _trustProxy?:
     return false;
   }
 
+  const referer = c.req.header("referer");
+  if (referer) {
+    const host = c.req.header("host") || "";
+    try {
+      const refUrl = new URL(referer);
+      let refMatch = false;
+      if (host && refUrl.host === host) refMatch = true;
+      if (refUrl.origin === new URL(c.req.url).origin) refMatch = true;
+      if (publicUrl && refUrl.origin === new URL(publicUrl).origin) refMatch = true;
+      if (!refMatch) return false;
+    } catch {
+      return false;
+    }
+  }
+
   // Reject simple HTML form submissions without explicit same-origin Fetch Metadata
   const ct = (c.req.header("content-type") || "").toLowerCase();
   if (

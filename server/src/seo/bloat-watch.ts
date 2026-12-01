@@ -99,7 +99,7 @@ function slugify(input: string): string {
 
 export function buildDefaultChecklist(affectedPath: string, cleanItemName: string): string[] {
   return [
-    `1. Boot clean Windows 11 24H2 test VM and record baseline C: free space before reproducing ${cleanItemName}.`,
+    `1. Boot clean Windows 11 25H2 (Build 26200) test VM and record baseline C: free space before reproducing ${cleanItemName}.`,
     `2. Run PowerShell: (Get-ChildItem -Path "${affectedPath}" -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum / 1GB`,
     `3. Record Before Size (GB), file count, and exact app/driver build number.`,
     `4. Execute cleanup (manual deletion or SWEEPR 1-click scan with 7-day Undo Quarantine) and record After Size (GB) + Reclaimed GB.`,
@@ -123,7 +123,7 @@ export function buildDraftTemplates(opts: {
       : opts.measurements.before_gb != null && opts.measurements.after_gb != null
         ? `${Math.max(0, Math.round((opts.measurements.before_gb - opts.measurements.after_gb) * 100) / 100)} GB`
         : opts.cleanItem.avgSpace;
-  const osBuild = opts.measurements.tested_os_build || "Windows 11 24H2 (Build 26100)";
+  const osBuild = opts.measurements.tested_os_build || "Windows 11 25H2 (Build 26200)";
   const appVer = opts.measurements.app_version || "Latest 2026 Stable Release";
   const verdict = opts.measurements.safe_verdict || (opts.cleanItem.safeToDelete ? "SAFE TO DELETE" : "CAUTION — USE BUILT-IN CLEANUP");
 
@@ -384,9 +384,9 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
   }> = [
     {
       slug: "windows-11-24h2-8gb-update-cache-bug",
-      title: "Windows 11 24H2 8.63 GB Undeletable Update Cache Bug: Lab Benchmark & Safe DISM Cleanup",
+      title: "Windows 11 8.63 GB Undeletable Update Cache Bug: Lab Benchmark & Safe DISM Cleanup",
       summary:
-        "After installing Windows 11 24H2 (Build 26100), Disk Cleanup reports 8.63 GB of Windows Update Cleanup that refuses to delete, alongside 14.2 GB of superseded WinSxS & SoftwareDistribution delta packages.",
+        "After installing Windows 11 (Build 26100), Disk Cleanup reports 8.63 GB of Windows Update Cleanup that refuses to delete, alongside 14.2 GB of superseded WinSxS & SoftwareDistribution delta packages.",
       source_name: "Microsoft Windows 11 Release Health & r/Windows11",
       source_url: "https://learn.microsoft.com/en-us/windows/release-health/status-windows-11-24h2",
       relevance_score: 10,
@@ -396,7 +396,7 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
         before_gb: 14.2,
         after_gb: 5.4,
         reclaimed_gb: 8.8,
-        tested_os_build: "Windows 11 24H2 (OS Build 26100.2161)",
+        tested_os_build: "Windows 11 (OS Build 26100.2161)",
         app_version: "KB5044384 Cumulative Update",
         safe_verdict: "SAFE VIA DISM / SWEEPR COMPONENT CLEANUP",
       },
@@ -416,7 +416,7 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
         before_gb: 10.4,
         after_gb: 0.3,
         reclaimed_gb: 10.1,
-        tested_os_build: "Windows 11 24H2 (Build 26100)",
+        tested_os_build: "Windows 11 (Build 26100)",
         app_version: "NVIDIA Game Ready Driver 566.03",
         safe_verdict: "SAFE TO DELETE (REBUILDS ACTIVE SHADERS ON GAME LAUNCH)",
       },
@@ -436,7 +436,7 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
         before_gb: 19.1,
         after_gb: 0.6,
         reclaimed_gb: 18.5,
-        tested_os_build: "Windows 11 24H2 (Build 26100)",
+        tested_os_build: "Windows 11 (Build 26100)",
         app_version: "Steam Client Build Oct 2026",
         safe_verdict: "SAFE TO DELETE WHEN NO STEAM DOWNLOADS ARE PAUSED",
       },
@@ -456,7 +456,7 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
         before_gb: 11.2,
         after_gb: 0.4,
         reclaimed_gb: 10.8,
-        tested_os_build: "Windows 11 24H2 (Build 26100)",
+        tested_os_build: "Windows 11 (Build 26100)",
         app_version: "Logitech G HUB 2026.8 & Logi Options+ 1.84",
         safe_verdict: "SAFE TO DELETE (PRESERVES ALL MOUSE DPI & MACRO PROFILES)",
       },
@@ -476,7 +476,7 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
         before_gb: 4.8,
         after_gb: 0.2,
         reclaimed_gb: 4.6,
-        tested_os_build: "Windows 11 24H2 (Build 26100)",
+        tested_os_build: "Windows 11 (Build 26100)",
         app_version: "Elgato Stream Deck 6.8",
         safe_verdict: "SAFE TO DELETE (PROFILESV2 & ICON PACKS PRESERVED)",
       },
@@ -496,7 +496,7 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
         before_gb: 22.4,
         after_gb: 0.8,
         reclaimed_gb: 21.6,
-        tested_os_build: "Windows 11 24H2 (Build 26100)",
+        tested_os_build: "Windows 11 (Build 26100)",
         app_version: "ComfyUI + PyTorch 2.6 CUDA 12.6",
         safe_verdict: "SAFE TO DELETE (MODELS & WORKFLOW JSON FILES UNTOUCHED)",
       },
@@ -516,7 +516,7 @@ export function ensureBloatWatchSeeded(store: SeoStore) {
         before_gb: 11.2,
         after_gb: 0.4,
         reclaimed_gb: 10.8,
-        tested_os_build: "Windows 11 24H2 (Build 26100)",
+        tested_os_build: "Windows 11 (Build 26100)",
         app_version: "Logitech G HUB 2026.8",
         safe_verdict: "SAFE TO DELETE (PRESERVES ALL MOUSE DPI & MACRO PROFILES)",
       },
@@ -587,12 +587,16 @@ export async function scanBloatWatchSignals(
 ) {
   ensureBloatWatchSeeded(store);
   const minScore = opts.min_score ?? 7;
+  const validCustomSignals = (Array.isArray(opts.custom_signals) ? opts.custom_signals : []).filter(
+    (s): s is { title: string; summary?: string; source_name?: string; source_url?: string } =>
+      Boolean(s && typeof s === "object" && !Array.isArray(s) && typeof s.title === "string" && s.title.trim())
+  );
   const collected: Array<{ title: string; summary: string; source_name: string; source_url: string }> = [
-    ...(opts.custom_signals ?? []).map((s) => ({
-      title: String(s.title),
-      summary: String(s.summary ?? ""),
-      source_name: String(s.source_name ?? "Manual Signal"),
-      source_url: String(s.source_url ?? "https://sweeprcleaner.com/bloat-watch"),
+    ...validCustomSignals.map((s) => ({
+      title: s.title,
+      summary: typeof s.summary === "string" ? s.summary : String(s.summary ?? ""),
+      source_name: typeof s.source_name === "string" ? s.source_name : String(s.source_name ?? "Manual Signal"),
+      source_url: typeof s.source_url === "string" ? s.source_url : String(s.source_url ?? "https://sweeprcleaner.com/bloat-watch"),
     })),
   ];
 
@@ -670,7 +674,7 @@ export async function scanBloatWatchSignals(
           before_gb: null,
           after_gb: null,
           reclaimed_gb: null,
-          tested_os_build: "Windows 11 24H2 (Build 26100)",
+          tested_os_build: "Windows 11 25H2 (Build 26200)",
           app_version: "Pending VM Verification",
           safe_verdict: scored.matched_item.safeToDelete ? "SAFE TO DELETE" : "CAUTION",
         };
@@ -730,10 +734,10 @@ export function updateBloatWatchMeasurements(
   const existing = getBloatWatchPost(store, slug);
   if (!existing) return null;
 
-  const beforeGb = patch.before_gb !== undefined ? patch.before_gb : existing.measurements.before_gb;
-  const afterGb = patch.after_gb !== undefined ? patch.after_gb : existing.measurements.after_gb;
+  const beforeGb = typeof patch.before_gb === "number" && Number.isFinite(patch.before_gb) ? patch.before_gb : existing.measurements.before_gb;
+  const afterGb = typeof patch.after_gb === "number" && Number.isFinite(patch.after_gb) ? patch.after_gb : existing.measurements.after_gb;
   const reclaimedGb =
-    patch.reclaimed_gb !== undefined
+    typeof patch.reclaimed_gb === "number" && Number.isFinite(patch.reclaimed_gb)
       ? patch.reclaimed_gb
       : beforeGb != null && afterGb != null
         ? Math.max(0, Math.round((beforeGb - afterGb) * 100) / 100)
@@ -762,8 +766,8 @@ export function updateBloatWatchMeasurements(
       manualSteps: ["Verify folder path and clear cached files."],
     } as CleanItem);
 
-  const newTitle = patch.title?.trim() || existing.title;
-  const newSummary = patch.summary?.trim() || existing.summary;
+  const newTitle = (typeof patch.title === "string" ? patch.title.trim() : "") || existing.title;
+  const newSummary = (typeof patch.summary === "string" ? patch.summary.trim() : "") || existing.summary;
   const drafts = buildDraftTemplates({
     title: newTitle,
     slug: existing.slug,
@@ -833,7 +837,7 @@ export function renderBloatWatchIndexHtml(store: SeoStore): string {
   const posts = listBloatWatchPosts(store, "published");
   const title = "PC Bloat Watch: Windows 11 & Game Update Cache Benchmarks | SWEEPR";
   const desc =
-    "Lab-measured storage bloat reports tracking how many GB Windows 11 24H2 updates, NVIDIA/AMD shader caches, and Steam/Logitech updates leave behind on your SSD.";
+    "Lab-measured storage bloat reports tracking how many GB Windows 11 cumulative updates, NVIDIA/AMD shader caches, and Steam/Logitech updates leave behind on your SSD.";
   const canonical = "https://sweeprcleaner.com/bloat-watch";
 
   const cardsHtml = posts

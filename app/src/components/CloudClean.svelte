@@ -18,6 +18,7 @@
   } from "../lib/api";
   import { formatBytes, formatCount, shortenPath } from "../lib/format";
   import { addLifetimeStats } from "../lib/store";
+  import { createMonotonicSeq } from "../lib/ui-guards";
 
   let { license }: { license: LicenseStatus | null } = $props();
 
@@ -81,10 +82,12 @@
   let cat = $state<Cat>("duplicates");
   let scanning = $state(false);
   let working = $state(false);
+  let pickingFolder = $state(false);
   let error = $state("");
   let status = $state("");
   let extraRoots = $state<{ provider_id: CloudProviderId; path: string }[]>([]);
   let addProvider = $state<CloudProviderId>("google_drive");
+  const cleanGuard = createMonotonicSeq();
 
   $effect(() => {
     cachedReport = report;
@@ -134,6 +137,8 @@
   }
 
   async function scan() {
+    if (scanning || working || pickingFolder) return;
+    cleanGuard.invalidate();
     scanning = true;
     error = "";
     status = "";
@@ -148,13 +153,24 @@
   }
 
   async function addFolder() {
-    const picked = await api.pickFolder("Choose a cloud folder on your PC").catch(() => null);
+    if (scanning || working || pickingFolder) return;
+    const provider = addProvider;
+    const seq = cleanGuard.next();
+    pickingFolder = true;
+    let picked: string | null = null;
+    try {
+      picked = await api.pickFolder("Choose a cloud folder on your PC").catch(() => null);
+    } finally {
+      pickingFolder = false;
+    }
+    if (!cleanGuard.isCurrent(seq) || scanning || working) return;
     if (picked?.trim()) {
-      extraRoots = [...extraRoots, { provider_id: addProvider, path: picked.trim() }];
+      extraRoots = [...extraRoots, { provider_id: provider, path: picked.trim() }];
     }
   }
 
   function toggleAll(on: boolean) {
+    if (working || pickingFolder) return;
     const next = { ...selected };
     itemsFor(cat).forEach((f) => (next[f.path] = on));
     selected = next;
@@ -178,13 +194,23 @@
   }
 
   async function runAction() {
-    if (!selectedPaths.length || working) return;
+    if (!selectedPaths.length || working || pickingFolder || scanning) return;
+    const targetCat = cat;
     const isOffload = current.action === "offload";
+    const pathsToAct = [...selectedPaths];
+    const seq = cleanGuard.next();
     let target = "";
     if (isOffload) {
-      const picked = await api
-        .pickFolder("Choose a folder on this PC or an external drive to move these files into")
-        .catch(() => null);
+      pickingFolder = true;
+      let picked: string | null = null;
+      try {
+        picked = await api
+          .pickFolder("Choose a folder on this PC or an external drive to move these files into")
+          .catch(() => null);
+      } finally {
+        pickingFolder = false;
+      }
+      if (!cleanGuard.isCurrent(seq) || working || scanning || cat !== targetCat) return;
       if (!picked?.trim()) return;
       target = picked.trim();
     }
@@ -192,18 +218,17 @@
     error = "";
     status = "";
     try {
-      const paths = [...selectedPaths];
       const rep = isOffload
-        ? await cloudApi.offloadFiles(paths, target)
-        : await cloudApi.deleteFiles(paths);
+        ? await cloudApi.offloadFiles(pathsToAct, target)
+        : await cloudApi.deleteFiles(pathsToAct);
       addLifetimeStats(
         rep.bytes,
         rep.files_processed,
-        ["cloud_" + cat],
+        ["cloud_" + targetCat],
         isOffload ? "Cloud Move" : "CloudClean"
       );
       const done = new Set(
-        paths.filter((p) => !rep.skipped.some((s) => s.startsWith(p + ":")))
+        pathsToAct.filter((p) => !rep.skipped.some((s) => s.startsWith(p + ":")))
       );
       removeFromReport([...done]);
       status =
@@ -267,7 +292,7 @@
       <button
         class="primary big"
         onclick={scan}
-        disabled={scanning || (roots.length === 0 && extraRoots.length === 0)}
+        disabled={scanning || working || pickingFolder || (roots.length === 0 && extraRoots.length === 0)}
         aria-busy={scanning}
       >
         {#if scanning}
@@ -278,13 +303,13 @@
       </button>
       <div class="add-row">
         <label class="sr-only" for="cc-provider">Cloud service</label>
-        <select id="cc-provider" bind:value={addProvider}>
+        <select id="cc-provider" bind:value={addProvider} disabled={scanning || working || pickingFolder}>
           <option value="google_drive">Google Drive</option>
           <option value="onedrive">OneDrive</option>
           <option value="dropbox">Dropbox</option>
           <option value="icloud">iCloud</option>
         </select>
-        <button class="ghost" onclick={addFolder}>+ Add Folder…</button>
+        <button class="ghost" onclick={addFolder} disabled={scanning || working || pickingFolder}>+ Add Folder…</button>
       </div>
     </div>
   </div>
@@ -332,7 +357,8 @@
             class="cat-tab"
             class:active={cat === c.id}
             aria-selected={cat === c.id}
-            onclick={() => (cat = c.id)}
+            disabled={working || pickingFolder}
+            onclick={() => { if (!working && !pickingFolder) cat = c.id; }}
           >
             {c.label} <span class="count">{formatBytes(catBytes(c.id))}</span>
           </button>
@@ -361,6 +387,7 @@
                     <input
                       type="checkbox"
                       bind:checked={selected[f.path]}
+                      disabled={working || pickingFolder}
                       aria-label={`Select ${f.path}`}
                     />
                   {/if}
@@ -382,6 +409,7 @@
               <input
                 type="checkbox"
                 bind:checked={selected[f.path]}
+                disabled={working || pickingFolder}
                 aria-label={`Select ${f.path}`}
               />
               <span
@@ -401,14 +429,14 @@
       {/if}
 
       <div class="action-bar">
-        <button class="ghost small-btn" onclick={() => toggleAll(true)}>Select All</button>
-        <button class="ghost small-btn" onclick={() => toggleAll(false)}>Clear Selection</button>
+        <button class="ghost small-btn" onclick={() => toggleAll(true)} disabled={working || pickingFolder}>Select All</button>
+        <button class="ghost small-btn" onclick={() => toggleAll(false)} disabled={working || pickingFolder}>Clear Selection</button>
         <span class="spacer"></span>
         {#if !license?.active}<span class="badge pro">Pro</span>{/if}
         <button
           class="primary"
           onclick={runAction}
-          disabled={!selectedPaths.length || working}
+          disabled={!selectedPaths.length || working || pickingFolder}
           aria-busy={working}
         >
           {#if working}<span class="spinner" aria-hidden="true"></span>{/if}

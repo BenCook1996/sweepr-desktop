@@ -627,6 +627,7 @@ fn latest_project_source_modified_secs(project_root: &Path) -> Option<u64> {
         .follow_links(false)
         .min_depth(1)
         .max_depth(4)
+        .sort_by_file_name()
         .into_iter()
         .filter_entry(|e| {
             if safety::is_link_like(e) {
@@ -667,31 +668,48 @@ fn latest_project_source_modified_secs(project_root: &Path) -> Option<u64> {
     latest
 }
 
-pub fn inspect_docker_disk() -> DockerDiskInspection {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(local) = dirs::data_local_dir() {
-        candidates.push(local.join("Docker/wsl/data/ext4.vhdx"));
-        candidates.push(local.join("Docker/wsl/disk/docker_data.vhdx"));
-        candidates.push(local.join("Docker/wsl/main/ext4.vhdx"));
-        candidates.push(local.join("Docker/wsl/distro/ext4.vhdx"));
+pub(crate) fn clamp_min_inactive_days(min_inactive_days: Option<u64>) -> u64 {
+    min_inactive_days.unwrap_or(30).max(1)
+}
+
+pub(crate) fn inspect_docker_disk_with(
+    local_app_data: Option<&Path>,
+    home_dir: Option<&Path>,
+    exclusions: &[PathBuf],
+) -> DockerDiskInspection {
+    let mut candidates: Vec<(PathBuf, PathBuf)> = Vec::new();
+    if let Some(local) = local_app_data {
+        for rel in [
+            "Docker/wsl/data/ext4.vhdx",
+            "Docker/wsl/disk/docker_data.vhdx",
+            "Docker/wsl/main/ext4.vhdx",
+            "Docker/wsl/distro/ext4.vhdx",
+        ] {
+            candidates.push((local.to_path_buf(), local.join(rel)));
+        }
     }
-    if let Some(home) = dirs::home_dir() {
-        candidates.push(
-            home.join("Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw"),
-        );
-        candidates.push(home.join(".docker/desktop/vms/0/data/Docker.raw"));
+    if let Some(home) = home_dir {
+        for rel in [
+            "Library/Containers/com.docker.docker/Data/vms/0/data/Docker.raw",
+            ".docker/desktop/vms/0/data/Docker.raw",
+        ] {
+            candidates.push((home.to_path_buf(), home.join(rel)));
+        }
     }
 
     let mut vhdx_files: Vec<FileEntry> = Vec::new();
     let mut total_vhdx_bytes = 0u64;
     let mut seen = HashSet::new();
-    for path in candidates {
+    for (base, path) in candidates {
         let key = path.to_string_lossy().to_ascii_lowercase();
         if !seen.insert(key) {
             continue;
         }
-        if let Ok(md) = std::fs::metadata(&path) {
-            if md.is_file() {
+        if safety::is_excluded(&path, exclusions) || safety::has_symlink_component(&base, &path) {
+            continue;
+        }
+        if let Ok(md) = std::fs::symlink_metadata(&path) {
+            if !safety::metadata_is_link_like(&md) && md.is_file() {
                 let sz = md.len();
                 total_vhdx_bytes += sz;
                 vhdx_files.push(FileEntry {
@@ -702,14 +720,19 @@ pub fn inspect_docker_disk() -> DockerDiskInspection {
         }
     }
 
-    // Measure local Docker Buildx / BuildKit cache directories if present
+    // Measure local Docker Buildx / BuildKit cache directories if present (never following links)
     let mut buildkit_reclaimable_bytes = 0u64;
-    if let Some(home) = dirs::home_dir() {
+    if let Some(home) = home_dir {
         for rel in [".docker/buildx", ".cache/docker-buildkit"] {
             let p = home.join(rel);
-            if p.is_dir() {
-                let (b, _) = measure_dir_bytes_and_files(&p, &[]);
-                buildkit_reclaimable_bytes += b;
+            if safety::is_excluded(&p, exclusions) || safety::has_symlink_component(home, &p) {
+                continue;
+            }
+            if let Ok(md) = std::fs::symlink_metadata(&p) {
+                if !safety::metadata_is_link_like(&md) && md.is_dir() {
+                    let (b, _) = measure_dir_bytes_and_files(&p, exclusions);
+                    buildkit_reclaimable_bytes += b;
+                }
             }
         }
     }
@@ -719,6 +742,15 @@ pub fn inspect_docker_disk() -> DockerDiskInspection {
         total_vhdx_bytes,
         buildkit_reclaimable_bytes,
     }
+}
+
+#[allow(dead_code)]
+pub fn inspect_docker_disk() -> DockerDiskInspection {
+    inspect_docker_disk_with(
+        dirs::data_local_dir().as_deref(),
+        dirs::home_dir().as_deref(),
+        &[],
+    )
 }
 
 pub fn scan_stale_dev_artifacts_in(
@@ -830,7 +862,11 @@ pub fn scan_stale_dev_artifacts_in(
     artifacts.sort_by(|a, b| b.size_bytes.cmp(&a.size_bytes));
     let total_artifact_bytes = artifacts.iter().map(|a| a.size_bytes).sum();
     let total_artifact_files = artifacts.iter().map(|a| a.files_count).sum();
-    let docker = inspect_docker_disk();
+    let docker = inspect_docker_disk_with(
+        dirs::data_local_dir().as_deref(),
+        dirs::home_dir().as_deref(),
+        exclusions,
+    );
 
     StaleDevArtifactsReport {
         artifacts,
@@ -1044,6 +1080,96 @@ mod tests {
         assert!(thumb1.exists());
         assert!(lnk1.exists());
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn inspect_docker_disk_ignores_symlinks_and_exclusions() {
+        let dir = std::env::temp_dir().join(format!("sweepr-docker-symlink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let local_app_data = dir.join("local");
+        let home_dir = dir.join("home");
+        let buildx_dir = home_dir.join(".docker").join("buildx");
+        let outside_dir = dir.join("outside_secret");
+        let excluded_dir = buildx_dir.join("keep_me");
+        std::fs::create_dir_all(&local_app_data).unwrap();
+        std::fs::create_dir_all(&buildx_dir).unwrap();
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        std::fs::create_dir_all(&excluded_dir).unwrap();
+
+        std::fs::write(buildx_dir.join("real_cache.bin"), vec![1u8; 1200]).unwrap();
+        std::fs::write(excluded_dir.join("excluded.bin"), vec![2u8; 4000]).unwrap();
+        std::fs::write(outside_dir.join("huge_outside.bin"), vec![3u8; 90_000]).unwrap();
+
+        // Create a directory link (symlink or NTFS junction) inside .docker/buildx pointing outside
+        let link_inside = buildx_dir.join("linked_outside");
+        #[cfg(windows)]
+        let linked_ok = std::os::windows::fs::symlink_dir(&outside_dir, &link_inside).is_ok()
+            || std::process::Command::new("cmd")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &link_inside.to_string_lossy(),
+                    &outside_dir.to_string_lossy(),
+                ])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+        #[cfg(unix)]
+        let linked_ok = std::os::unix::fs::symlink(&outside_dir, &link_inside).is_ok();
+        assert!(linked_ok, "Expected test directory link/junction creation to succeed");
+
+        let insp = inspect_docker_disk_with(
+            Some(&local_app_data),
+            Some(&home_dir),
+            &[excluded_dir],
+        );
+        assert_eq!(insp.buildkit_reclaimable_bytes, 1200);
+        assert_eq!(insp.total_vhdx_bytes, 0);
+
+        // Also test symlinked/junctioned .cache/docker-buildkit root itself is ignored
+        let buildkit_link = home_dir.join(".cache").join("docker-buildkit");
+        std::fs::create_dir_all(buildkit_link.parent().unwrap()).unwrap();
+        #[cfg(windows)]
+        let root_link_ok = std::os::windows::fs::symlink_dir(&outside_dir, &buildkit_link).is_ok()
+            || std::process::Command::new("cmd")
+                .args([
+                    "/C",
+                    "mklink",
+                    "/J",
+                    &buildkit_link.to_string_lossy(),
+                    &outside_dir.to_string_lossy(),
+                ])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+        #[cfg(unix)]
+        let root_link_ok = std::os::unix::fs::symlink(&outside_dir, &buildkit_link).is_ok();
+        assert!(root_link_ok);
+
+        let insp2 = inspect_docker_disk_with(Some(&local_app_data), Some(&home_dir), &[]);
+        // Includes real_cache.bin (1200) + excluded.bin (4000) when no exclusions, but NEVER huge_outside.bin (90_000)
+        assert_eq!(insp2.buildkit_reclaimable_bytes, 5200);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn latest_project_source_modified_secs_handles_bounded_walk_deterministically() {
+        let dir = std::env::temp_dir().join(format!("sweepr-bounded-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for i in 0..2_600 {
+            std::fs::write(dir.join(format!("file_{i:04}.rs")), b"fn x() {}").unwrap();
+        }
+        let t1 = latest_project_source_modified_secs(&dir);
+        let t2 = latest_project_source_modified_secs(&dir);
+        assert!(t1.is_some());
+        assert_eq!(t1, t2);
+        assert_eq!(clamp_min_inactive_days(Some(0)), 1);
+        assert_eq!(clamp_min_inactive_days(None), 30);
+        assert_eq!(clamp_min_inactive_days(Some(14)), 14);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -7,7 +7,12 @@
 use crate::error::{AppError, AppResult};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use sysinfo::{ProcessesToUpdate, System};
+
+static TAB_SESSIONS_LOCK: Mutex<()> = Mutex::new(());
+static TAB_SESSION_SEQ: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Serialize)]
 pub struct AppMemory {
@@ -1691,7 +1696,7 @@ fn estimate_tabs_in_bytes(data: &[u8]) -> u32 {
     (count / 4).clamp(1, 250)
 }
 
-pub fn list_tab_sessions(data_dir: &std::path::Path) -> Vec<TabSessionSnapshot> {
+fn list_tab_sessions_unlocked(data_dir: &std::path::Path) -> Vec<TabSessionSnapshot> {
     let index_path = data_dir.join("tab_session_vault").join("index.json");
     let mut list: Vec<TabSessionSnapshot> = std::fs::read_to_string(&index_path)
         .ok()
@@ -1701,14 +1706,19 @@ pub fn list_tab_sessions(data_dir: &std::path::Path) -> Vec<TabSessionSnapshot> 
     list
 }
 
-fn save_tab_sessions_index(data_dir: &std::path::Path, list: &[TabSessionSnapshot]) -> AppResult<()> {
+pub fn list_tab_sessions(data_dir: &std::path::Path) -> Vec<TabSessionSnapshot> {
+    let _guard = TAB_SESSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    list_tab_sessions_unlocked(data_dir)
+}
+
+fn save_tab_sessions_index_unlocked(data_dir: &std::path::Path, list: &[TabSessionSnapshot]) -> AppResult<()> {
     let vault_dir = data_dir.join("tab_session_vault");
     std::fs::create_dir_all(&vault_dir)
         .map_err(|e| AppError::Other(format!("Could not create Tab Session Vault directory: {e}")))?;
     let json = serde_json::to_string_pretty(list)
         .map_err(|e| AppError::Other(format!("Could not serialize Tab Session index: {e}")))?;
     let index_path = vault_dir.join("index.json");
-    std::fs::write(&index_path, json)
+    crate::safety::atomic_write(&index_path, json.as_bytes())
         .map_err(|e| AppError::Other(format!("Could not save Tab Session index: {e}")))?;
     crate::safety::restrict_file_permissions(&index_path);
     Ok(())
@@ -1779,11 +1789,23 @@ pub fn backup_tab_sessions(
     data_dir: &std::path::Path,
     custom_label: Option<&str>,
 ) -> AppResult<TabSessionSnapshot> {
+    let chromium_roots = chromium_user_data_roots();
+    let firefox_roots = firefox_profiles_roots();
+    backup_tab_sessions_from_roots(data_dir, custom_label, &chromium_roots, &firefox_roots)
+}
+
+pub(crate) fn backup_tab_sessions_from_roots(
+    data_dir: &std::path::Path,
+    custom_label: Option<&str>,
+    chromium_roots: &[(&str, &str, std::path::PathBuf)],
+    firefox_roots: &[std::path::PathBuf],
+) -> AppResult<TabSessionSnapshot> {
     let ts = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    let snap_id = format!("snap_{ts}");
+    let seq = TAB_SESSION_SEQ.fetch_add(1, Ordering::Relaxed);
+    let snap_id = format!("snap_{ts}_{seq}");
     let snap_dir = data_dir.join("tab_session_vault").join(&snap_id);
     std::fs::create_dir_all(&snap_dir)
         .map_err(|e| AppError::Other(format!("Failed to create snapshot directory: {e}")))?;
@@ -1792,7 +1814,7 @@ pub fn backup_tab_sessions(
     let mut total_bytes = 0u64;
     let mut estimated_tabs = 0u32;
 
-    for (id, label, user_data_root) in chromium_user_data_roots() {
+    for &(id, label, ref user_data_root) in chromium_roots {
         let sessions_dir = user_data_root.join("Default").join("Sessions");
         if !sessions_dir.is_dir() {
             continue;
@@ -1831,8 +1853,8 @@ pub fn backup_tab_sessions(
     }
 
     let mut ff_bytes = 0u64;
-    for ff_profiles in firefox_profiles_roots() {
-        if let Ok(entries) = std::fs::read_dir(&ff_profiles) {
+    for ff_profiles in firefox_roots {
+        if let Ok(entries) = std::fs::read_dir(ff_profiles) {
             for entry in entries.flatten() {
                 let p = entry.path();
                 let backups = p.join("sessionstore-backups");
@@ -1889,14 +1911,15 @@ pub fn backup_tab_sessions(
         bytes: total_bytes,
     };
 
-    let mut list = list_tab_sessions(data_dir);
+    let _guard = TAB_SESSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = list_tab_sessions_unlocked(data_dir);
     list.insert(0, snapshot.clone());
     while list.len() > 15 {
         if let Some(old) = list.pop() {
             let _ = std::fs::remove_dir_all(data_dir.join("tab_session_vault").join(&old.id));
         }
     }
-    save_tab_sessions_index(data_dir, &list)?;
+    save_tab_sessions_index_unlocked(data_dir, &list)?;
 
     Ok(snapshot)
 }
@@ -1977,11 +2000,12 @@ pub fn delete_tab_session(
     if trimmed.is_empty() || trimmed.contains(['\\', '/', '.', '\0']) {
         return Err(AppError::Other("Invalid snapshot identifier.".into()));
     }
+    let _guard = TAB_SESSIONS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let snap_dir = data_dir.join("tab_session_vault").join(trimmed);
     let _ = std::fs::remove_dir_all(&snap_dir);
-    let mut list = list_tab_sessions(data_dir);
+    let mut list = list_tab_sessions_unlocked(data_dir);
     list.retain(|s| s.id != trimmed);
-    save_tab_sessions_index(data_dir, &list)?;
+    save_tab_sessions_index_unlocked(data_dir, &list)?;
     Ok(list)
 }
 
@@ -2067,6 +2091,93 @@ mod tests {
         // Generic wrapper in another folder does NOT false-match via Tier 2 basename
         let cmd_other = extract_startup_match_target(r#"D:\Scripts\cmd.exe"#);
         assert_eq!(match_startup_item_processes(&cmd_other, &procs), (None, None, 0));
+    }
+
+    #[test]
+    fn concurrent_backup_and_delete_tab_sessions_unique_ids_and_zero_resurrected() {
+        use std::collections::HashSet;
+        use std::sync::{Arc, Barrier};
+
+        let root = std::env::temp_dir().join(format!("sweepr-tabs-concurrent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let data_dir = root.join("data");
+        let browser_dir = root.join("mock_chrome");
+        let sessions_dir = browser_dir.join("Default").join("Sessions");
+        std::fs::create_dir_all(&data_dir).unwrap();
+        std::fs::create_dir_all(&sessions_dir).unwrap();
+        std::fs::write(sessions_dir.join("Session_1337"), b"http://example.com https://rust-lang.org").unwrap();
+
+        // 1. 8 threads on Barrier concurrently create tab backups in the same second
+        let threads = 8usize;
+        let backup_barrier = Arc::new(Barrier::new(threads));
+        let mut backup_handles = Vec::with_capacity(threads);
+        for t in 0..threads {
+            let d = data_dir.clone();
+            let bd = browser_dir.clone();
+            let b = Arc::clone(&backup_barrier);
+            backup_handles.push(std::thread::spawn(move || {
+                b.wait();
+                backup_tab_sessions_from_roots(
+                    &d,
+                    Some(&format!("Snap {t}")),
+                    &[("chrome", "Google Chrome", bd)],
+                    &[],
+                )
+                .expect("backup_tab_sessions_from_roots must succeed under concurrent lock")
+            }));
+        }
+
+        let mut created_ids = Vec::with_capacity(threads);
+        for h in backup_handles {
+            let snap = h.join().expect("backup thread panicked");
+            created_ids.push(snap.id);
+        }
+
+        let unique_ids: HashSet<&String> = created_ids.iter().collect();
+        assert_eq!(
+            unique_ids.len(),
+            threads,
+            "Same-second concurrent tab backups must generate unique snap_id values: {:?}",
+            created_ids
+        );
+
+        let listed = list_tab_sessions(&data_dir);
+        assert_eq!(
+            listed.len(),
+            threads,
+            "All 8 concurrent tab session backups must be retained in index.json"
+        );
+        for id in &created_ids {
+            assert!(listed.iter().any(|s| &s.id == id), "Missing snapshot {id} in index.json");
+            assert!(
+                data_dir.join("tab_session_vault").join(id).is_dir(),
+                "Missing snapshot directory for {id}"
+            );
+        }
+
+        // 2. 8 threads on Barrier concurrently delete all 8 snapshots -> 0 remaining / 0 resurrected
+        let delete_barrier = Arc::new(Barrier::new(threads));
+        let mut delete_handles = Vec::with_capacity(threads);
+        for id in created_ids {
+            let d = data_dir.clone();
+            let b = Arc::clone(&delete_barrier);
+            delete_handles.push(std::thread::spawn(move || {
+                b.wait();
+                delete_tab_session(&d, &id).expect("delete_tab_session must succeed under concurrent lock");
+            }));
+        }
+        for h in delete_handles {
+            h.join().expect("delete thread panicked");
+        }
+
+        let remaining = list_tab_sessions(&data_dir);
+        assert!(
+            remaining.is_empty(),
+            "Concurrent delete_tab_session must leave 0 snapshots (0 resurrected), found {:?}",
+            remaining.iter().map(|s| &s.id).collect::<Vec<_>>()
+        );
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
 

@@ -8,6 +8,7 @@ import {
 import { processAnnualRenewalRecap } from "./renewal-recap.js";
 import { dispatchChurnWinbackEmail, dispatchFailedPaymentDunningEmail } from "./download-recovery.js";
 import { attributeCheckoutToExperiments } from "./experiments.js";
+import { formatPlanDisplayLabel, isTeamPlanId, PRICING_BY_CURRENCY } from "./pricing.js";
 
 // Stripe moved some fields between API versions (e.g. current_period_end moved
 // onto subscription items; invoice.subscription moved under invoice.parent).
@@ -98,11 +99,41 @@ export function syncSubscription(repo: Repo, sub: Stripe.Subscription, accountId
   const interval = price?.recurring?.interval ?? "month";
   const intervalCount = price?.recurring?.interval_count ?? 1;
   const currentPeriodEnd = periodEnd(sub);
-  const planName = interval === "year" ? "annual" : intervalCount === 6 ? "six_month" : (sub.metadata?.plan || "monthly");
+  const metaPlan = typeof sub.metadata?.plan === "string" ? sub.metadata.plan.trim().toLowerCase() : "";
+  const planName =
+    metaPlan === "solo_annual" || metaPlan === "solo" || metaPlan === "solo-annual"
+      ? "solo_annual"
+      : metaPlan === "team_10" || metaPlan === "team-10" || metaPlan === "team10"
+      ? "team_10"
+      : metaPlan === "team_25" || metaPlan === "team-25" || metaPlan === "team25"
+      ? "team_25"
+      : metaPlan === "team_100" || metaPlan === "team-100" || metaPlan === "team100" || metaPlan === "enterprise"
+      ? "team_100"
+      : interval === "year"
+      ? "annual"
+      : intervalCount === 6
+      ? "six_month"
+      : metaPlan || "monthly";
   const totalAmountCents = Array.isArray(sub.items?.data) && sub.items.data.length > 0
     ? sub.items.data.reduce((sum, item) => sum + ((item.price?.unit_amount ?? 0) * (item.quantity ?? 1)), 0)
     : 0;
-  const amountCents = totalAmountCents > 0 ? totalAmountCents : (price?.unit_amount ?? (interval === "year" ? 6499 : intervalCount === 6 ? 4799 : 1199));
+  const amountCents =
+    totalAmountCents > 0
+      ? totalAmountCents
+      : price?.unit_amount ??
+        (planName === "team_100"
+          ? 79999
+          : planName === "team_25"
+          ? 25999
+          : planName === "team_10"
+          ? 12999
+          : planName === "solo_annual"
+          ? 3999
+          : interval === "year"
+          ? 6499
+          : intervalCount === 6
+          ? 4799
+          : 1199);
 
   // Extract purchased add-ons from subscription metadata or multi-item subscription lines
   const detectedAddons = new Set<string>();
@@ -121,17 +152,19 @@ export function syncSubscription(repo: Repo, sub: Stripe.Subscription, accountId
     detectedAddons.add("battery_care");
   }
 
-  // Never let an abandoned checkout (incomplete) or a non-active webhook
-  // for a different subscription ID overwrite an already active/trialing or lifetime entitlement.
+  // Never let an abandoned checkout (incomplete), a non-active webhook, or a recurring
+  // subscription webhook overwrite an active lifetime or already active/trialing entitlement.
   // However, if the same subscription transitions to incomplete_expired, revoke the provisional entitlement.
   const isExistingActive = existingEnt?.status === "active" || existingEnt?.status === "trialing";
+  const isExistingActiveLifetime = existingEnt?.plan === "lifetime" && existingEnt?.status === "active";
   const isIncomingActive = sub.status === "active" || sub.status === "trialing";
   const shouldUpdateEntitlement =
-    !isExistingActive ||
-    isIncomingActive ||
-    (existingEnt?.stripe_subscription_id === sub.id &&
-      existingEnt?.stripe_subscription_id !== "sub_owner_lifetime" &&
-      sub.status !== "incomplete");
+    !isExistingActiveLifetime &&
+    (!isExistingActive ||
+      isIncomingActive ||
+      (existingEnt?.stripe_subscription_id === sub.id &&
+        existingEnt?.stripe_subscription_id !== "sub_owner_lifetime" &&
+        sub.status !== "incomplete"));
 
   const mappedEntStatus: EntStatus =
     sub.status === "incomplete_expired" ? "canceled" : (sub.status as EntStatus);
@@ -153,10 +186,17 @@ export function syncSubscription(repo: Repo, sub: Stripe.Subscription, accountId
       cancel_at_period_end: sub.cancel_at_period_end ? 1 : 0,
       bonus_seconds: existingBonusSec,
     });
+    if (isTeamPlanId(planName) && (mappedEntStatus === "active" || mappedEntStatus === "trialing" || repo.organizationByOwner(account.id))) {
+      const org = repo.ensureOrganizationForAccount(account.id, {
+        plan: planName,
+        name: account.company || account.name || undefined,
+      });
+      repo.ensureInitialOrgAdminKey(org.id);
+    }
   }
 
   const refCode = typeof sub.metadata?.ref === "string" ? sub.metadata.ref.trim() : "";
-  if (sub.status === "active" && refCode) {
+  if (sub.status === "active" && refCode && !isExistingActiveLifetime) {
     const applied = repo.applyReferral(account.id, refCode, Math.floor(Date.now() / 1000));
     if (applied) {
       const updatedEnt = repo.entitlement(account.id);
@@ -231,7 +271,7 @@ export function syncSubscription(repo: Repo, sub: Stripe.Subscription, accountId
     } catch {}
   }
 
-  if (account.email && !account.email.endsWith("@pending.sweeprcleaner.com")) {
+  if (!isExistingActiveLifetime && account.email && !account.email.endsWith("@pending.sweeprcleaner.com")) {
     const mappedStatus =
       sub.status === "active" || sub.status === "trialing" || sub.status === "past_due" ? sub.status : "canceled";
     const cancelAtPeriodEnd = Boolean((sub as any).cancel_at_period_end);
@@ -322,6 +362,148 @@ export async function syncPayPalEmailFromSubscription(
   }
 }
 
+export function fulfillLifetimePayment(
+  repo: Repo,
+  opts: {
+    paymentRefId: string;
+    accountId?: string | null;
+    customerId?: string | null;
+    email?: string | null;
+    name?: string | null;
+    amountCents?: number | null;
+    currency?: string | null;
+    metadata?: Record<string, string | undefined>;
+    createdTs?: number | null;
+  }
+) {
+  const customerId = opts.customerId ? String(opts.customerId).trim() : null;
+  const metaAccountId = typeof opts.accountId === "string" ? opts.accountId.trim() : "";
+  const normEmail = typeof opts.email === "string" && opts.email.trim() ? opts.email.trim().toLowerCase() : "";
+  let account =
+    (metaAccountId && repo.accountById(metaAccountId)) ||
+    (customerId && repo.accountByCustomer(customerId)) ||
+    (normEmail && repo.accountByEmail(normEmail)) ||
+    undefined;
+  if (!account) {
+    const fallbackAccountId = metaAccountId || (customerId ? `acc_stripe_${customerId}` : `acc_life_${opts.paymentRefId.slice(-10)}`);
+    const fallbackEmail = normEmail || `${fallbackAccountId}@pending.sweeprcleaner.com`;
+    try {
+      repo.createAccount(fallbackAccountId, `wh_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`, fallbackEmail, customerId);
+      account = repo.accountById(fallbackAccountId);
+    } catch {
+      account =
+        (customerId && repo.accountByCustomer(customerId)) ||
+        (normEmail && repo.accountByEmail(normEmail)) ||
+        repo.accountById(fallbackAccountId);
+    }
+  }
+  if (!account) return null;
+
+  if (customerId && !account.stripe_customer_id) repo.setCustomer(account.id, customerId, normEmail || undefined);
+  if (normEmail && (!account.email || account.email.endsWith("@pending.sweeprcleaner.com"))) {
+    try {
+      repo.updateAccountProfile(account.id, { email: normEmail });
+    } catch {}
+  }
+  if (opts.name && !account.name) {
+    try {
+      repo.updateAccountProfile(account.id, { name: opts.name });
+    } catch {}
+  }
+  account = repo.accountById(account.id) || account;
+
+  const existingEnt = repo.entitlement(account.id);
+  if (existingEnt?.status === "disputed") return account;
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const amountCents = typeof opts.amountCents === "number" && opts.amountCents > 0 ? opts.amountCents : 9999;
+  const currency = (opts.currency || "usd").toLowerCase();
+
+  repo.upsertEntitlement({
+    account_id: account.id,
+    stripe_subscription_id: opts.paymentRefId,
+    status: "active",
+    plan: "lifetime",
+    addons_list: [],
+    current_period_end: null,
+    cancel_at_period_end: 0,
+    bonus_seconds: 0,
+  });
+
+  repo.upsertSubscription({
+    id: opts.paymentRefId,
+    account_id: account.id,
+    stripe_subscription_id: opts.paymentRefId,
+    status: "active",
+    plan: "lifetime",
+    amount_cents: amountCents,
+    currency,
+    billing_interval: "lifetime",
+    current_period_start: opts.createdTs ?? nowSec,
+    current_period_end: null,
+    cancel_at_period_end: 0,
+    canceled_at: null,
+    trial_start: null,
+    trial_end: null,
+  });
+
+  repo.upsertInvoice({
+    id: opts.paymentRefId,
+    account_id: account.id,
+    stripe_invoice_id: opts.paymentRefId,
+    amount_cents: amountCents,
+    amount_paid_cents: amountCents,
+    currency,
+    status: "paid",
+    due_date: null,
+    paid_at: nowSec,
+    hosted_invoice_url: null,
+    pdf_url: null,
+    created_at: opts.createdTs ?? nowSec,
+  });
+
+  const isZeroDecimal = Boolean(PRICING_BY_CURRENCY[currency]?.zeroDecimal);
+  const formattedAmount = isZeroDecimal ? String(Math.round(amountCents)) : (amountCents / 100).toFixed(2);
+
+  repo.addActivity({
+    account_id: account.id,
+    type: "lifetime_purchased",
+    title: "Lifetime License Activated",
+    description: `One-time Lifetime v1.x license activated (${formattedAmount} ${currency.toUpperCase()})`,
+    actor: "stripe",
+    metadata: { payment_id: opts.paymentRefId, plan: "lifetime", amount_cents: amountCents, currency },
+  });
+
+  try {
+    const visitorKey = opts.metadata?.visitor_id || opts.metadata?.attribution_id || account.id;
+    attributeCheckoutToExperiments(repo, {
+      visitorKey,
+      accountId: account.id,
+      action: "payment_completed",
+      plan: "lifetime",
+    });
+  } catch {}
+
+  if (account.email && !account.email.endsWith("@pending.sweeprcleaner.com")) {
+    syncSubscriptionToCentralCrm({
+      email: account.email,
+      name: account.name,
+      country: account.country,
+      plan: "pro_lifetime",
+      status: "active",
+      amountCents,
+      currency,
+      stripeCustomerId: customerId ?? undefined,
+      stripeSubscriptionId: opts.paymentRefId,
+      addons: [],
+      cancelAtPeriodEnd: false,
+      notes: `Lifetime v1.x one-time payment in SWEEPR Cleaner Stripe (${opts.paymentRefId})`,
+    });
+  }
+
+  return account;
+}
+
 export async function handleStripeWebhook(
   stripe: Stripe,
   repo: Repo,
@@ -350,11 +532,58 @@ export async function handleStripeWebhook(
             ? await stripe.subscriptions.retrieve(subId).catch(() => s.subscription as Stripe.Subscription)
             : await stripe.subscriptions.retrieve(subId);
         if (sub) {
+          if (!sub.metadata?.plan && typeof s.metadata?.plan === "string" && s.metadata.plan.trim()) {
+            sub.metadata = { ...(sub.metadata || {}), plan: s.metadata.plan.trim() };
+          }
           await syncPayPalEmailFromSubscription(stripe, repo, sub, accountId);
           syncSubscription(repo, sub, accountId);
+          const resolvedAcc =
+            (accountId && repo.accountById(accountId)) ||
+            (customerId && repo.accountByCustomer(customerId)) ||
+            undefined;
+          if (resolvedAcc && (email || s.customer_details?.name)) {
+            const normEmail = email ? email.trim().toLowerCase() : "";
+            const shouldSetEmail =
+              normEmail && (!resolvedAcc.email || resolvedAcc.email.endsWith("@pending.sweeprcleaner.com"));
+            const shouldSetName = Boolean(s.customer_details?.name && !resolvedAcc.name);
+            if (shouldSetEmail || shouldSetName) {
+              try {
+                repo.updateAccountProfile(resolvedAcc.id, {
+                  ...(shouldSetEmail ? { email: normEmail } : {}),
+                  ...(shouldSetName ? { name: s.customer_details!.name! } : {}),
+                });
+              } catch {}
+            }
+            const existingOrg = repo.organizationByOwner(resolvedAcc.id);
+            if (existingOrg && (s.customer_details?.name || normEmail)) {
+              const domain =
+                normEmail && normEmail.includes("@") && !normEmail.endsWith("@pending.sweeprcleaner.com")
+                  ? normEmail.split("@")[1]
+                  : existingOrg.domain;
+              repo.updateOrganizationSettings(existingOrg.id, {
+                ...(s.customer_details?.name && existingOrg.name === "Enterprise Organization"
+                  ? { name: s.customer_details.name }
+                  : {}),
+                ...(domain && !existingOrg.domain ? { domain } : {}),
+              });
+            }
+          }
         }
+      } else if (s.mode === "payment" && s.payment_status === "paid") {
+        const piId = idOf((s as any).payment_intent) || s.id;
+        fulfillLifetimePayment(repo, {
+          paymentRefId: piId,
+          accountId,
+          customerId,
+          email: email ?? null,
+          name: s.customer_details?.name ?? null,
+          amountCents: typeof s.amount_total === "number" ? s.amount_total : null,
+          currency: s.currency ?? "gbp",
+          metadata: (s.metadata as Record<string, string>) || {},
+          createdTs: (s as any).created ?? null,
+        });
       }
-      
+
       if (email) {
         const normEmail = email.trim().toLowerCase();
         const nowSec = Math.floor(Date.now() / 1000);
@@ -370,6 +599,16 @@ export async function handleStripeWebhook(
           const { sha256 } = await import("./tokens.js");
           const activationKey = generateFullActivationCode("SWEEPR-PRO");
           repo.setOtp(`activation:${normEmail}`, sha256(activationKey), nowSec + 7 * 86400);
+          const resolvedAccIdForEmail =
+            accountId ||
+            (customerId ? repo.accountByCustomer(customerId)?.id : undefined) ||
+            repo.accountByEmail(normEmail)?.id;
+          const entForEmail = resolvedAccIdForEmail ? repo.entitlement(resolvedAccIdForEmail) : undefined;
+          const rawSessionPlan =
+            (typeof s.metadata?.plan === "string" && s.metadata.plan.trim()) ||
+            entForEmail?.plan ||
+            (s.mode === "payment" ? "lifetime" : "");
+          const sessionPlanLabel = formatPlanDisplayLabel(rawSessionPlan, "Pro");
           if (accountId) {
             repo.addActivity({
               account_id: accountId,
@@ -377,14 +616,63 @@ export async function handleStripeWebhook(
               title: "Welcome & Subscription Key Sent",
               description: `Full Subscription Activation Key sent to ${normEmail}`,
               actor: "stripe",
-              metadata: { email: normEmail, plan: "Pro" },
+              metadata: { email: normEmail, plan: sessionPlanLabel },
             });
           }
-          import("./email.js").then((m) => {
-            m.sendSubscriptionEmail(normEmail, "activated", "Pro", s.customer_details?.name || undefined, activationKey).catch(
+          const { sendSubscriptionEmail } = await import("./email.js");
+          sendSubscriptionEmail(normEmail, "activated", sessionPlanLabel, s.customer_details?.name || undefined, activationKey).catch(
+            console.error
+          );
+        }
+      }
+      break;
+    }
+    case "payment_intent.succeeded": {
+      const pi = event.data.object as Stripe.PaymentIntent;
+      const metaPlan = typeof pi.metadata?.plan === "string" ? pi.metadata.plan.trim().toLowerCase() : "";
+      if (metaPlan === "lifetime" && !(pi as any).invoice) {
+        const customerId = idOf(pi.customer as any);
+        const piEmail = (
+          pi.receipt_email ||
+          (typeof pi.metadata?.email === "string" ? pi.metadata.email : "") ||
+          ""
+        ).trim().toLowerCase() || null;
+        const account = fulfillLifetimePayment(repo, {
+          paymentRefId: pi.id,
+          accountId: typeof pi.metadata?.account_id === "string" ? pi.metadata.account_id : null,
+          customerId,
+          email: piEmail,
+          amountCents: pi.amount_received || pi.amount,
+          currency: pi.currency,
+          metadata: (pi.metadata as Record<string, string>) || {},
+          createdTs: pi.created,
+        });
+        const normEmail = (account?.email || piEmail || "").trim().toLowerCase();
+        if (account && normEmail && !normEmail.endsWith("@pending.sweeprcleaner.com")) {
+          const nowSec = Math.floor(Date.now() / 1000);
+          const recentSent = repo.db
+            .prepare(
+              "SELECT id FROM activities WHERE account_id = ? AND type = 'welcome_email_sent' AND created_at > ? LIMIT 1"
+            )
+            .get(account.id, nowSec - 300);
+          if (!recentSent) {
+            const { generateFullActivationCode } = await import("./security.js");
+            const { sha256 } = await import("./tokens.js");
+            const activationKey = generateFullActivationCode("SWEEPR-PRO");
+            repo.setOtp(`activation:${normEmail}`, sha256(activationKey), nowSec + 7 * 86400);
+            repo.addActivity({
+              account_id: account.id,
+              type: "welcome_email_sent",
+              title: "Welcome & Lifetime Key Sent",
+              description: `Lifetime Activation Key sent to ${normEmail}`,
+              actor: "stripe",
+              metadata: { email: normEmail, plan: "Lifetime", payment_intent_id: pi.id },
+            });
+            const { sendSubscriptionEmail } = await import("./email.js");
+            sendSubscriptionEmail(normEmail, "activated", "Lifetime", account.name || undefined, activationKey).catch(
               console.error
             );
-          });
+          }
         }
       }
       break;
@@ -542,7 +830,7 @@ export async function handleStripeWebhook(
             const activationKey = generateFullActivationCode("SWEEPR-PRO");
             repo.setOtp(`activation:${normEmail}`, sha256(activationKey), nowSec + 7 * 86400);
             const ent = repo.entitlement(account.id);
-            const planLabel = ent?.plan || retrievedSub?.metadata?.plan || "Pro";
+            const planLabel = formatPlanDisplayLabel(ent?.plan || retrievedSub?.metadata?.plan, "Pro");
             repo.addActivity({
               account_id: account.id,
               type: "welcome_email_sent",
@@ -551,13 +839,12 @@ export async function handleStripeWebhook(
               actor: "stripe",
               metadata: { email: normEmail, plan: planLabel, invoice_id: inv.id },
             });
-            import("./email.js").then((m) => {
-              m.sendSubscriptionEmail(normEmail, "activated", planLabel, account.name || undefined, activationKey, {
-                amountFormatted: formattedPaid,
-                invoiceUrl: inv.hosted_invoice_url ?? null,
-                invoiceId: inv.id,
-              }).catch(console.error);
-            });
+            const { sendSubscriptionEmail } = await import("./email.js");
+            sendSubscriptionEmail(normEmail, "activated", planLabel, account.name || undefined, activationKey, {
+              amountFormatted: formattedPaid,
+              invoiceUrl: inv.hosted_invoice_url ?? null,
+              invoiceId: inv.id,
+            }).catch(console.error);
           }
         }
       }
@@ -868,12 +1155,21 @@ async function sendRenewalReminder(repo: Repo, sub: Stripe.Subscription) {
   }
 
   const price = sub.items?.data?.[0]?.price;
+  const metaPlan = typeof sub.metadata?.plan === "string" ? sub.metadata.plan.trim().toLowerCase() : "";
   const planName =
-    price?.recurring?.interval === "year"
+    metaPlan === "solo_annual" || metaPlan === "solo" || metaPlan === "solo-annual"
+      ? "solo_annual"
+      : metaPlan === "team_10" || metaPlan === "team-10" || metaPlan === "team10"
+      ? "team_10"
+      : metaPlan === "team_25" || metaPlan === "team-25" || metaPlan === "team25"
+      ? "team_25"
+      : metaPlan === "team_100" || metaPlan === "team-100" || metaPlan === "team100" || metaPlan === "enterprise"
+      ? "team_100"
+      : price?.recurring?.interval === "year"
       ? "annual"
       : price?.recurring?.interval_count === 6
       ? "six_month"
-      : sub.metadata?.plan || "monthly";
+      : metaPlan || "monthly";
 
   const { sendRenewalReminderEmail } = await import("./email.js");
   await sendRenewalReminderEmail({

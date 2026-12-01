@@ -1,6 +1,7 @@
 import { invoke as tauriInvoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { revealInFolderWith } from "./ui-guards";
 
 /**
  * Wrapper around Tauri's `invoke` that automatically opens the subscription
@@ -376,9 +377,9 @@ export const api = {
   removeExclusion: (path: string) => invoke<string[]>("remove_exclusion", { path }),
   checkRunningApps: (categoryIds: string[]) => invoke<RunningAppConflict[]>("check_running_apps", { categoryIds }),
   licenseStatus: (force = false) => invoke<LicenseStatus>("license_status", { force }),
-  startCheckout: (email?: string, plan: "monthly" | "six_month" | "annual" = "monthly", coupon?: string) =>
+  startCheckout: (email?: string, plan: "monthly" | "six_month" | "annual" | "solo_annual" | "lifetime" = "monthly", coupon?: string) =>
     invoke<boolean>("start_checkout", { email: email ?? null, plan, coupon: coupon ?? null }),
-  startAddonCheckout: (addon: string, email?: string, plan: "monthly" | "six_month" | "annual" = "annual", coupon?: string) =>
+  startAddonCheckout: (addon: string, email?: string, plan: "monthly" | "six_month" | "annual" | "solo_annual" | "lifetime" = "annual", coupon?: string) =>
     invoke<boolean>("start_addon_checkout", { addon, email: email ?? null, plan, coupon: coupon ?? null }),
   batteryDiagnostics: () => invoke<BatteryDiagnostics>("battery_diagnostics"),
   setBatteryChargeLimit: (enabled: boolean, limitPercent: number) =>
@@ -529,7 +530,11 @@ export const api = {
   uninstallSelf: (removeAppData = false) =>
     invoke<void>("uninstall_self", { removeAppData }),
   revealInFolder: (path: string) =>
-    invoke<void>("reveal_in_folder", { path }).catch(() => revealItemInDir(path).catch(() => {})),
+    revealInFolderWith(
+      path,
+      (p) => invoke<void>("reveal_in_folder", { path: p }),
+      (p) => revealItemInDir(p)
+    ),
   checkMacosFullDiskAccess: () => invoke<boolean>("check_macos_full_disk_access"),
   openMacosFdaSettings: () => invoke<void>("open_macos_fda_settings"),
   takeInitialScanDir: () => invoke<string | null>("take_initial_scan_dir"),

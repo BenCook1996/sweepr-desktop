@@ -37,6 +37,8 @@
   let wipeStatusMessage = $state("");
   let wipeIsError = $state(false);
   let wipeNeedsPro = $state(false);
+  let picking = $state(false);
+  const busy = $derived(shredding || wiping);
 
   const wipeTargetPath = $derived(customWipeFolder.trim() || selectedMount.trim());
   const freeSpaceWipeAllowed = $derived(Boolean(wipeTargetInfo?.free_space_wipe_allowed));
@@ -103,6 +105,7 @@
   });
 
   async function onDriveSelectionChange(mount: string) {
+    if (busy || picking) return;
     selectedMount = mount;
     customWipeFolder = "";
     confirmingWipe = false;
@@ -112,21 +115,27 @@
   }
 
   async function browseWipeFolder() {
+    if (busy || picking) return;
+    confirmingShred = false;
+    confirmingWipe = false;
+    picking = true;
     try {
       const picked = await api.pickFolder("Choose a folder on a fixed HDD to zero free space");
       if (picked && picked.trim()) {
         customWipeFolder = picked.trim();
-        confirmingWipe = false;
         wipeStatusMessage = "";
         wipeIsError = false;
         await inspectWipeTarget(customWipeFolder);
       }
     } catch {
       // Ignore cancel
+    } finally {
+      picking = false;
     }
   }
 
   async function handleWipeFreeSpace() {
+    if (busy || picking) return;
     if (!wipeTargetPath) {
       wipeStatusMessage = "Select a fixed mechanical HDD drive first.";
       wipeIsError = true;
@@ -194,23 +203,29 @@
   }
 
   async function browseFileToShred() {
+    if (busy || picking) return;
+    confirmingShred = false;
+    confirmingWipe = false;
+    picking = true;
     try {
       const picked = await api.pickFile("Choose a sensitive file to permanently erase");
       if (picked && picked.trim()) {
         filePath = picked.trim();
-        confirmingShred = false;
         statusMessage = "";
         isError = false;
         await detectMedia(filePath);
       }
     } catch {
       // Ignore cancel
+    } finally {
+      picking = false;
     }
   }
 
   function onDropFile(e: DragEvent) {
     e.preventDefault();
     dragOver = false;
+    if (busy || picking) return;
     confirmingShred = false;
     const f = e.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
     if (f?.path) {
@@ -230,6 +245,7 @@
   }
 
   async function handleShred() {
+    if (busy || picking) return;
     if (!filePath.trim()) {
       statusMessage = "Please choose a file to erase first.";
       isError = true;
@@ -295,7 +311,7 @@
       <p class="muted" style="margin: 0 0 12px 0;">
         Drop a file here to erase it permanently.
       </p>
-      <button type="button" class="primary choose-btn" onclick={browseFileToShred} disabled={shredding}>
+      <button type="button" class="primary choose-btn" onclick={browseFileToShred} disabled={busy || picking}>
         Choose File
       </button>
     {:else}
@@ -306,15 +322,15 @@
           </strong>
           <span class="muted small" title={filePath}>{shortenPath(filePath, 75)}</span>
         </div>
-        <button type="button" class="ghost small-btn" onclick={browseFileToShred} disabled={shredding}>
+        <button type="button" class="ghost small-btn" onclick={browseFileToShred} disabled={busy || picking}>
           Change
         </button>
-        <button type="button" class="ghost small-btn" onclick={() => { filePath = ""; fileMediaInfo = null; }} disabled={shredding}>
+        <button type="button" class="ghost small-btn" onclick={() => { filePath = ""; fileMediaInfo = null; confirmingShred = false; }} disabled={busy || picking}>
           Cancel
         </button>
       </div>
 
-      <button class="danger-cta-btn" onclick={handleShred} disabled={shredding}>
+      <button class="danger-cta-btn" onclick={handleShred} disabled={busy || picking}>
         {shredding
           ? "Shredding…"
           : confirmingShred
@@ -352,7 +368,7 @@
       class="wipe-select"
       aria-label="Select drive for free-space zeroing"
       value={selectedMount}
-      disabled={wiping || loadingDrives}
+      disabled={busy || picking || loadingDrives}
       onchange={(e) => void onDriveSelectionChange((e.currentTarget as HTMLSelectElement).value)}
     >
       {#if drives.length === 0}
@@ -369,7 +385,7 @@
     <button
       type="button"
       class="ghost small-btn"
-      disabled={wiping}
+      disabled={busy || picking}
       onclick={browseWipeFolder}
     >
       Choose Folder…
@@ -377,7 +393,7 @@
     <button
       type="button"
       class="ghost small-btn"
-      disabled={wiping || loadingDrives}
+      disabled={busy || picking || loadingDrives}
       onclick={() => void loadWipeableDrives()}
     >
       {loadingDrives ? "Refreshing…" : "Refresh"}
@@ -430,7 +446,7 @@
     <button
       type="button"
       class="danger-cta-btn"
-      disabled={!freeSpaceWipeAllowed || wiping || !wipeTargetPath}
+      disabled={!freeSpaceWipeAllowed || busy || picking || !wipeTargetPath}
       onclick={handleWipeFreeSpace}
     >
       {wiping

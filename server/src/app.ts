@@ -13,9 +13,10 @@ import type Stripe from "stripe";
 import type { KeyObject } from "node:crypto";
 import type { Account, Entitlement, Repo } from "./db.js";
 import { randomToken, sha256, signEntitlement } from "./tokens.js";
-import { handleStripeEvent, syncSubscription } from "./stripe.js";
+import { handleStripeEvent, syncSubscription, fulfillLifetimePayment } from "./stripe.js";
 import { handleRevenueCatWebhook, RevenueCatPayloadError } from "./revenuecat.js";
 import { createCrmRouter, hydrateAutomationRegistry, recordAutomationRunStatus } from "./crm.js";
+import { createEnterpriseRouter } from "./enterprise.js";
 import {
   adminBasicAuth,
   createRateLimiter,
@@ -120,6 +121,12 @@ import {
   resolvePricingForRequest,
   getPricingForCountryOrCurrency,
   detectLeadDevice,
+  normalizePlanId,
+  getMaxDevicesForPlan,
+  getPlanDetails,
+  isTeamPlanId,
+  formatPlanDisplayLabel,
+  type PlanId,
   PRICING_BY_CURRENCY,
   COUNTRY_TO_CURRENCY,
   COUNTRY_TO_LANG,
@@ -138,6 +145,11 @@ export interface AppDeps {
     priceMonthly: string;
     priceSixMonth?: string;
     priceAnnual?: string;
+    priceSoloAnnual?: string;
+    priceLifetime?: string;
+    priceTeam10?: string;
+    priceTeam25?: string;
+    priceTeam100?: string;
     trialDays: number;
     tokenTtlHours: number;
     maxDevicesPc: number;
@@ -194,6 +206,25 @@ const ALLOWED_FUNNEL_EVENTS = new Set([
   "purchase_completed",
   "clean_completed",
 ]);
+
+function safeScriptJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
+async function readJsonObject(c: Context): Promise<Record<string, any>> {
+  const raw = await c.req.json().catch(() => null);
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, any>) : {};
+}
+
+async function readRequiredJsonObject(c: Context): Promise<Record<string, any> | null> {
+  const raw = await c.req.json().catch(() => null);
+  return raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, any>) : null;
+}
 
 function sanitizeTelemetryText(v: unknown, maxLen: number): string {
   return String(v ?? "")
@@ -276,6 +307,7 @@ function extractAttributionMeta(body: any, accountId: string, plan: string, refC
   const meta: Record<string, string> = {
     account_id: accountId,
     plan,
+    ...(isTeamPlanId(plan) ? { seat_limit: String(getMaxDevicesForPlan(plan)) } : {}),
   };
   const addons: string[] = [];
   if (hasBatteryCareAddon(body)) {
@@ -436,9 +468,14 @@ export function createApp(deps: AppDeps) {
         return c.redirect("/support", 301);
       }
       if (p.length > 1 && /[).,\]]+$/.test(p)) {
-        const cleanTarget = p.replace(/[).,\]]+$/, "") || "/";
+        const rawClean = p.replace(/[).,\]]+$/, "") || "/";
+        const cleanTarget = "/" + rawClean.replace(/^\/+/, "");
         const segments = cleanTarget.split("/").filter(Boolean);
-        if (!segments.some((seg) => !isSafeSeoRouteParam(seg))) {
+        if (
+          !cleanTarget.startsWith("//") &&
+          !/^\/(?:\\|%2f|%5c)/i.test(cleanTarget) &&
+          !segments.some((seg) => !isSafeSeoRouteParam(seg))
+        ) {
           return c.redirect(cleanTarget, 301);
         }
       }
@@ -470,6 +507,7 @@ export function createApp(deps: AppDeps) {
       c.res.headers.has("Set-Cookie") ||
       c.res.headers.has("set-cookie") ||
       p === "/dashboard" ||
+      p === "/enterprise" ||
       p === "/login" ||
       p === "/order" ||
       p === "/checkout" ||
@@ -779,6 +817,33 @@ export function createApp(deps: AppDeps) {
   });
   app.get("/admin", (c) => c.redirect("/crm"));
 
+  // Enterprise Multi-Seat Admin Console (/enterprise, /v1/org/*, /api/enterprise/*)
+  const enterpriseRouter = createEnterpriseRouter({
+    repo,
+    config: {
+      publicUrl: config.publicUrl,
+      pastDueGraceDays: config.pastDueGraceDays,
+      maxDevicesPc: config.maxDevicesPc,
+      trustProxy,
+    },
+    sessionSecret,
+    isHttps,
+    now,
+    sessionAccountId,
+    clientIp,
+    isEntitled,
+  });
+  app.route("/", enterpriseRouter);
+
+  app.get("/enterprise", (c) => {
+    const file = "./public/enterprise.html";
+    if (!existsSync(file)) return c.notFound();
+    c.header("X-Robots-Tag", "noindex, nofollow");
+    c.header("Cache-Control", "private, no-store, no-cache, must-revalidate");
+    return c.html(readFileSync(file, "utf-8"));
+  });
+  app.get("/enterprise.html", (c) => c.redirect("/enterprise", 301));
+
   // If a visitor filled out checkout details on /order in the last 30 minutes (sweepr_order_draft=1 cookie),
   // redirect public marketing page revisits straight back to /order with their prefilled details.
   // Never redirect legal pages (/privacy, /terms, /refund), /support, or /login.
@@ -809,7 +874,7 @@ export function createApp(deps: AppDeps) {
       pricing: {
         title: "SWEEPR Cleaner Pro Preise: PC-, Mac- & Smartphone-Schutz",
         description:
-          "Vergleichen Sie SWEEPR Cleaner Free und Pro. Wählen Sie das Jahresabo (58% sparen) für bis zu 5 Geräte inklusive 14-Tage-Geld-zurück-Garantie.",
+          "Vergleichen Sie SWEEPR Free & Pro. Jahresabo (58% sparen) für bis zu 5 Geräte mit 30-Tage-Geld-zurück-Garantie (14 Tage im Monatsabo).",
         canonicalPath: "/de/pricing",
       },
     },
@@ -823,7 +888,7 @@ export function createApp(deps: AppDeps) {
       pricing: {
         title: "Tarifs SWEEPR Cleaner Pro : Licences PC, Mac & Mobile (2026)",
         description:
-          "Comparez les offres SWEEPR Cleaner Gratuit et Pro. Économisez 58 % avec le forfait annuel pour protéger jusqu'à 5 appareils (garantie 14 jours).",
+          "Comparez SWEEPR Gratuit et Pro. Économisez 58 % avec le forfait annuel pour 5 appareils (garantie 30 jours, 14 jours en mensuel).",
         canonicalPath: "/fr/pricing",
       },
     },
@@ -837,7 +902,7 @@ export function createApp(deps: AppDeps) {
       pricing: {
         title: "Precios de SWEEPR Cleaner Pro: Limpiador PC, Mac y Móvil",
         description:
-          "Compara los planes SWEEPR Cleaner Gratis y Pro. Ahorra un 58% con el plan Anual Pro para limpiar hasta 5 dispositivos con garantía de 14 días.",
+          "Compara SWEEPR Gratis y Pro. Ahorra un 58% con el plan Anual Pro para 5 dispositivos con garantía de 30 días (14 días en mensual).",
         canonicalPath: "/es/pricing",
       },
     },
@@ -951,6 +1016,11 @@ export function createApp(deps: AppDeps) {
     return existsSync(file) ? c.html(readFileSync(file, "utf-8")) : c.notFound();
   });
   app.get("/about.html", (c) => c.redirect("/about", 301));
+  app.get("/trust", (c) => {
+    const file = "./public/trust.html";
+    return existsSync(file) ? c.html(readFileSync(file, "utf-8")) : c.notFound();
+  });
+  app.get("/trust.html", (c) => c.redirect("/trust", 301));
   app.get("/llms.txt", (c) => {
     c.header("Content-Type", "text/plain; charset=utf-8");
     c.header("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400");
@@ -1053,13 +1123,18 @@ export function createApp(deps: AppDeps) {
     return c.html(renderTransactionalToolPage(tool, visitorKey));
   });
   app.post("/api/safe-to-delete/check", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) {
+      return c.json({ ok: false, error: "invalid_body" }, 400);
+    }
     const raw =
       typeof body.input === "string"
         ? body.input
         : Array.isArray(body.paths)
-        ? body.paths.join("\n")
-        : String(body.path ?? "");
+        ? body.paths.map((p) => (typeof p === "string" ? p : "")).join("\n")
+        : typeof body.path === "string"
+        ? body.path
+        : "";
     const analysis = analyzeSafeToDeleteInput(raw);
     return c.json({ ok: true, ...analysis });
   });
@@ -1178,19 +1253,19 @@ export function createApp(deps: AppDeps) {
     if (item.noindex) {
       c.header("X-Robots-Tag", "noindex, follow");
     }
-    return c.html(renderPseoPage(item));
+    return c.html(renderPseoPage(item, seoStore));
   });
   // NOTE: `msg` is trusted, server-authored HTML (pickerPage injects links). Never pass user input as `msg`.
   const page = (rawTitle: string, msg: string, downloadLink = false) => {
     const title = escapeHtml(rawTitle);
     const fullTitle =
       rawTitle === "Download SWEEPR Cleaner"
-        ? "Download SWEEPR Cleaner — Windows, Mac, Android & iOS Beta"
+        ? "Download SWEEPR Cleaner — Windows, Mac, Linux, Android & iOS Beta"
         : rawTitle.length < 30
           ? `${title} | SWEEPR Cleaner Official`
           : title.slice(0, 60);
     const desc =
-      "Download or activate SWEEPR Cleaner across Windows 11/10, macOS, Android, and iOS Safari Web Companion / TestFlight Beta. Digitally signed native desktop cleaner with 14-day money-back guarantee.";
+      "Download or activate SWEEPR Cleaner across Windows 11/10, macOS, Linux, Android, and iOS Safari Web Companion / TestFlight Beta. Digitally signed native desktop cleaner with 30-day money-back guarantee on Annual, 6-Month & Lifetime plans (14-day on Monthly).";
     const dlJsonLd = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "WebPage",
@@ -1249,6 +1324,91 @@ export function createApp(deps: AppDeps) {
       sha256: SWEEPR_WINDOWS_EXE_SHA256,
       sizeMb: platform === "mac" ? "7.08 MB" : "6.76 MB",
     };
+  };
+
+  interface LinuxArtifactMeta {
+    filename: string;
+    url: string;
+    bytes: number;
+    sha256: string;
+  }
+  interface LinuxReleaseMeta {
+    version: string;
+    deb: LinuxArtifactMeta;
+    rpm: LinuxArtifactMeta;
+    appImage: LinuxArtifactMeta;
+  }
+  const DEFAULT_LINUX_RELEASE_META: LinuxReleaseMeta = {
+    version: "0.1.0",
+    deb: {
+      filename: "SWEEPRCleaner_0.1.0_amd64.deb",
+      url: "https://github.com/BenCook1996/sweepr-desktop/releases/download/v0.1.0/SWEEPRCleaner_0.1.0_amd64.deb",
+      bytes: 3994914,
+      sha256: "bb2f4fab80a87e391679171a76bcce557e6184b7fd4c847217f671cfebf6ed37",
+    },
+    rpm: {
+      filename: "SWEEPRCleaner-0.1.0-1.x86_64.rpm",
+      url: "https://github.com/BenCook1996/sweepr-desktop/releases/download/v0.1.0/SWEEPRCleaner-0.1.0-1.x86_64.rpm",
+      bytes: 3995493,
+      sha256: "ad68f1e93069f588fbded9513c642274cf0b8bd383c3a90446f11eb8b24e2eac",
+    },
+    appImage: {
+      filename: "SWEEPRCleaner_0.1.0_amd64.AppImage",
+      url: "https://github.com/BenCook1996/sweepr-desktop/releases/download/v0.1.0/SWEEPRCleaner_0.1.0_amd64.AppImage",
+      bytes: 82495992,
+      sha256: "02dcdddc7ba1e9fddaf20a4fc2de43674788846ef2f5a5ee37532467b21affe9",
+    },
+  };
+  const getLinuxReleaseMeta = (): LinuxReleaseMeta => {
+    try {
+      const manifestPath = "./public/release-manifest.json";
+      if (existsSync(manifestPath)) {
+        const parsed = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+          version?: string;
+          linux?: {
+            deb?: Partial<LinuxArtifactMeta>;
+            rpm?: Partial<LinuxArtifactMeta>;
+            appImage?: Partial<LinuxArtifactMeta>;
+            appimage?: Partial<LinuxArtifactMeta>;
+          };
+        };
+        const normalizeEntry = (
+          raw: Partial<LinuxArtifactMeta> | undefined,
+          fallback: LinuxArtifactMeta
+        ): LinuxArtifactMeta => {
+          const filename =
+            typeof raw?.filename === "string" && raw.filename.trim()
+              ? raw.filename.trim()
+              : fallback.filename;
+          const url =
+            typeof raw?.url === "string" && /^(?:https:\/\/|\/)/i.test(raw.url.trim())
+              ? raw.url.trim()
+              : fallback.url;
+          const bytes =
+            typeof raw?.bytes === "number" && Number.isInteger(raw.bytes) && raw.bytes > 0
+              ? raw.bytes
+              : fallback.bytes;
+          const sha256 =
+            typeof raw?.sha256 === "string" && /^[a-f0-9]{64}$/i.test(raw.sha256.trim())
+              ? raw.sha256.trim().toLowerCase()
+              : fallback.sha256;
+          return { filename, url, bytes, sha256 };
+        };
+        const lx = parsed?.linux;
+        if (lx && typeof lx === "object") {
+          return {
+            version:
+              typeof parsed.version === "string" && parsed.version.trim()
+                ? parsed.version.trim()
+                : DEFAULT_LINUX_RELEASE_META.version,
+            deb: normalizeEntry(lx.deb, DEFAULT_LINUX_RELEASE_META.deb),
+            rpm: normalizeEntry(lx.rpm, DEFAULT_LINUX_RELEASE_META.rpm),
+            appImage: normalizeEntry(lx.appImage ?? lx.appimage, DEFAULT_LINUX_RELEASE_META.appImage),
+          };
+        }
+      }
+    } catch {}
+    return DEFAULT_LINUX_RELEASE_META;
   };
 
   const renderPostDownloadThankYouPage = (
@@ -2041,7 +2201,7 @@ export function createApp(deps: AppDeps) {
         `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#eceee9;font-family:ui-monospace,Consolas,monospace;font-size:10.5px;word-break:break-all;color:#143625;"><strong>Verified SHA-256:</strong> ${escapeHtml(apkSha)}</div>` +
         `</details>` +
         `<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(17,22,19,0.08);display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;">` +
-        `<a href="/download?platform=picker" rel="nofollow" style="color:#4b554e;text-decoration:underline;">All Platforms (Windows / Mac / Android)</a>` +
+        `<a href="/download?platform=picker" rel="nofollow" style="color:#4b554e;text-decoration:underline;">All Platforms (Windows / Mac / Linux / Android)</a>` +
         `<a href="/" style="color:#0d6847;text-decoration:none;">&larr; Home</a>` +
         `</div><p style="display:none">`;
       return page("SWEEPR Cleaner for Android & PC", bodyHtml);
@@ -2058,18 +2218,79 @@ export function createApp(deps: AppDeps) {
       btn("https://testflight.apple.com", "🧪 Join iOS TestFlight Beta (No App Store App Yet)", false) +
       `</div>` +
       `<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(17,22,19,0.08);display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;">` +
-      `<a href="/download?platform=picker" rel="nofollow" style="color:#4b554e;text-decoration:underline;">All Platforms (Windows / Mac / Android)</a>` +
+      `<a href="/download?platform=picker" rel="nofollow" style="color:#4b554e;text-decoration:underline;">All Platforms (Windows / Mac / Linux / Android)</a>` +
       `<a href="/" style="color:#0d6847;text-decoration:none;">&larr; Home</a>` +
       `</div><p style="display:none">`;
     return page("SWEEPR Cleaner for iPhone, PC & Mac", iosBodyHtml);
   };
 
-  const pickerPage = (heading: string, msg: string, ua = "", host = "sweeprcleaner.com") => {
+  const linuxDownloadLandingPage = (_ua = "", _host = "sweeprcleaner.com") => {
+    const meta = getLinuxReleaseMeta();
+    const fmtSize = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(2)} MiB (${bytes.toLocaleString("en-US")} bytes)`;
+    const pkgCard = (
+      title: string,
+      badge: string,
+      art: LinuxArtifactMeta,
+      installCmd: string,
+      primary = false
+    ) =>
+      `<div style="margin-top:10px;padding:13px 14px;border-radius:14px;background:${primary ? "#eef6f1" : "#f8faf9"};border:${primary ? "1.5px solid #0d6847" : "1px solid #d6dad5"};text-align:left;">` +
+      `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">` +
+      `<strong style="font-size:13.5px;color:#073825;">${escapeHtml(title)}</strong>` +
+      `<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:${primary ? "#0d6847" : "#e3ede7"};color:${primary ? "#ffffff" : "#073825"};white-space:nowrap;">${escapeHtml(badge)}</span>` +
+      `</div>` +
+      `<div style="font-size:11.5px;color:#4b554e;margin-bottom:8px;"><strong>${escapeHtml(art.filename)}</strong> &middot; ${escapeHtml(fmtSize(art.bytes))}</div>` +
+      `<a href="${escapeHtml(art.url)}" rel="nofollow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:${primary ? "#0d6847" : "#ffffff"};color:${primary ? "#ffffff" : "#111613"};border:1px solid ${primary ? "#0d6847" : "#b8c4bc"};padding:10px 13px;border-radius:10px;text-decoration:none;font-weight:800;font-size:13px;">` +
+      `<span>Download ${escapeHtml(art.filename)}</span><span>&darr;</span>` +
+      `</a>` +
+      `<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:#eceee9;font-family:ui-monospace,Consolas,monospace;font-size:10.5px;word-break:break-all;color:#143625;">` +
+      `<div><strong>SHA-256:</strong> ${escapeHtml(art.sha256)}</div>` +
+      `<div style="margin-top:4px;color:#334155;">${escapeHtml(installCmd)}</div>` +
+      `</div></div>`;
+
+    const bodyHtml =
+      `Download SWEEPR Cleaner v${escapeHtml(meta.version)} for Linux x86_64 (.deb, .rpm, and universal .AppImage):</p>` +
+      pkgCard(
+        "Debian / Ubuntu / Linux Mint (.deb)",
+        "APT / dpkg",
+        meta.deb,
+        `sudo apt install ./${meta.deb.filename}`,
+        true
+      ) +
+      pkgCard(
+        "Fedora / RHEL / openSUSE (.rpm)",
+        "DNF / RPM",
+        meta.rpm,
+        `sudo dnf install ./${meta.rpm.filename}`,
+        false
+      ) +
+      pkgCard(
+        "Universal Portable / SteamOS (.AppImage)",
+        "Any Distro",
+        meta.appImage,
+        `chmod +x ${meta.appImage.filename} && ./${meta.appImage.filename}`,
+        false
+      ) +
+      `<div style="margin-top:12px;padding:12px 13px;border-radius:12px;background:#f8faf9;border:1px solid #d6dad5;text-align:left;font-size:11.5px;color:#143625;line-height:1.45;">` +
+      `<strong>🎮 SteamOS &amp; Immutable Distros:</strong> Use the <code>.AppImage</code> on Steam Deck / SteamOS (runs in userspace without unlocking the read-only root filesystem; cleans Mesa/Vulkan/Proton shader caches, Flatpak, and Snap leftovers).` +
+      `<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:#eceee9;font-family:ui-monospace,Consolas,monospace;font-size:10.5px;word-break:break-all;color:#143625;">` +
+      `<strong>Verify with sha256sum:</strong><br>` +
+      `sha256sum ${escapeHtml(meta.deb.filename)} ${escapeHtml(meta.rpm.filename)} ${escapeHtml(meta.appImage.filename)}` +
+      `</div></div>` +
+      `<div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(17,22,19,0.08);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12.5px;font-weight:700;">` +
+      `<a href="/download?platform=picker" rel="nofollow" style="color:#4b554e;text-decoration:underline;">All Platforms (Windows / Mac / Linux / Android)</a>` +
+      `<a href="/trust" style="color:#0d6847;text-decoration:none;">Verify Checksums &rarr;</a>` +
+      `<a href="/" style="color:#0d6847;text-decoration:none;">&larr; Home</a>` +
+      `</div><p style="display:none">`;
+    return page("SWEEPR Cleaner for Linux", bodyHtml);
+  };
+
+  const pickerPage = (heading: string, msg: string, ua = "", host = "sweeprcleaner.com", chPlatform = "", chMobile = "") => {
     const btn = (href: string, text: string, primary = false) =>
       `<a href="${href}" rel="nofollow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;background:${primary ? "#0d6847" : "#f4f5f3"};color:${primary ? "#ffffff" : "#111613"};border:1px solid ${primary ? "#0d6847" : "#d6dad5"};padding:12px 16px;border-radius:12px;text-decoration:none;font-weight:${primary ? "800" : "600"};font-size:14px;box-shadow:${primary ? "0 6px 16px rgba(13,104,71,0.24)" : "none"};"><span>${text}</span>${primary ? '<span style="font-size:10.5px;background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:999px;font-weight:700;white-space:nowrap;">Recommended</span>' : '<span style="color:#0d6847;font-weight:700;font-size:12.5px;white-space:nowrap;">Download &rarr;</span>'}</a>`;
     const hasMac = existsSync("./public/SWEEPRCleaner.dmg");
     const hasAndroid = existsSync("./public/SWEEPRCleaner.apk");
-    const recommended: Platform = detectPlatform(ua.toLowerCase()) ?? "windows";
+    const recommended: Platform = detectPlatform(ua.toLowerCase(), chPlatform.toLowerCase(), chMobile.toLowerCase()) ?? "windows";
     const smartScreenGuide = `<div style="margin-top:14px;padding:12px 14px;border-radius:12px;background:#eef6f1;border:1px solid #b8d8c5;text-align:left;font-size:12px;color:#143625;line-height:1.45;"><strong>🛡️ Windows 10 &amp; 11 Signed Installer:</strong><br>Digitally signed with SSL.com Individual Validation (IV) Authenticode. Download and run to start your free on-device storage scan.</div>`;
     const platformEntries: { key: Platform | "play_beta"; html: string; isPrimary: boolean }[] = [
       {
@@ -2086,6 +2307,11 @@ export function createApp(deps: AppDeps) {
             },
           ]
         : []),
+      {
+        key: "linux",
+        isPrimary: recommended === "linux",
+        html: btn("/download?platform=linux", "🐧 Download for Linux (.deb / .rpm / .AppImage)", recommended === "linux"),
+      },
       {
         key: "play_beta",
         isPrimary: recommended === "android",
@@ -2462,13 +2688,19 @@ export function createApp(deps: AppDeps) {
     const validPlatforms = ["windows", "mac", "linux", "android", "ios"] as const;
     const detectedPlatform: Platform | null = isCrawler
       ? null
-      : requested && (validPlatforms as readonly string[]).includes(requested)
-        ? (requested as Platform)
+      : requested !== undefined
+        ? (validPlatforms as readonly string[]).includes(requested)
+          ? (requested as Platform)
+          : null
         : detectPlatform(ua, chPlatform, chMobile);
 
-    if (isCrawler || requested === "picker" || (!detectedPlatform && requested !== undefined)) {
+    if (
+      isCrawler ||
+      requested === "picker" ||
+      (!detectedPlatform && (requested !== undefined || /cros/.test(ua)))
+    ) {
       c.header("Cache-Control", "private, no-store");
-      return c.html(pickerPage("Download SWEEPR Cleaner", "Choose your device platform:", ua, host));
+      return c.html(pickerPage("Download SWEEPR Cleaner", "Choose your device platform:", ua, host, chPlatform, chMobile));
     }
 
     const platform: Platform = detectedPlatform ?? "windows";
@@ -2493,7 +2725,7 @@ export function createApp(deps: AppDeps) {
 
     if (isPrefetch || isScraperBurst) {
       c.header("Cache-Control", "private, no-store");
-      return c.html(pickerPage("Download SWEEPR Cleaner", "Choose your device platform:", ua, host));
+      return c.html(pickerPage("Download SWEEPR Cleaner", "Choose your device platform:", ua, host, chPlatform, chMobile));
     }
 
     const shouldRecordDownloadTelemetry = !isCrawler && !isPrefetch && !isScraperBurst && isBrowserUa;
@@ -2560,14 +2792,7 @@ export function createApp(deps: AppDeps) {
 
     if (platform === "linux") {
       c.header("Cache-Control", "private, no-store");
-      return c.html(
-        pickerPage(
-          "Download SWEEPR Cleaner",
-          "SWEEPR Cleaner currently ships for Windows, macOS, and Android (with iOS Safari Web Companion &amp; TestFlight Beta). Choose your platform:",
-          ua,
-          host
-        )
-      );
+      return c.html(linuxDownloadLandingPage(ua, host));
     }
 
     const desktopPlatform = platform as ShippedBinaryPlatform;
@@ -2647,7 +2872,7 @@ export function createApp(deps: AppDeps) {
     if (shouldRenderThankYouHtml) {
       if (!hasFile && requested) {
         c.header("Cache-Control", "private, no-store");
-        return c.html(pickerPage(`${label} Version Coming Soon`, `SWEEPR Cleaner for ${label} will be available soon. Other versions:`, ua, host));
+        return c.html(pickerPage(`${label} Version Coming Soon`, `SWEEPR Cleaner for ${label} will be available soon. Other versions:`, ua, host, chPlatform, chMobile));
       }
       c.header("Cache-Control", "private, no-store");
       return c.html(renderPostDownloadThankYouPage(desktopPlatform as "windows" | "mac", resolvedAttrId));
@@ -2655,7 +2880,7 @@ export function createApp(deps: AppDeps) {
 
     if (!hasFile) {
       c.header("Cache-Control", "private, no-store");
-      return c.html(pickerPage(`${label} Version Coming Soon`, `SWEEPR Cleaner for ${label} will be available soon. Other versions:`, ua, host));
+      return c.html(pickerPage(`${label} Version Coming Soon`, `SWEEPR Cleaner for ${label} will be available soon. Other versions:`, ua, host, chPlatform, chMobile));
     }
 
     return streamFile(c, installerPath, type, file);
@@ -2858,30 +3083,53 @@ export function createApp(deps: AppDeps) {
 
   const cachedPlanPriceIds = new Map<string, string>();
   async function getOrCreatePlanPriceId(
-    plan: "monthly" | "six_month" | "annual",
+    plan: PlanId,
     currency?: string
   ): Promise<string> {
     if (!stripe) throw new Error("Stripe not configured");
+    const normPlan = normalizePlanId(plan);
     const normCurr = String(currency || "gbp").trim().toLowerCase() || "gbp";
     const tierPricing = getPricingForCountryOrCurrency(undefined, normCurr);
     const targetCurrency = tierPricing.currency.toLowerCase();
+    const isOneTime = normPlan === "lifetime";
     const unitAmount =
-      plan === "annual"
+      normPlan === "annual"
         ? tierPricing.annualAmount
-        : plan === "six_month"
+        : normPlan === "solo_annual"
+        ? tierPricing.soloAnnualAmount
+        : normPlan === "team_10"
+        ? tierPricing.team10Amount
+        : normPlan === "team_25"
+        ? tierPricing.team25Amount
+        : normPlan === "team_100"
+        ? tierPricing.team100Amount
+        : normPlan === "lifetime"
+        ? tierPricing.lifetimeAmount
+        : normPlan === "six_month"
         ? tierPricing.sixMonthAmount
         : tierPricing.monthlyAmount;
-    const targetInterval = plan === "annual" ? "year" : "month";
-    const targetIntervalCount = plan === "six_month" ? 6 : 1;
-    const cacheKey = `${plan}:${targetCurrency}:${unitAmount}`;
+    const targetInterval =
+      normPlan === "annual" || normPlan === "solo_annual" || isTeamPlanId(normPlan) ? "year" : "month";
+    const targetIntervalCount = normPlan === "six_month" ? 6 : 1;
+    const cacheKey = `${normPlan}:${targetCurrency}:${unitAmount}`;
     if (cachedPlanPriceIds.has(cacheKey)) {
       return cachedPlanPriceIds.get(cacheKey)!;
     }
 
     const configuredPriceId =
-      plan === "annual"
+      normPlan === "annual"
         ? config.priceAnnual
-        : plan === "six_month"
+        : normPlan === "solo_annual"
+        ? config.priceSoloAnnual
+        : normPlan === "team_10"
+        ? config.priceTeam10
+        : normPlan === "team_25"
+        ? config.priceTeam25
+        : normPlan === "team_100"
+        ? config.priceTeam100
+        : normPlan === "lifetime"
+        ? config.priceLifetime
+        : normPlan === "six_month"
         ? config.priceSixMonth
         : config.priceMonthly;
     if (
@@ -2892,13 +3140,14 @@ export function createApp(deps: AppDeps) {
       try {
         const priceObj = await stripe.prices.retrieve(configuredPriceId);
         const priceCurr = (priceObj.currency || targetCurrency).toLowerCase();
-        const priceInterval = priceObj.recurring?.interval || targetInterval;
-        const priceIntervalCount = priceObj.recurring?.interval_count ?? 1;
+        const recurringOk = isOneTime
+          ? !priceObj.recurring
+          : (priceObj.recurring?.interval || targetInterval) === targetInterval &&
+            (priceObj.recurring?.interval_count ?? 1) === targetIntervalCount;
         if (
           priceObj.id &&
           priceCurr === targetCurrency &&
-          priceInterval === targetInterval &&
-          priceIntervalCount === targetIntervalCount
+          recurringOk
         ) {
           cachedPlanPriceIds.set(cacheKey, priceObj.id);
           return priceObj.id;
@@ -2917,11 +3166,12 @@ export function createApp(deps: AppDeps) {
           active: true,
           limit: 25,
         });
-        const match = existingPrices.data?.find(
-          (p) =>
-            p.unit_amount === unitAmount &&
-            p.recurring?.interval === targetInterval &&
-            (p.recurring?.interval_count ?? 1) === targetIntervalCount
+        const match = existingPrices.data?.find((p) =>
+          isOneTime
+            ? p.unit_amount === unitAmount && !p.recurring
+            : p.unit_amount === unitAmount &&
+              p.recurring?.interval === targetInterval &&
+              (p.recurring?.interval_count ?? 1) === targetIntervalCount
         );
         if (match?.id) {
           cachedPlanPriceIds.set(cacheKey, match.id);
@@ -2933,21 +3183,24 @@ export function createApp(deps: AppDeps) {
     }
 
     if (typeof (stripe.prices as any)?.create === "function") {
-      const createdPrice = await stripe.prices.create({
+      const createParams: any = {
         product: productId,
         currency: targetCurrency,
         unit_amount: unitAmount,
-        recurring: {
+        nickname: `SWEEPR Cleaner Pro (${normPlan.toUpperCase()} - ${targetCurrency.toUpperCase()})`,
+      };
+      if (!isOneTime) {
+        createParams.recurring = {
           interval: targetInterval,
           ...(targetIntervalCount > 1 ? { interval_count: targetIntervalCount } : {}),
-        },
-        nickname: `SWEEPR Cleaner Pro (${plan.toUpperCase()} - ${targetCurrency.toUpperCase()})`,
-      });
+        };
+      }
+      const createdPrice = await stripe.prices.create(createParams);
       cachedPlanPriceIds.set(cacheKey, createdPrice.id);
       return createdPrice.id;
     }
 
-    return configuredPriceId || `price_${plan}_${targetCurrency}`;
+    return configuredPriceId || `price_${normPlan}_${targetCurrency}`;
   }
 
   let cachedStripeBatteryProductId: string | null = null;
@@ -3149,7 +3402,10 @@ export function createApp(deps: AppDeps) {
     if (!limitOtpVerifyIp.hit(clientIp(c))) {
       return c.json({ ok: false, error: "rate_limited", message: "Too many attempts. Please try again shortly." }, 429);
     }
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) {
+      return c.json({ ok: false, error: "invalid_body", message: "Invalid JSON payload." }, 400);
+    }
     const email = normalizeEmail(body?.email);
     const code = String(body?.code ?? body?.key ?? "").trim();
     const deviceId = typeof body?.device_id === "string" && DEVICE_RE.test(body.device_id) ? body.device_id : undefined;
@@ -3363,6 +3619,7 @@ export function createApp(deps: AppDeps) {
     attributionMeta: Record<string, string>;
     isPopup?: boolean;
     paymentMethod?: string;
+    mode?: "subscription" | "payment";
   }) {
     if (!stripe) return null;
     const pm = (opts.paymentMethod || "paypal").toLowerCase();
@@ -3372,16 +3629,23 @@ export function createApp(deps: AppDeps) {
         : pm === "bancontact"
         ? ["bancontact"]
         : [pm];
+    const checkoutMode = opts.mode === "payment" ? "payment" : "subscription";
+    const lineItems = opts.subItems.map((it: any) => {
+      if (checkoutMode === "payment" && it?.price_data?.recurring) {
+        const { recurring: _rec, ...restPriceData } = it.price_data;
+        return { price_data: restPriceData, quantity: 1 };
+      }
+      return { price_data: it.price_data, quantity: 1 };
+    });
     const baseSessionParams: any = {
-      mode: "subscription",
+      mode: checkoutMode,
       customer: opts.customerId,
       client_reference_id: opts.accountId,
-      line_items: opts.subItems.map((it: any) => ({
-        price_data: it.price_data,
-        quantity: 1,
-      })),
+      line_items: lineItems,
       ...(opts.introCouponId ? { discounts: [{ coupon: opts.introCouponId }] } : {}),
-      subscription_data: { metadata: opts.attributionMeta },
+      ...(checkoutMode === "payment"
+        ? { payment_intent_data: { metadata: opts.attributionMeta } }
+        : { subscription_data: { metadata: opts.attributionMeta } }),
       metadata: opts.attributionMeta,
       success_url: `${config.publicUrl}/checkout/success?web=1&session_id={CHECKOUT_SESSION_ID}&account_id=${encodeURIComponent(opts.accountId)}${opts.isPopup ? "&popup=1" : ""}`,
       cancel_url: `${config.publicUrl}/order?error=payment_cancelled`,
@@ -3426,7 +3690,8 @@ export function createApp(deps: AppDeps) {
   // Capture lead with country, device, and datetime when a visitor enters their email on /order or checkout
   app.post("/api/lead", async (c) => {
     if (!limitCheckoutIp.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const email = normalizeEmail(body?.email);
     const name = typeof body?.name === "string" ? body.name.trim().slice(0, 120) : "";
     const localizedPricing = await resolvePricingForRequest(c, {
@@ -3503,16 +3768,19 @@ export function createApp(deps: AppDeps) {
     if (!isSameOriginRequest(c, config.publicUrl, trustProxy)) return c.json({ error: "forbidden_origin" }, 403);
     if (!limitCheckoutIp.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
     if (!stripe) return c.json({ error: "stripe_not_configured" }, 503);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     if (!body.email) return c.json({ error: "email_required" }, 400);
     const email = normalizeEmail(body.email);
     if (!email) return c.json({ error: "invalid_email" }, 400);
-    const rawPlan = typeof body.plan === "string" ? body.plan.toLowerCase() : "";
-    const plan: "monthly" | "six_month" | "annual" =
-      rawPlan === "annual" ? "annual" : rawPlan === "six_month" || rawPlan === "6month" || rawPlan === "sixmonth" ? "six_month" : "monthly";
+    const plan = normalizePlanId(body.plan);
     const refCode = typeof body.ref === "string" ? body.ref.trim() : typeof body.referral_code === "string" ? body.referral_code.trim() : "";
 
-    const rawPricing = await resolvePricingForRequest(c, { trustProxy });
+    const rawPricing = await resolvePricingForRequest(c, {
+      country: typeof body.country === "string" ? body.country : undefined,
+      currency: typeof body.currency === "string" ? body.currency : undefined,
+      trustProxy,
+    });
     const localizedPricing = resolvePayPalPricing(rawPricing);
     const leadDevice = detectLeadDevice(c, typeof body.device === "string" ? body.device : "web");
 
@@ -3521,7 +3789,12 @@ export function createApp(deps: AppDeps) {
     if (existing && isEntitled(repo.entitlement(existing.id), now(), config.pastDueGraceDays)) {
       const existingEnt = repo.entitlement(existing.id);
       let isRealActiveSub = true;
-      if (existingEnt?.stripe_subscription_id && typeof (stripe.subscriptions as any)?.retrieve === "function") {
+      if (
+        existingEnt?.plan !== "lifetime" &&
+        existingEnt?.stripe_subscription_id?.startsWith("sub_") &&
+        !existingEnt.stripe_subscription_id.startsWith("sub_owner_") &&
+        typeof (stripe.subscriptions as any)?.retrieve === "function"
+      ) {
         try {
           const sub = await stripe.subscriptions.retrieve(existingEnt.stripe_subscription_id);
           if (sub && sub.status && !["active", "trialing", "past_due"].includes(sub.status)) {
@@ -3595,35 +3868,59 @@ export function createApp(deps: AppDeps) {
       }
 
       const isAnnual = plan === "annual";
+      const isSoloAnnual = plan === "solo_annual";
+      const isTeam10 = plan === "team_10";
+      const isTeam25 = plan === "team_25";
+      const isTeam100 = plan === "team_100";
+      const isLifetime = plan === "lifetime";
       const isSixMonth = plan === "six_month";
-      const includeBatteryCare = hasBatteryCareAddon(body);
-      const includeCloudVault = hasCloudVaultAddon(body);
+      const isAnnualInterval = isAnnual || isSoloAnnual || isTeam10 || isTeam25 || isTeam100;
+      const includeBatteryCare = !isLifetime && hasBatteryCareAddon(body);
+      const includeCloudVault = !isLifetime && hasCloudVaultAddon(body);
       const productId = await getStripeProductId();
       const unitAmount = isAnnual
         ? localizedPricing.annualAmount
+        : isSoloAnnual
+        ? localizedPricing.soloAnnualAmount
+        : isTeam10
+        ? localizedPricing.team10Amount
+        : isTeam25
+        ? localizedPricing.team25Amount
+        : isTeam100
+        ? localizedPricing.team100Amount
+        : isLifetime
+        ? localizedPricing.lifetimeAmount
         : isSixMonth
         ? localizedPricing.sixMonthAmount
         : localizedPricing.monthlyAmount;
 
-      const recurringConfig = isAnnual
+      const recurringConfig = isAnnualInterval
         ? { interval: "year" as const }
         : isSixMonth
         ? { interval: "month" as const, interval_count: 6 }
         : { interval: "month" as const };
 
-      const itemConfig = {
-        price_data: {
-          currency: localizedPricing.currency,
-          product: productId,
-          unit_amount: unitAmount,
-          recurring: recurringConfig,
-        },
-      };
+      const itemConfig = isLifetime
+        ? {
+            price_data: {
+              currency: localizedPricing.currency,
+              product: productId,
+              unit_amount: unitAmount,
+            },
+          }
+        : {
+            price_data: {
+              currency: localizedPricing.currency,
+              product: productId,
+              unit_amount: unitAmount,
+              recurring: recurringConfig,
+            },
+          };
 
       const subItems: any[] = [itemConfig];
       if (includeBatteryCare) {
         const batteryProductId = await getStripeBatteryProductId();
-        const addonUnitAmount = isAnnual
+        const addonUnitAmount = isAnnualInterval
           ? localizedPricing.batteryCareAnnualAmount
           : isSixMonth
           ? localizedPricing.batteryCareSixMonthAmount
@@ -3639,7 +3936,7 @@ export function createApp(deps: AppDeps) {
       }
       if (includeCloudVault) {
         const cloudVaultProductId = await getStripeCloudVaultProductId();
-        const addonUnitAmount = isAnnual
+        const addonUnitAmount = isAnnualInterval
           ? localizedPricing.cloudVaultAnnualAmount
           : isSixMonth
           ? localizedPricing.cloudVaultSixMonthAmount
@@ -3660,9 +3957,34 @@ export function createApp(deps: AppDeps) {
 
       const introCouponId = resolvedPromo
         ? resolvedPromo.stripeCouponId
-        : !isAnnual && !isSixMonth && applyDiscount
+        : plan === "monthly" && applyDiscount
         ? await getOrCreateIntroCoupon(localizedPricing.currency, localizedPricing.introSavingsAmount)
         : "";
+      if (isLifetime) {
+        const cleanMeta = { ...attributionMeta };
+        delete cleanMeta.addons;
+        delete cleanMeta.battery_care;
+        delete cleanMeta.cloud_vault;
+        const lifetimeSession = await createPayPalCheckoutSessionFallback({
+          customerId,
+          accountId,
+          subItems,
+          introCouponId,
+          attributionMeta: cleanMeta,
+          mode: "payment",
+        });
+        if (lifetimeSession?.url) {
+          return c.json({
+            url: lifetimeSession.url,
+            redirectUrl: lifetimeSession.url,
+            subscriptionId: lifetimeSession.id,
+            accountId,
+            plan,
+            currency: localizedPricing.currency,
+          });
+        }
+        return c.json({ error: "Could not initialize PayPal authorization redirect." }, 500);
+      }
       let subscription: any = null;
       try {
         subscription = await stripe.subscriptions.create({
@@ -3820,7 +4142,21 @@ export function createApp(deps: AppDeps) {
           monthlyEqFormatted: localizedPricing.annualMonthlyEqFormatted,
           savingsPercent: localizedPricing.annualSavingsPercent,
           interval: "year",
+          mode: "subscription",
+          maxDevices: 5,
+          refundWindowDays: 30,
           name: "SWEEPR Cleaner Pro (Annual)",
+        },
+        solo_annual: {
+          amountPence: localizedPricing.soloAnnualAmount,
+          formatted: localizedPricing.soloAnnualFormatted,
+          monthlyEqFormatted: localizedPricing.soloAnnualMonthlyEqFormatted,
+          savingsPercent: localizedPricing.soloAnnualSavingsPercent,
+          interval: "year",
+          mode: "subscription",
+          maxDevices: 1,
+          refundWindowDays: 30,
+          name: "SWEEPR Cleaner Solo (1-Device Annual)",
         },
         six_month: {
           amountPence: localizedPricing.sixMonthAmount,
@@ -3828,6 +4164,9 @@ export function createApp(deps: AppDeps) {
           monthlyEqFormatted: localizedPricing.sixMonthMonthlyEqFormatted,
           savingsPercent: localizedPricing.sixMonthSavingsPercent,
           interval: "6 months",
+          mode: "subscription",
+          maxDevices: 5,
+          refundWindowDays: 30,
           name: "SWEEPR Cleaner Pro (6-Month)",
         },
         monthly: {
@@ -3837,7 +4176,49 @@ export function createApp(deps: AppDeps) {
           introFormatted: localizedPricing.introMonthlyFormatted,
           introSavingsFormatted: localizedPricing.introSavingsFormatted,
           interval: "month",
+          mode: "subscription",
+          maxDevices: 5,
+          refundWindowDays: 14,
           name: "SWEEPR Cleaner Pro (Monthly)",
+        },
+        lifetime: {
+          amountPence: localizedPricing.lifetimeAmount,
+          formatted: localizedPricing.lifetimeFormatted,
+          interval: "one_time",
+          mode: "payment",
+          maxDevices: 5,
+          refundWindowDays: 30,
+          name: "SWEEPR Cleaner Pro (Lifetime v1.x)",
+        },
+        team_10: {
+          amountPence: localizedPricing.team10Amount,
+          formatted: localizedPricing.team10Formatted,
+          perSeatFormatted: localizedPricing.team10PerSeatFormatted,
+          interval: "year",
+          mode: "subscription",
+          maxDevices: 10,
+          refundWindowDays: 30,
+          name: "SWEEPR Cleaner Enterprise Team 10 (10 Seats / Annual)",
+        },
+        team_25: {
+          amountPence: localizedPricing.team25Amount,
+          formatted: localizedPricing.team25Formatted,
+          perSeatFormatted: localizedPricing.team25PerSeatFormatted,
+          interval: "year",
+          mode: "subscription",
+          maxDevices: 25,
+          refundWindowDays: 30,
+          name: "SWEEPR Cleaner Enterprise Team 25 (25 Seats / Annual)",
+        },
+        team_100: {
+          amountPence: localizedPricing.team100Amount,
+          formatted: localizedPricing.team100Formatted,
+          perSeatFormatted: localizedPricing.team100PerSeatFormatted,
+          interval: "year",
+          mode: "subscription",
+          maxDevices: 100,
+          refundWindowDays: 30,
+          name: "SWEEPR Cleaner Enterprise Team 100 (100 Seats / Annual)",
         },
       },
       addons: {
@@ -3975,7 +4356,8 @@ export function createApp(deps: AppDeps) {
     if (!limitCheckoutIp.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
     if (!stripe) return c.json({ error: "stripe_not_configured" }, 503);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const paymentMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.toLowerCase() : "card";
     const isPayPal = paymentMethod === "paypal";
     const isSepaDebit = paymentMethod === "sepa_debit";
@@ -4007,9 +4389,7 @@ export function createApp(deps: AppDeps) {
     const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
     const addressLine1 = typeof body.address === "string" ? body.address.trim().slice(0, 200) : "";
     const postalCode = typeof body.postcode === "string" ? body.postcode.trim().slice(0, 32) : "";
-    const rawPlan = typeof body.plan === "string" ? body.plan.toLowerCase() : "";
-    const plan: "monthly" | "six_month" | "annual" =
-      rawPlan === "annual" ? "annual" : rawPlan === "six_month" || rawPlan === "6month" || rawPlan === "sixmonth" ? "six_month" : "monthly";
+    const plan = normalizePlanId(body.plan);
     const applyDiscount = Boolean(body.applyDiscount) && plan === "monthly";
     const confirmOnServer = Boolean(body.confirmOnServer);
     const refCode = typeof body.ref === "string" ? body.ref.trim() : typeof body.referral_code === "string" ? body.referral_code.trim() : "";
@@ -4018,7 +4398,12 @@ export function createApp(deps: AppDeps) {
     if (existing && isEntitled(repo.entitlement(existing.id), now(), config.pastDueGraceDays)) {
       const existingEnt = repo.entitlement(existing.id);
       let isRealActiveSub = true;
-      if (existingEnt?.stripe_subscription_id && typeof (stripe.subscriptions as any)?.retrieve === "function") {
+      if (
+        existingEnt?.plan !== "lifetime" &&
+        existingEnt?.stripe_subscription_id?.startsWith("sub_") &&
+        !existingEnt.stripe_subscription_id.startsWith("sub_owner_") &&
+        typeof (stripe.subscriptions as any)?.retrieve === "function"
+      ) {
         try {
           const sub = await stripe.subscriptions.retrieve(existingEnt.stripe_subscription_id);
           if (sub && sub.status && !["active", "trialing", "past_due"].includes(sub.status)) {
@@ -4035,7 +4420,11 @@ export function createApp(deps: AppDeps) {
       }
     }
 
-    const rawPricing = await resolvePricingForRequest(c, { trustProxy });
+    const rawPricing = await resolvePricingForRequest(c, {
+      country: typeof body.country === "string" ? body.country : undefined,
+      currency: typeof body.currency === "string" ? body.currency : undefined,
+      trustProxy,
+    });
     const localizedPricing = resolvePaymentMethodPricing(rawPricing, paymentMethod);
     const leadDevice = detectLeadDevice(c, typeof body.device === "string" ? body.device : "web");
 
@@ -4120,35 +4509,59 @@ export function createApp(deps: AppDeps) {
       }
 
       const isAnnual = plan === "annual";
+      const isSoloAnnual = plan === "solo_annual";
+      const isTeam10 = plan === "team_10";
+      const isTeam25 = plan === "team_25";
+      const isTeam100 = plan === "team_100";
+      const isLifetime = plan === "lifetime";
       const isSixMonth = plan === "six_month";
-      const includeBatteryCare = hasBatteryCareAddon(body);
-      const includeCloudVault = hasCloudVaultAddon(body);
+      const isAnnualInterval = isAnnual || isSoloAnnual || isTeam10 || isTeam25 || isTeam100;
+      const includeBatteryCare = !isLifetime && hasBatteryCareAddon(body);
+      const includeCloudVault = !isLifetime && hasCloudVaultAddon(body);
       const productId = await getStripeProductId();
       const unitAmount = isAnnual
         ? localizedPricing.annualAmount
+        : isSoloAnnual
+        ? localizedPricing.soloAnnualAmount
+        : isTeam10
+        ? localizedPricing.team10Amount
+        : isTeam25
+        ? localizedPricing.team25Amount
+        : isTeam100
+        ? localizedPricing.team100Amount
+        : isLifetime
+        ? localizedPricing.lifetimeAmount
         : isSixMonth
         ? localizedPricing.sixMonthAmount
         : localizedPricing.monthlyAmount;
 
-      const recurringConfig = isAnnual
+      const recurringConfig = isAnnualInterval
         ? { interval: "year" as const }
         : isSixMonth
         ? { interval: "month" as const, interval_count: 6 }
         : { interval: "month" as const };
 
-      const itemConfig = {
-        price_data: {
-          currency: localizedPricing.currency,
-          product: productId,
-          unit_amount: unitAmount,
-          recurring: recurringConfig,
-        },
-      };
+      const itemConfig = isLifetime
+        ? {
+            price_data: {
+              currency: localizedPricing.currency,
+              product: productId,
+              unit_amount: unitAmount,
+            },
+          }
+        : {
+            price_data: {
+              currency: localizedPricing.currency,
+              product: productId,
+              unit_amount: unitAmount,
+              recurring: recurringConfig,
+            },
+          };
 
       const subItems: any[] = [itemConfig];
       if (includeBatteryCare) {
         const batteryProductId = await getStripeBatteryProductId();
-        const addonUnitAmount = isAnnual
+        const addonUnitAmount = isAnnualInterval
           ? localizedPricing.batteryCareAnnualAmount
           : isSixMonth
           ? localizedPricing.batteryCareSixMonthAmount
@@ -4164,7 +4577,7 @@ export function createApp(deps: AppDeps) {
       }
       if (includeCloudVault) {
         const cloudVaultProductId = await getStripeCloudVaultProductId();
-        const addonUnitAmount = isAnnual
+        const addonUnitAmount = isAnnualInterval
           ? localizedPricing.cloudVaultAnnualAmount
           : isSixMonth
           ? localizedPricing.cloudVaultSixMonthAmount
@@ -4184,19 +4597,29 @@ export function createApp(deps: AppDeps) {
 
       const introCouponId = resolvedPromo
         ? resolvedPromo.stripeCouponId
-        : !isAnnual && !isSixMonth && applyDiscount
+        : plan === "monthly" && applyDiscount
         ? await getOrCreateIntroCoupon(localizedPricing.currency, localizedPricing.introSavingsAmount)
         : "";
 
       if (Boolean(body.hostedCheckoutFallback) && paymentMethod === "card") {
+        const fallbackMeta = isLifetime
+          ? (() => {
+              const m = { ...attributionMeta };
+              delete m.addons;
+              delete m.battery_care;
+              delete m.cloud_vault;
+              return m;
+            })()
+          : attributionMeta;
         const checkoutSession = await createRedirectCheckoutSessionFallback({
           customerId,
           accountId,
           subItems,
           introCouponId,
-          attributionMeta,
+          attributionMeta: fallbackMeta,
           isPopup,
           paymentMethod: "card",
+          mode: isLifetime ? "payment" : "subscription",
         }).catch(() => null);
         if (checkoutSession?.url) {
           return c.json({
@@ -4219,6 +4642,240 @@ export function createApp(deps: AppDeps) {
           : isRedirectMethod
           ? [paymentMethod]
           : ["card"];
+
+      if (isLifetime) {
+        const lifetimeMeta: Record<string, string> = { ...attributionMeta, plan: "lifetime" };
+        delete lifetimeMeta.addons;
+        delete lifetimeMeta.battery_care;
+        delete lifetimeMeta.cloud_vault;
+        if (resolvedPromo) {
+          lifetimeMeta.coupon = resolvedPromo.code;
+          lifetimeMeta.discount_pct = String(resolvedPromo.percentOff);
+        }
+        const promoDiscountMinor = resolvedPromo
+          ? Math.round(unitAmount * (Math.min(100, Math.max(0, resolvedPromo.percentOff)) / 100))
+          : 0;
+        const lifetimeChargeAmount = Math.max(1, unitAmount - promoDiscountMinor);
+
+        let lifetimePi: any = null;
+        try {
+          lifetimePi = await stripe.paymentIntents.create({
+            amount: lifetimeChargeAmount,
+            currency: localizedPricing.currency,
+            customer: customerId,
+            payment_method_types: subscriptionPaymentMethodTypes as any,
+            metadata: lifetimeMeta,
+            description: "SWEEPR Cleaner Pro (Lifetime v1.x — 5 Devices)",
+          } as any);
+        } catch (piCreateErr: any) {
+          if (isRedirectMethod || isSepaDebit) {
+            const checkoutSession = await createRedirectCheckoutSessionFallback({
+              customerId,
+              accountId,
+              subItems,
+              introCouponId,
+              attributionMeta: lifetimeMeta,
+              isPopup,
+              paymentMethod,
+              mode: "payment",
+            }).catch(() => null);
+            if (checkoutSession?.url) {
+              return c.json({
+                redirectUrl: checkoutSession.url,
+                subscriptionId: checkoutSession.id,
+                accountId,
+                plan,
+                livemode: Boolean(checkoutSession.livemode),
+              });
+            }
+          }
+          throw piCreateErr;
+        }
+
+        const lifetimeReturnUrl = `${config.publicUrl}/checkout/success?web=1&payment_intent=${encodeURIComponent(lifetimePi.id)}&account_id=${encodeURIComponent(accountId)}&plan=lifetime${isPopup ? "&popup=1" : ""}`;
+        const rawIp = clientIp(c);
+        const validIp =
+          !rawIp || rawIp === "local" || rawIp === "::1" || rawIp === "::ffff:127.0.0.1"
+            ? "127.0.0.1"
+            : rawIp;
+        const userAgent = c.req.header("user-agent") || "Mozilla/5.0";
+
+        if (isSepaDebit || isRedirectMethod) {
+          try {
+            const requiresBillingName = paymentMethod === "ideal" || paymentMethod === "bancontact";
+            const effectiveName =
+              name || (requiresBillingName ? (providedEmail ? providedEmail.split("@")[0] : "Customer") : "");
+            const pmData: any = isSepaDebit
+              ? {
+                  type: "sepa_debit",
+                  sepa_debit: { iban: rawIban },
+                  billing_details: {
+                    name: name || (providedEmail ? providedEmail.split("@")[0] : "Account Holder"),
+                    email: providedEmail || email,
+                  },
+                }
+              : {
+                  type: paymentMethod as any,
+                  ...(providedEmail || effectiveName
+                    ? {
+                        billing_details: {
+                          ...(providedEmail ? { email: providedEmail } : {}),
+                          ...(effectiveName ? { name: effectiveName } : {}),
+                        },
+                      }
+                    : {}),
+                };
+            const confirmedPi: any = await stripe.paymentIntents.confirm(lifetimePi.id, {
+              payment_method_data: pmData,
+              mandate_data: {
+                customer_acceptance: {
+                  type: "online",
+                  online: { ip_address: validIp, user_agent: userAgent },
+                },
+              },
+              return_url: lifetimeReturnUrl,
+            } as any);
+            const redirectUrl =
+              confirmedPi?.next_action?.redirect_to_url?.url ??
+              confirmedPi?.next_action?.cashapp_handle_redirect_or_display_qr_code?.hosted_instructions_url ??
+              null;
+            if (redirectUrl) {
+              return c.json({
+                redirectUrl,
+                subscriptionId: lifetimePi.id,
+                paymentIntentId: lifetimePi.id,
+                accountId,
+                plan,
+                livemode: Boolean(confirmedPi.livemode),
+              });
+            }
+            if (confirmedPi?.status === "succeeded" || confirmedPi?.status === "processing") {
+              fulfillLifetimePayment(repo, {
+                paymentRefId: lifetimePi.id,
+                accountId,
+                customerId,
+                email: providedEmail || email,
+                name,
+                amountCents: lifetimeChargeAmount,
+                currency: localizedPricing.currency,
+                metadata: lifetimeMeta,
+              });
+              const resolvedAccount = repo.accountById(accountId);
+              if (resolvedAccount) {
+                if (!existing || isAuthenticatedOwner) {
+                  await issuePortalSessionCookie(c, resolvedAccount.id);
+                }
+                await dispatchActivationEmail(resolvedAccount, "Lifetime");
+              }
+              return c.json({
+                redirectUrl: `/checkout/success?web=1&payment_intent=${encodeURIComponent(lifetimePi.id)}&account_id=${encodeURIComponent(accountId)}&plan=lifetime`,
+                subscriptionId: lifetimePi.id,
+                paymentIntentId: lifetimePi.id,
+                accountId,
+                plan,
+                livemode: Boolean(confirmedPi.livemode),
+              });
+            }
+          } catch {
+            const checkoutSession = await createRedirectCheckoutSessionFallback({
+              customerId,
+              accountId,
+              subItems,
+              introCouponId,
+              attributionMeta: lifetimeMeta,
+              isPopup,
+              paymentMethod,
+              mode: "payment",
+            }).catch(() => null);
+            if (checkoutSession?.url) {
+              return c.json({
+                redirectUrl: checkoutSession.url,
+                subscriptionId: checkoutSession.id,
+                accountId,
+                plan,
+                livemode: Boolean(checkoutSession.livemode),
+              });
+            }
+          }
+        }
+
+        const isLiveStripe = Boolean(
+          config.stripePublishableKey?.startsWith("pk_live_") ||
+            process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") ||
+            lifetimePi?.livemode
+        );
+        if ((confirmOnServer || typeof body.cardNumber === "string") && isLiveStripe) {
+          return c.json(
+            { error: "Direct card numbers are not accepted on the server. Please use Stripe Elements." },
+            400
+          );
+        }
+
+        if (confirmOnServer && lifetimePi.livemode === false) {
+          const rawCard = typeof body.cardNumber === "string" ? body.cardNumber.replace(/\D/g, "") : "";
+          const testPm =
+            rawCard.endsWith("0002")
+              ? "pm_card_chargeDeclined"
+              : rawCard.startsWith("5")
+              ? "pm_card_mastercard"
+              : rawCard.startsWith("3")
+              ? "pm_card_amex"
+              : "pm_card_visa";
+          const confirmedPi = await stripe.paymentIntents.confirm(lifetimePi.id, {
+            payment_method: testPm,
+            return_url: lifetimeReturnUrl,
+          });
+          if (confirmedPi.status === "requires_action" && confirmedPi.next_action?.redirect_to_url?.url) {
+            return c.json({
+              redirectUrl: confirmedPi.next_action.redirect_to_url.url,
+              subscriptionId: lifetimePi.id,
+              paymentIntentId: lifetimePi.id,
+              accountId,
+              plan,
+              mode: "payment",
+            });
+          }
+          fulfillLifetimePayment(repo, {
+            paymentRefId: lifetimePi.id,
+            accountId,
+            customerId,
+            email: providedEmail || email,
+            name,
+            amountCents: lifetimeChargeAmount,
+            currency: localizedPricing.currency,
+            metadata: lifetimeMeta,
+          });
+          if (!existing || isAuthenticatedOwner) {
+            await issuePortalSessionCookie(c, accountId);
+          }
+          const resolvedAcc = repo.accountById(accountId);
+          if (resolvedAcc) {
+            await dispatchActivationEmail(resolvedAcc, "Lifetime");
+          }
+          return c.json({
+            redirectUrl: `/checkout/success?web=1&payment_intent=${encodeURIComponent(lifetimePi.id)}&account_id=${encodeURIComponent(accountId)}&plan=lifetime`,
+            subscriptionId: lifetimePi.id,
+            paymentIntentId: lifetimePi.id,
+            accountId,
+            plan,
+            mode: "payment",
+          });
+        }
+
+        if (!lifetimePi?.client_secret) {
+          return c.json({ error: "Could not initialize payment intent." }, 500);
+        }
+
+        return c.json({
+          clientSecret: lifetimePi.client_secret,
+          subscriptionId: lifetimePi.id,
+          paymentIntentId: lifetimePi.id,
+          accountId,
+          plan,
+          mode: "payment",
+          amount: lifetimeChargeAmount,
+        });
+      }
 
       const subParams: any = {
         customer: customerId,
@@ -4376,8 +5033,7 @@ export function createApp(deps: AppDeps) {
           if (!existing || isAuthenticatedOwner) {
             await issuePortalSessionCookie(c, resolvedAccount.id);
           }
-          const planLabel =
-            plan === "annual" ? "Annual" : plan === "six_month" ? "6-Month" : "Pro";
+          const planLabel = formatPlanDisplayLabel(plan, "Pro");
           await dispatchActivationEmail(resolvedAccount, planLabel);
         }
 
@@ -4572,7 +5228,8 @@ export function createApp(deps: AppDeps) {
   app.post("/api/confirm-subscription", async (c) => {
     if (!isSameOriginRequest(c, config.publicUrl, trustProxy)) return c.json({ error: "forbidden_origin" }, 403);
     if (!stripe) return c.json({ error: "stripe_not_configured" }, 503);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     let subscriptionId = typeof body.subscriptionId === "string" ? body.subscriptionId.trim() : "";
     let accountId = typeof body.accountId === "string" ? body.accountId.trim() : "";
     const checkOnly = Boolean(body.checkOnly);
@@ -4589,6 +5246,40 @@ export function createApp(deps: AppDeps) {
           accountId = session.metadata.account_id.trim();
         }
         if (!sessionSubId) {
+          if (session.mode === "payment" && session.payment_status === "paid") {
+            const metaAccountId = typeof session.metadata?.account_id === "string" ? session.metadata.account_id.trim() : "";
+            if (!metaAccountId || !accountId || metaAccountId !== accountId) {
+              return c.json({ error: "account_mismatch" }, 403);
+            }
+            const piId =
+              typeof (session as any).payment_intent === "string"
+                ? (session as any).payment_intent
+                : (session as any).payment_intent?.id || session.id;
+            const resolvedAccount = fulfillLifetimePayment(repo, {
+              paymentRefId: piId,
+              accountId: metaAccountId,
+              customerId: typeof session.customer === "string" ? session.customer : (session.customer as any)?.id ?? null,
+              email: session.customer_details?.email ?? session.customer_email ?? null,
+              name: session.customer_details?.name ?? null,
+              amountCents: typeof session.amount_total === "number" ? session.amount_total : null,
+              currency: session.currency ?? "gbp",
+              metadata: (session.metadata as Record<string, string>) || {},
+              createdTs: (session as any).created ?? null,
+            });
+            if (resolvedAccount) {
+              const isFresh = !(session as any).created || now() - Number((session as any).created) < 86400;
+              if (isFresh) {
+                await issuePortalSessionCookie(c, resolvedAccount.id);
+              }
+              await dispatchActivationEmail(resolvedAccount, "Lifetime");
+            }
+            return c.json({
+              ok: true,
+              status: "active",
+              plan: "lifetime",
+              redirect: `/checkout/success?web=1&session_id=${encodeURIComponent(session.id)}&account_id=${encodeURIComponent(resolvedAccount?.id || accountId)}&plan=lifetime`,
+            });
+          }
           return c.json(
             {
               ok: false,
@@ -4598,6 +5289,46 @@ export function createApp(deps: AppDeps) {
           );
         }
         subscriptionId = sessionSubId;
+      }
+
+      if (subscriptionId.startsWith("pi_")) {
+        const pi = await stripe.paymentIntents.retrieve(subscriptionId);
+        const metaAccountId = typeof pi.metadata?.account_id === "string" ? pi.metadata.account_id.trim() : "";
+        if (!metaAccountId || !accountId || metaAccountId !== accountId) {
+          return c.json({ error: "account_mismatch" }, 403);
+        }
+        if (pi.status !== "succeeded" && pi.status !== "processing") {
+          return c.json(
+            {
+              ok: false,
+              status: pi.status,
+            },
+            checkOnly ? 200 : 402
+          );
+        }
+        const resolvedAccount = fulfillLifetimePayment(repo, {
+          paymentRefId: pi.id,
+          accountId: metaAccountId,
+          customerId: typeof pi.customer === "string" ? pi.customer : (pi.customer as any)?.id ?? null,
+          email: pi.receipt_email ?? (typeof pi.metadata?.email === "string" ? pi.metadata.email : null),
+          amountCents: pi.amount_received || pi.amount,
+          currency: pi.currency,
+          metadata: (pi.metadata as Record<string, string>) || {},
+          createdTs: pi.created,
+        });
+        if (resolvedAccount) {
+          const isFresh = !pi.created || now() - Number(pi.created) < 86400;
+          if (isFresh) {
+            await issuePortalSessionCookie(c, resolvedAccount.id);
+          }
+          await dispatchActivationEmail(resolvedAccount, "Lifetime");
+        }
+        return c.json({
+          ok: true,
+          status: "active",
+          plan: "lifetime",
+          redirect: `/checkout/success?web=1&payment_intent=${encodeURIComponent(pi.id)}&account_id=${encodeURIComponent(resolvedAccount?.id || accountId)}&plan=lifetime`,
+        });
       }
 
       const sub = await retrieveSubscriptionSafe(subscriptionId);
@@ -4627,12 +5358,7 @@ export function createApp(deps: AppDeps) {
         if (isFreshSub) {
           await issuePortalSessionCookie(c, resolvedAccount.id);
         }
-        const planLabel =
-          sub.metadata?.plan === "annual"
-            ? "Annual"
-            : sub.metadata?.plan === "six_month"
-            ? "6-Month"
-            : "Pro";
+        const planLabel = formatPlanDisplayLabel(sub.metadata?.plan, "Pro");
         await dispatchActivationEmail(resolvedAccount, planLabel);
       }
 
@@ -4650,7 +5376,8 @@ export function createApp(deps: AppDeps) {
   // Checks that the email is already signed up before sending a 6-digit OTP email (with generic 200 response to prevent enumeration).
   app.post("/api/portal-login", async (c) => {
     if (!limitOtpSendIp.hit(clientIp(c))) return c.json({ error: "Too many requests. Please try again later." }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     if (!body.email) return c.json({ error: "email_required" }, 400);
     const email = normalizeEmail(body.email);
     if (!email) return c.json({ error: "Please enter a valid email address." }, 400);
@@ -4693,7 +5420,8 @@ export function createApp(deps: AppDeps) {
   app.post("/api/verify-otp", async (c) => {
     if (!isSameOriginRequest(c, config.publicUrl, trustProxy)) return c.json({ error: "forbidden_origin" }, 403);
     if (!limitOtpVerifyIp.hit(clientIp(c))) return c.json({ error: "Too many attempts. Please try again later." }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     if (!body.email || !body.code) return c.json({ error: "missing_fields" }, 400);
     const email = normalizeEmail(body.email);
     const code = String(body.code).trim();
@@ -4879,7 +5607,12 @@ export function createApp(deps: AppDeps) {
         console.warn("[dashboard-data] Failed to retrieve Stripe customer details:", err);
       }
 
-      if (ent?.stripe_subscription_id && !ent.stripe_subscription_id.startsWith("sub_owner_")) {
+      if (
+        ent?.plan !== "lifetime" &&
+        ent?.stripe_subscription_id &&
+        ent.stripe_subscription_id.startsWith("sub_") &&
+        !ent.stripe_subscription_id.startsWith("sub_owner_")
+      ) {
         try {
           const sub = await stripe.subscriptions.retrieve(ent.stripe_subscription_id);
           const item = sub.items?.data?.[0];
@@ -4941,7 +5674,7 @@ export function createApp(deps: AppDeps) {
       winback_claimed: Boolean(account.winback_claimed),
       devices,
       devices_used: devices.length,
-      devices_max: Math.max(1, config.maxDevicesPc || 5),
+      devices_max: getMaxDevicesForPlan(ent?.plan, config.maxDevicesPc),
       invoices,
     });
   });
@@ -4956,7 +5689,7 @@ export function createApp(deps: AppDeps) {
     const account = repo.accountById(accountId);
     if (!account) return c.json({ error: "account_not_found" }, 404);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
     const addon = String(body?.addon ?? "battery_care").trim().toLowerCase();
     if (addon !== "battery_care" && addon !== "cloud_vault") {
       return c.json({ error: "unsupported_addon" }, 400);
@@ -4965,6 +5698,9 @@ export function createApp(deps: AppDeps) {
     const ent = repo.entitlement(accountId);
     if (!ent || !isEntitled(ent, now(), config.pastDueGraceDays)) {
       return c.json({ error: "Active SWEEPR Cleaner Pro subscription required to attach an add-on." }, 402);
+    }
+    if (ent.plan === "lifetime") {
+      return c.json({ error: "Recurring add-ons are not available on one-time Lifetime licenses." }, 400);
     }
 
     const existingAddons = repo.addonsForAccount(accountId);
@@ -4984,7 +5720,9 @@ export function createApp(deps: AppDeps) {
       try {
         const sub = await stripe.subscriptions.retrieve(ent.stripe_subscription_id);
         const firstPrice = sub.items?.data?.[0]?.price;
-        const interval = firstPrice?.recurring?.interval ?? (ent.plan === "annual" ? "year" : "month");
+        const interval =
+          firstPrice?.recurring?.interval ??
+          (ent.plan === "annual" || ent.plan === "solo_annual" || isTeamPlanId(ent.plan) ? "year" : "month");
         const intervalCount = firstPrice?.recurring?.interval_count ?? (ent.plan === "six_month" ? 6 : 1);
         const rawCurrency = firstPrice?.currency || localizedPricing.currency;
         const tierPricing = getPricingForCountryOrCurrency(account.country, rawCurrency);
@@ -5100,7 +5838,7 @@ export function createApp(deps: AppDeps) {
     if (!isSameOriginRequest(c, config.publicUrl, trustProxy)) {
       return c.json({ error: "forbidden_origin" }, 403);
     }
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
     let account = await resolvePortalOrBearerOrOtpAccount(c, body);
     if (!account) {
       return c.json({ error: "Please sign in or enter a valid email and 6-digit verification code." }, 401);
@@ -5223,7 +5961,8 @@ export function createApp(deps: AppDeps) {
     const account = repo.accountById(accountId);
     if (!account) return c.json({ error: "account_not_found" }, 404);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const name = String(body.name ?? "").trim().slice(0, 120);
     if (!name) return c.json({ error: "Please enter your name." }, 400);
 
@@ -5256,7 +5995,8 @@ export function createApp(deps: AppDeps) {
     const account = repo.accountById(accountId);
     if (!account) return c.json({ error: "account_not_found" }, 404);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const newEmail = normalizeEmail(body.email);
     if (!newEmail) {
       return c.json({ error: "Please enter a valid email address." }, 400);
@@ -5308,7 +6048,8 @@ export function createApp(deps: AppDeps) {
     const account = repo.accountById(accountId);
     if (!account) return c.json({ error: "account_not_found" }, 404);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const newEmail = normalizeEmail(body.email);
     const code = String(body.code ?? "").trim();
     if (!newEmail || !/^\d{6}$/.test(code)) {
@@ -5359,13 +6100,16 @@ export function createApp(deps: AppDeps) {
     const account = repo.accountById(accountId);
     if (!account) return c.json({ error: "account_not_found" }, 404);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
     const reason = String(body?.reason ?? "unspecified").trim().slice(0, 120);
     const feedback = String(body?.feedback ?? "").trim().slice(0, 1000);
 
     const ent = repo.entitlement(accountId);
     if (!ent || (ent.status !== "active" && ent.status !== "trialing" && ent.status !== "past_due")) {
       return c.json({ error: "No active subscription found to cancel." }, 400);
+    }
+    if (ent.plan === "lifetime") {
+      return c.json({ error: "One-time Lifetime licenses do not have recurring billing to cancel." }, 400);
     }
 
     if (ent.stripe_subscription_id && stripe && !ent.stripe_subscription_id.startsWith("sub_owner_")) {
@@ -5520,6 +6264,9 @@ export function createApp(deps: AppDeps) {
     if (!ent || ent.status !== "active" || !isEntitled(ent, now(), config.pastDueGraceDays)) {
       return c.json({ error: "No active subscription found." }, 400);
     }
+    if (ent.plan === "lifetime") {
+      return c.json({ error: "One-time Lifetime licenses do not have recurring billing." }, 400);
+    }
 
     if (ent.stripe_subscription_id && stripe && !ent.stripe_subscription_id.startsWith("sub_owner_")) {
       try {
@@ -5580,6 +6327,9 @@ export function createApp(deps: AppDeps) {
     const ent = repo.entitlement(accountId);
     if (!ent || (ent.status !== "active" && ent.status !== "trialing" && ent.status !== "past_due")) {
       return c.json({ error: "No active subscription found." }, 400);
+    }
+    if (ent.plan === "lifetime") {
+      return c.json({ error: "One-time Lifetime licenses do not have recurring billing." }, 400);
     }
 
     if (ent.stripe_subscription_id && stripe && !ent.stripe_subscription_id.startsWith("sub_owner_")) {
@@ -5649,7 +6399,8 @@ export function createApp(deps: AppDeps) {
     const account = repo.accountById(accountId);
     if (!account) return c.json({ error: "account_not_found" }, 404);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const name = String(body?.name ?? account.name ?? "").trim().slice(0, 120);
     const line1 = String(body?.line1 ?? "").trim().slice(0, 200);
     const city = String(body?.city ?? "").trim().slice(0, 100);
@@ -5733,7 +6484,8 @@ export function createApp(deps: AppDeps) {
     const account = repo.accountById(accountId);
     if (!account || !account.stripe_customer_id) return c.json({ error: "no_stripe_customer" }, 404);
 
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const paymentMethodId = String(body?.paymentMethodId ?? "").trim();
     if (!paymentMethodId) return c.json({ error: "missing_payment_method" }, 400);
 
@@ -5747,7 +6499,12 @@ export function createApp(deps: AppDeps) {
       });
 
       const ent = repo.entitlement(accountId);
-      if (ent?.stripe_subscription_id && !ent.stripe_subscription_id.startsWith("sub_owner_")) {
+      if (
+        ent?.plan !== "lifetime" &&
+        ent?.stripe_subscription_id &&
+        ent.stripe_subscription_id.startsWith("sub_") &&
+        !ent.stripe_subscription_id.startsWith("sub_owner_")
+      ) {
         await stripe.subscriptions.update(ent.stripe_subscription_id, {
           default_payment_method: paymentMethodId,
         }).catch(() => {});
@@ -5779,8 +6536,9 @@ export function createApp(deps: AppDeps) {
     }
   });
 
-  // 4. Unlink / Remove a Device (frees up a slot under the 5-device limit and invalidates its per-device token)
-  const maxTotalDevices = Math.max(1, config.maxDevicesPc || 5);
+  // 4. Unlink / Remove a Device (frees up a slot under the plan device limit and invalidates its per-device token)
+  const maxDevicesForAccount = (accountId: string, planOverride?: string | null) =>
+    getMaxDevicesForPlan(planOverride ?? repo.entitlement(accountId)?.plan, config.maxDevicesPc);
   const limitQrCreate = createRateLimiter(30, 10 * 60 * 1000);
   const limitQrRedeem = createRateLimiter(20, 10 * 60 * 1000);
   const limitQrChallenge = createRateLimiter(30, 10 * 60 * 1000);
@@ -5862,7 +6620,7 @@ export function createApp(deps: AppDeps) {
       ok: true,
       devices: remaining,
       devices_used: remaining.length,
-      devices_max: maxTotalDevices,
+      devices_max: maxDevicesForAccount(account.id),
     });
   });
 
@@ -5870,7 +6628,8 @@ export function createApp(deps: AppDeps) {
     if (!isSameOriginRequest(c, config.publicUrl, trustProxy)) {
       return c.json({ error: "forbidden_origin" }, 403);
     }
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ ok: false, error: "invalid_body" }, 400);
     const account = await resolvePortalOrBearerOrOtpAccount(c, body);
     if (!account) return c.json({ ok: false, error: "unauthorized" }, 401);
     const deviceId = String(body?.device_id ?? "").trim();
@@ -5895,7 +6654,7 @@ export function createApp(deps: AppDeps) {
       ok: true,
       devices: remaining,
       devices_used: remaining.length,
-      devices_max: maxTotalDevices,
+      devices_max: maxDevicesForAccount(account.id),
     });
   });
 
@@ -5921,16 +6680,17 @@ export function createApp(deps: AppDeps) {
     if (!ent || !isEntitled(ent, t, config.pastDueGraceDays)) {
       return { ok: false as const, status: 402 as const, error: "subscription_inactive" };
     }
-    if (!repo.touchDevice(account.id, deviceId, deviceType, maxTotalDevices, maxTotalDevices, meta)) {
+    const accountMaxDevices = maxDevicesForAccount(account.id, ent.plan);
+    if (!repo.touchDevice(account.id, deviceId, deviceType, accountMaxDevices, accountMaxDevices, meta)) {
       const activeDevs = activeDevicesForAccount(account.id);
       return {
         ok: false as const,
         status: 403 as const,
         error: "device_limit_reached",
-        message: `Maximum of ${maxTotalDevices} linked devices reached (any combination of desktop or mobile). Remove an existing device to link this one.`,
+        message: `Maximum of ${accountMaxDevices} linked ${accountMaxDevices === 1 ? "device" : "devices"} reached${accountMaxDevices === 1 ? "" : " (any combination of desktop or mobile)"}. Remove an existing device to link this one.`,
         devices: activeDevs,
         devices_used: activeDevs.length,
-        devices_max: maxTotalDevices,
+        devices_max: accountMaxDevices,
       };
     }
     const refreshToken = randomToken(32);
@@ -5965,7 +6725,7 @@ export function createApp(deps: AppDeps) {
       device_id: deviceId,
       devices: activeDevs,
       devices_used: activeDevs.length,
-      devices_max: maxTotalDevices,
+      devices_max: accountMaxDevices,
     };
   };
 
@@ -5978,7 +6738,7 @@ export function createApp(deps: AppDeps) {
     if (!limitQrCreate.hit(clientIp(c))) {
       return c.json({ ok: false, error: "rate_limited" }, 429);
     }
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
     const account = await resolvePortalOrBearerOrOtpAccount(c, body);
     if (!account) {
       return c.json({ ok: false, error: "unauthorized", message: "Please log in on the website Customer Portal to generate a QR code for activating a separate device." }, 401);
@@ -5992,16 +6752,17 @@ export function createApp(deps: AppDeps) {
     if (!ent || !isEntitled(ent, t, config.pastDueGraceDays)) {
       return c.json({ ok: false, error: "subscription_inactive", message: "Active Pro subscription required to link devices." }, 403);
     }
+    const accountMaxDevices = maxDevicesForAccount(account.id, ent.plan);
     const activeDevs = activeDevicesForAccount(account.id);
-    if (activeDevs.length >= maxTotalDevices) {
+    if (activeDevs.length >= accountMaxDevices) {
       return c.json(
         {
           ok: false,
           error: "device_limit_reached",
-          message: `You have reached the maximum of ${maxTotalDevices} linked devices on your subscription. Remove a device first to link a new one.`,
+          message: `You have reached the maximum of ${accountMaxDevices} linked ${accountMaxDevices === 1 ? "device" : "devices"} on your subscription. Remove a device first to link a new one.`,
           devices: activeDevs,
           devices_used: activeDevs.length,
-          devices_max: maxTotalDevices,
+          devices_max: accountMaxDevices,
         },
         403
       );
@@ -6031,7 +6792,7 @@ export function createApp(deps: AppDeps) {
       expires_at: expiresAt,
       ttl_seconds: 120,
       devices_used: activeDevs.length,
-      devices_max: maxTotalDevices,
+      devices_max: accountMaxDevices,
       devices: activeDevs,
     });
   });
@@ -6041,7 +6802,8 @@ export function createApp(deps: AppDeps) {
     if (!limitQrRedeem.hit(clientIp(c))) {
       return c.json({ ok: false, error: "rate_limited" }, 429);
     }
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ ok: false, error: "invalid_body" }, 400);
     const rawToken = String(body?.token ?? "").trim();
     if (!/^ptk_[A-Za-z0-9_-]{20,64}$/.test(rawToken)) {
       return c.json({ ok: false, error: "invalid_or_expired_token", message: "Invalid or expired QR pairing token." }, 400);
@@ -6062,6 +6824,98 @@ export function createApp(deps: AppDeps) {
     const tokenRow = repo.db
       .prepare("SELECT * FROM qr_pairing_tokens WHERE token_hash = ?")
       .get(tokenHash) as { token_hash: string; account_id: string; expires_at: number; consumed: number } | undefined;
+
+    if (!tokenRow && rawToken.startsWith("ptk_org_")) {
+      const orgMdm = repo.lookupOrgMdmToken(rawToken, t);
+      if (!orgMdm) {
+        return c.json(
+          {
+            ok: false,
+            error: "invalid_or_expired_token",
+            message: "Invalid, expired, or revoked organization MDM token.",
+          },
+          400
+        );
+      }
+      const orgAccount = repo.accountById(orgMdm.org.owner_account_id);
+      if (!orgAccount) {
+        return c.json({ ok: false, error: "account_not_found" }, 404);
+      }
+      const ent = repo.entitlement(orgAccount.id);
+      if (!ent || !isEntitled(ent, t, config.pastDueGraceDays)) {
+        return c.json({ ok: false, error: "subscription_inactive" }, 402);
+      }
+      const seatLimit = isTeamPlanId(ent.plan)
+        ? getMaxDevicesForPlan(ent.plan, orgMdm.org.seat_limit)
+        : orgMdm.org.seat_limit;
+      const existingDev = repo.db
+        .prepare("SELECT revoked FROM devices WHERE id = ? AND account_id = ?")
+        .get(deviceId, orgAccount.id) as { revoked: number } | undefined;
+      if (existingDev?.revoked) {
+        return c.json({ ok: false, error: "device_revoked" }, 403);
+      }
+      const activeDevs = activeDevicesForAccount(orgAccount.id);
+      if (!existingDev && activeDevs.length >= seatLimit) {
+        return c.json(
+          {
+            ok: false,
+            error: "device_limit",
+            status: "device_limit",
+            message: `Organization seat limit (${seatLimit} seats) reached. Revoke a device in the Enterprise Admin Console to enroll this endpoint.`,
+            devices: activeDevs,
+            devices_used: activeDevs.length,
+            devices_max: seatLimit,
+            seats_used: activeDevs.length,
+            seats_max: seatLimit,
+          },
+          403
+        );
+      }
+      if (!repo.incrementOrgMdmTokenUse(orgMdm.tokenRecord.id)) {
+        return c.json(
+          {
+            ok: false,
+            error: "invalid_or_expired_token",
+            message: "Organization MDM token usage limit reached or revoked.",
+          },
+          400
+        );
+      }
+      const cred = issueDeviceEntitlementCredentials(orgAccount, deviceId, deviceType, {
+        deviceName,
+        platform: rawPlatform || (deviceType === "mobile" ? "mobile" : "windows"),
+      });
+      if (!cred.ok) {
+        return c.json(
+          {
+            ...cred,
+            error: cred.error === "device_limit_reached" ? "device_limit" : cred.error,
+          },
+          cred.status
+        );
+      }
+      repo.addActivity({
+        account_id: orgAccount.id,
+        type: "mdm_device_enrolled",
+        title: "Endpoint Enrolled via MDM Token",
+        description: `Enrolled ${deviceName} (${deviceId.slice(0, 12)}) via ${orgMdm.tokenRecord.label}`,
+        actor: "mdm",
+        metadata: {
+          org_id: orgMdm.org.id,
+          mdm_token_id: orgMdm.tokenRecord.id,
+          device_id: deviceId,
+          platform: rawPlatform || null,
+        },
+      });
+      return c.json({
+        ...cred,
+        organization: {
+          id: orgMdm.org.id,
+          name: orgMdm.org.name,
+          seat_limit: seatLimit,
+        },
+      });
+    }
 
     if (!tokenRow || tokenRow.consumed || tokenRow.expires_at < t) {
       return c.json({ ok: false, error: "invalid_or_expired_token", message: "This QR code has expired or has already been used." }, 400);
@@ -6096,7 +6950,8 @@ export function createApp(deps: AppDeps) {
     if (!limitQrChallenge.hit(clientIp(c))) {
       return c.json({ ok: false, error: "rate_limited" }, 429);
     }
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ ok: false, error: "invalid_body" }, 400);
     const deviceId = normalizePairDeviceId(body?.device_id);
     if (!deviceId) {
       return c.json({ ok: false, error: "invalid_device_id" }, 400);
@@ -6226,7 +7081,8 @@ export function createApp(deps: AppDeps) {
     if (!limitQrRedeem.hit(clientIp(c))) {
       return c.json({ ok: false, error: "rate_limited" }, 429);
     }
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ ok: false, error: "invalid_body" }, 400);
     const challengeId = String(body?.challenge_id ?? body?.challenge ?? "").trim();
     if (!/^chk_[A-Za-z0-9_-]{20,64}$/.test(challengeId)) {
       return c.json({ ok: false, error: "invalid_challenge", message: "Invalid or expired QR challenge." }, 400);
@@ -6288,7 +7144,7 @@ export function createApp(deps: AppDeps) {
       device_name: row.device_name,
       devices: cred.devices,
       devices_used: cred.devices_used,
-      devices_max: maxTotalDevices,
+      devices_max: cred.devices_max,
     });
   });
 
@@ -6301,6 +7157,7 @@ export function createApp(deps: AppDeps) {
     const token = String(c.req.query("token") ?? "").trim();
     const sessAccId = await sessionAccountId(c);
     const sessAcc = sessAccId ? repo.accountById(sessAccId) : undefined;
+    const maxTotalDevices = sessAcc ? maxDevicesForAccount(sessAcc.id) : Math.max(1, config.maxDevicesPc || 5);
     const isApproveMode = mode === "approve" || Boolean(challengeId);
 
     let challengeDeviceName = "SWEEPR Cleaner Desktop";
@@ -6400,8 +7257,8 @@ export function createApp(deps: AppDeps) {
   </div>
 
   <script>
-    const challengeId = ${JSON.stringify(challengeId)};
-    const pairToken = ${JSON.stringify(token)};
+    const challengeId = ${safeScriptJson(challengeId)};
+    const pairToken = ${safeScriptJson(token)};
     const statusEl = document.getElementById('pairStatus');
     const limitBox = document.getElementById('deviceLimitBox');
     const limitList = document.getElementById('limitDeviceList');
@@ -6535,7 +7392,8 @@ export function createApp(deps: AppDeps) {
   // Anonymous, device-bound account.
   app.post("/v1/accounts", async (c) => {
     if (!limitAccounts.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const deviceId = String(body.device_id ?? "");
     const deviceType = body.device_type === "mobile" ? "mobile" : "pc";
     if (!DEVICE_RE.test(deviceId)) return c.json({ error: "invalid device_id" }, 400);
@@ -6697,9 +7555,16 @@ export function createApp(deps: AppDeps) {
             }
             const interval = activeSub.items?.data?.[0]?.price?.recurring?.interval;
             const intervalCount = activeSub.items?.data?.[0]?.price?.recurring?.interval_count;
+            const metaPlanRaw = typeof activeSub.metadata?.plan === "string" ? activeSub.metadata.plan.trim().toLowerCase() : "";
             const plan =
-              activeSub.metadata?.plan ||
-              (interval === "year" ? "annual" : interval === "month" && intervalCount === 6 ? "six_month" : "monthly");
+              metaPlanRaw &&
+              ["solo_annual", "solo", "solo-annual", "lifetime", "team_10", "team-10", "team10", "team_25", "team-25", "team25", "team_100", "team-100", "team100", "enterprise", "six_month", "annual", "monthly"].includes(metaPlanRaw)
+                ? normalizePlanId(metaPlanRaw)
+                : interval === "year"
+                ? "annual"
+                : interval === "month" && intervalCount === 6
+                ? "six_month"
+                : metaPlanRaw || "monthly";
             const periodEnd =
               (activeSub as any).current_period_end ||
               (activeSub.items?.data?.[0] as any)?.current_period_end ||
@@ -6712,6 +7577,10 @@ export function createApp(deps: AppDeps) {
               current_period_end: periodEnd,
               cancel_at_period_end: activeSub.cancel_at_period_end ? 1 : 0,
             });
+            if (isTeamPlanId(plan)) {
+              const org = repo.ensureOrganizationForAccount(acc.id, { plan, name: acc.company || acc.name || undefined });
+              repo.ensureInitialOrgAdminKey(org.id);
+            }
             return repo.accountById(acc.id) ?? acc;
           }
         }
@@ -6741,7 +7610,8 @@ export function createApp(deps: AppDeps) {
   // Step 1 of linking an existing web/email purchase or free account to a desktop/mobile device via OTP.
   app.post("/v1/account/send-otp", async (c) => {
     if (!limitOtpSendIp.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const email = normalizeEmail(body.email);
     if (!email) return c.json({ error: "invalid_email" }, 400);
     if (!limitOtpSendEmail.hit(email)) return c.json({ error: "rate_limited" }, 429);
@@ -6785,7 +7655,8 @@ export function createApp(deps: AppDeps) {
   // Step 2 of linking an existing web/email purchase to a device: verifies OTP and issues a device-scoped refresh token.
   app.post("/v1/account/verify-otp", async (c) => {
     if (!limitOtpVerifyIp.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const email = normalizeEmail(body.email);
     const code = String(body.code ?? "").trim();
     const deviceId = String(body.device_id ?? "");
@@ -6842,14 +7713,16 @@ export function createApp(deps: AppDeps) {
     }
     const preEnt = repo.entitlement(account.id);
     const isGiveawayPlan = preEnt?.plan === "giveaway_6m";
-    const maxPcForAccount = isGiveawayPlan ? 1 : config.maxDevicesPc;
-    const maxMobForAccount = isGiveawayPlan ? 0 : config.maxDevicesMobile;
+    const maxPcForAccount = getMaxDevicesForPlan(preEnt?.plan, config.maxDevicesPc);
+    const maxMobForAccount = isGiveawayPlan ? 0 : getMaxDevicesForPlan(preEnt?.plan, config.maxDevicesMobile);
     if (!repo.touchDevice(account.id, deviceId, deviceType, maxPcForAccount, maxMobForAccount)) {
       return c.json({
         error: "device_limit",
         status: "device_limit",
         message: isGiveawayPlan
           ? "Giveaway of the Day licenses cover 1 Windows PC. Upgrade to the 5-Device Annual Pro Plan for 50% off at https://sweeprcleaner.com/giveaway"
+          : maxPcForAccount === 1
+          ? "Your Solo 1-Device Annual license covers 1 device. Unlink your existing device in the Customer Portal or upgrade to a 5-device plan."
           : undefined,
       }, 403);
     }
@@ -6935,7 +7808,8 @@ export function createApp(deps: AppDeps) {
   app.post("/v1/entitlement", auth, async (c) => {
     let account = c.get("account");
     if (!limitEntitlement.hit(account.id)) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const deviceId = String(body.device_id ?? "");
     const deviceType =
       body.device_type === "mobile" || body.platform === "android" || body.platform === "ios"
@@ -6950,8 +7824,8 @@ export function createApp(deps: AppDeps) {
     }
     const existingEntForLimit = repo.entitlement(account.id);
     const isGiveawayEnt = existingEntForLimit?.plan === "giveaway_6m";
-    const maxPcLimit = isGiveawayEnt ? 1 : config.maxDevicesPc;
-    const maxMobLimit = isGiveawayEnt ? 0 : config.maxDevicesMobile;
+    const maxPcLimit = getMaxDevicesForPlan(existingEntForLimit?.plan, config.maxDevicesPc);
+    const maxMobLimit = isGiveawayEnt ? 0 : getMaxDevicesForPlan(existingEntForLimit?.plan, config.maxDevicesMobile);
     if (!repo.touchDevice(account.id, deviceId, deviceType, maxPcLimit, maxMobLimit)) {
       if (isGiveawayEnt) {
         const upg = await triggerGiveawayDeviceLimitUpgradeEmail(repo, account.id, account.email, now());
@@ -6969,7 +7843,17 @@ export function createApp(deps: AppDeps) {
           403
         );
       }
-      return c.json({ error: "device_limit", status: "device_limit" }, 403);
+      return c.json({
+        error: "device_limit",
+        status: "device_limit",
+        ...(maxPcLimit === 1
+          ? {
+              plan: existingEntForLimit?.plan ?? "solo_annual",
+              message:
+                "Your Solo 1-Device license covers 1 device. Unlink your existing device at https://sweeprcleaner.com/dashboard or upgrade to a 5-device plan.",
+            }
+          : {}),
+      }, 403);
     }
     if (!account.country || !account.lead_device) {
       const localizedPricing = await resolvePricingForRequest(c, {
@@ -7064,7 +7948,8 @@ export function createApp(deps: AppDeps) {
     if (!limitReferral.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
     const account = c.get("account");
     const t = now();
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const code = String(body?.code ?? body?.referral_code ?? "").trim();
     if (!code) return c.json({ error: "missing_code" }, 400);
     const applied = repo.applyReferral(account.id, code, t);
@@ -7129,7 +8014,8 @@ export function createApp(deps: AppDeps) {
 
   // Direct Google Play Billing Verification & Immediate Central CRM Sync
   app.post("/v1/billing/google-play/verify", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const productId = String(body?.product_id ?? "").trim();
     const purchaseToken = String(body?.purchase_token ?? "").trim();
     const orderId = String(body?.order_id ?? "").trim();
@@ -7361,7 +8247,7 @@ export function createApp(deps: AppDeps) {
 
   app.post("/v1/checkout", auth, async (c) => {
     const account = c.get("account");
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readJsonObject(c);
     const email = normalizeEmail(body?.email) ?? account.email ?? undefined;
     const rawDeviceId = String(body?.device_id ?? "");
     const fallbackDevice = repo.db
@@ -7401,7 +8287,9 @@ export function createApp(deps: AppDeps) {
             body?.device_type === "mobile" || body?.platform === "android" || body?.platform === "ios"
               ? "mobile"
               : "pc";
-          if (!repo.touchDevice(entitledAcc.id, deviceId, checkoutDeviceType, config.maxDevicesPc, config.maxDevicesMobile)) {
+          const checkoutMaxPc = getMaxDevicesForPlan(ent.plan, config.maxDevicesPc);
+          const checkoutMaxMob = ent.plan === "giveaway_6m" ? 0 : getMaxDevicesForPlan(ent.plan, config.maxDevicesMobile);
+          if (!repo.touchDevice(entitledAcc.id, deviceId, checkoutDeviceType, checkoutMaxPc, checkoutMaxMob)) {
             return c.json({ error: "device_limit", status: "device_limit" }, 403);
           }
           const refreshToken = randomToken(32);
@@ -7445,12 +8333,20 @@ export function createApp(deps: AppDeps) {
     const missingWantedAddon =
       (wantBatteryAddon && !currentAddons.includes("battery_care")) ||
       (wantCloudVaultAddon && !currentAddons.includes("cloud_vault"));
+    if (alreadyPro && existingEnt?.plan === "lifetime") {
+      return c.json(
+        {
+          error: missingWantedAddon
+            ? "Recurring add-ons are not available on one-time Lifetime licenses."
+            : "already_active",
+        },
+        missingWantedAddon ? 400 : 409
+      );
+    }
     if (alreadyPro && !missingWantedAddon) {
       return c.json({ error: "already_active" }, 409);
     }
-    const rawPlan = typeof body?.plan === "string" ? body.plan.toLowerCase() : "";
-    const plan: "monthly" | "six_month" | "annual" =
-      rawPlan === "annual" ? "annual" : rawPlan === "six_month" || rawPlan === "6month" || rawPlan === "sixmonth" ? "six_month" : "monthly";
+    const plan = normalizePlanId(body?.plan);
     if (email && !account.email) {
       try {
         if (!repo.accountByEmail(email)) {
@@ -7461,9 +8357,15 @@ export function createApp(deps: AppDeps) {
       }
     }
     const isAnnual = plan === "annual";
+    const isSoloAnnual = plan === "solo_annual";
+    const isTeam10 = plan === "team_10";
+    const isTeam25 = plan === "team_25";
+    const isTeam100 = plan === "team_100";
+    const isLifetime = plan === "lifetime";
     const isSixMonth = plan === "six_month";
-    const includeBatteryCare = wantBatteryAddon && (!alreadyPro || !currentAddons.includes("battery_care"));
-    const includeCloudVault = wantCloudVaultAddon && (!alreadyPro || !currentAddons.includes("cloud_vault"));
+    const isAnnualInterval = isAnnual || isSoloAnnual || isTeam10 || isTeam25 || isTeam100;
+    const includeBatteryCare = !isLifetime && wantBatteryAddon && (!alreadyPro || !currentAddons.includes("battery_care"));
+    const includeCloudVault = !isLifetime && wantCloudVaultAddon && (!alreadyPro || !currentAddons.includes("cloud_vault"));
     const lineItems: any[] = alreadyPro && (includeBatteryCare || includeCloudVault)
       ? []
       : isAnnual
@@ -7474,6 +8376,65 @@ export function createApp(deps: AppDeps) {
               unit_amount: localizedPricing.annualAmount,
               recurring: { interval: "year" as const },
               product_data: { name: "SWEEPR Cleaner Pro (Annual)" },
+            },
+            quantity: 1,
+          },
+        ]
+      : isSoloAnnual
+      ? [
+          {
+            price_data: {
+              currency: localizedPricing.currency,
+              unit_amount: localizedPricing.soloAnnualAmount,
+              recurring: { interval: "year" as const },
+              product_data: { name: "SWEEPR Cleaner Solo (1-Device Annual)" },
+            },
+            quantity: 1,
+          },
+        ]
+      : isTeam10
+      ? [
+          {
+            price_data: {
+              currency: localizedPricing.currency,
+              unit_amount: localizedPricing.team10Amount,
+              recurring: { interval: "year" as const },
+              product_data: { name: "SWEEPR Cleaner Enterprise Team 10 (10 Seats / Annual)" },
+            },
+            quantity: 1,
+          },
+        ]
+      : isTeam25
+      ? [
+          {
+            price_data: {
+              currency: localizedPricing.currency,
+              unit_amount: localizedPricing.team25Amount,
+              recurring: { interval: "year" as const },
+              product_data: { name: "SWEEPR Cleaner Enterprise Team 25 (25 Seats / Annual)" },
+            },
+            quantity: 1,
+          },
+        ]
+      : isTeam100
+      ? [
+          {
+            price_data: {
+              currency: localizedPricing.currency,
+              unit_amount: localizedPricing.team100Amount,
+              recurring: { interval: "year" as const },
+              product_data: { name: "SWEEPR Cleaner Enterprise Team 100 (100 Seats / Annual)" },
+            },
+            quantity: 1,
+          },
+        ]
+      : isLifetime
+      ? [
+          {
+            price_data: {
+              currency: localizedPricing.currency,
+              unit_amount: localizedPricing.lifetimeAmount,
+              product_data: { name: "SWEEPR Cleaner Pro (Lifetime v1.x — 5 Devices)" },
             },
             quantity: 1,
           },
@@ -7506,12 +8467,12 @@ export function createApp(deps: AppDeps) {
       lineItems.push({
         price_data: {
           currency: localizedPricing.currency,
-          unit_amount: isAnnual
+          unit_amount: isAnnualInterval
             ? localizedPricing.batteryCareAnnualAmount
             : isSixMonth
             ? localizedPricing.batteryCareSixMonthAmount
             : localizedPricing.batteryCareMonthlyAmount,
-          recurring: isAnnual
+          recurring: isAnnualInterval
             ? { interval: "year" as const }
             : isSixMonth
             ? { interval: "month" as const, interval_count: 6 }
@@ -7525,12 +8486,12 @@ export function createApp(deps: AppDeps) {
       lineItems.push({
         price_data: {
           currency: localizedPricing.currency,
-          unit_amount: isAnnual
+          unit_amount: isAnnualInterval
             ? localizedPricing.cloudVaultAnnualAmount
             : isSixMonth
             ? localizedPricing.cloudVaultSixMonthAmount
             : localizedPricing.cloudVaultMonthlyAmount,
-          recurring: isAnnual
+          recurring: isAnnualInterval
             ? { interval: "year" as const }
             : isSixMonth
             ? { interval: "month" as const, interval_count: 6 }
@@ -7552,6 +8513,11 @@ export function createApp(deps: AppDeps) {
       plan,
       typeof body?.ref === "string" ? body.ref : typeof body?.referral_code === "string" ? body.referral_code : ""
     );
+    if (isLifetime) {
+      delete v1AttributionMeta.addons;
+      delete v1AttributionMeta.battery_care;
+      delete v1AttributionMeta.cloud_vault;
+    }
     try {
       const attrId =
         sanitizeAttributionId(body?.attribution_id) ||
@@ -7593,8 +8559,8 @@ export function createApp(deps: AppDeps) {
         : applyMonthlyIntro
         ? await getOrCreateIntroCoupon(localizedPricing.currency, localizedPricing.introSavingsAmount)
         : null;
-      const session = await stripe.checkout.sessions.create({
-        mode: "subscription",
+      const sessionParams: any = {
+        mode: isLifetime ? "payment" : "subscription",
         client_reference_id: account.id,
         ...(account.stripe_customer_id
           ? { customer: account.stripe_customer_id }
@@ -7603,22 +8569,35 @@ export function createApp(deps: AppDeps) {
           : {}),
         line_items: lineItems,
         metadata: v1AttributionMeta,
-        subscription_data: {
-          metadata: {
-            ...v1AttributionMeta,
-            account_id: account.id,
-            plan,
-            ...(chosenAddons.length > 0 ? { addons: chosenAddons.join(",") } : {}),
-            ...(includeBatteryCare ? { battery_care: "1" } : {}),
-            ...(includeCloudVault ? { cloud_vault: "1" } : {}),
-          },
-        },
+        ...(isLifetime
+          ? {
+              payment_intent_data: {
+                metadata: {
+                  ...v1AttributionMeta,
+                  account_id: account.id,
+                  plan: "lifetime",
+                },
+              },
+            }
+          : {
+              subscription_data: {
+                metadata: {
+                  ...v1AttributionMeta,
+                  account_id: account.id,
+                  plan,
+                  ...(chosenAddons.length > 0 ? { addons: chosenAddons.join(",") } : {}),
+                  ...(includeBatteryCare ? { battery_care: "1" } : {}),
+                  ...(includeCloudVault ? { cloud_vault: "1" } : {}),
+                },
+              },
+            }),
         ...(introCouponId
           ? { discounts: [{ coupon: introCouponId }] }
           : { allow_promotion_codes: true }),
         success_url: `${config.publicUrl}/checkout/success`,
         cancel_url: `${config.publicUrl}/checkout/cancel`,
-      });
+      };
+      const session = await stripe.checkout.sessions.create(sessionParams);
       if (session.url) {
         return c.json({ url: session.url, coupon_applied: resolvedV1Promo?.code ?? null });
       }
@@ -7672,7 +8651,8 @@ export function createApp(deps: AppDeps) {
   // Support ticket submission (web & desktop/mobile apps)
   const handleSupportTicket = async (c: Context) => {
     if (!limitSupport.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const email = normalizeEmail(body?.email);
     const subject = String(body?.subject ?? "Support Request").trim().slice(0, 200);
     const message = String(body?.message ?? "").trim().slice(0, 8000);
@@ -7823,7 +8803,8 @@ export function createApp(deps: AppDeps) {
   let lastCrashEmailSentAt = 0;
   app.post("/v1/telemetry/crash", async (c) => {
     if (!limitTelemetry.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     if (!body?.message && !body?.error_type) return c.json({ error: "invalid_crash_report" }, 400);
     const id = repo.recordCrashReport({
       platform: body.platform,
@@ -7859,7 +8840,8 @@ export function createApp(deps: AppDeps) {
   });
   app.post("/v1/telemetry/event", async (c) => {
     if (!limitTelemetry.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const eventName = String(body?.event_name ?? body?.event ?? "").trim();
     if (!ALLOWED_FUNNEL_EVENTS.has(eventName)) {
       return c.json({ error: "unsupported_event" }, 400);
@@ -8086,7 +9068,8 @@ export function createApp(deps: AppDeps) {
   app.post("/api/download-recovery/bind-email", async (c) => {
     if (!isSameOriginRequest(c, config.publicUrl, trustProxy)) return c.json({ error: "forbidden_origin" }, 403);
     if (!limitOtpSendIp.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const rawEmail = normalizeEmail(body?.email);
     if (!rawEmail) {
       return c.json({ error: "invalid_email" }, 400);
@@ -8187,7 +9170,7 @@ export function createApp(deps: AppDeps) {
 
   // Action 3.1: A/B Experiment Assignment & Exposure Tracking
   const handleExperimentAssign = async (c: Context) => {
-    const body = c.req.method === "POST" ? await c.req.json().catch(() => ({})) : {};
+    const body = c.req.method === "POST" ? await readJsonObject(c) : {};
     const visitorKey =
       String(
         body?.visitor_id ||
@@ -8256,7 +9239,8 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post("/api/crm/experiments/promote", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ ok: false, error: "invalid_body" }, 400);
     const expId = String(body?.experiment_id ?? "").trim() as any;
     const variant = String(body?.variant ?? "").trim().toUpperCase() as "A" | "B";
     if (!ACTIVE_EXPERIMENTS[expId as keyof typeof ACTIVE_EXPERIMENTS] || (variant !== "A" && variant !== "B")) {
@@ -8385,7 +9369,8 @@ export function createApp(deps: AppDeps) {
   });
 
   app.post("/api/crm/renewal-recap/trigger", async (c) => {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ ok: false, error: "invalid_body" }, 400);
     const accountId = String(body?.account_id ?? "").trim();
     if (!accountId) return c.json({ ok: false, error: "account_id_required" }, 400);
     const res = await processAnnualRenewalRecap(repo, {
@@ -8401,7 +9386,8 @@ export function createApp(deps: AppDeps) {
 
   app.post("/api/affiliate/click", async (c) => {
     if (!limitTelemetry.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ ok: false, error: "invalid_body" }, 400);
     const code = String(body?.code || body?.ref || "").trim().slice(0, 64);
     if (!code) return c.json({ ok: false, error: "missing_code" }, 400);
     reportAffiliateClickToCentralCrm({
@@ -8415,7 +9401,8 @@ export function createApp(deps: AppDeps) {
   // HIBP k-anonymity password breach check & email breach check proxy
   app.post("/v1/breach-check/password", async (c) => {
     if (!limitBreach.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const prefix = String(body?.prefix ?? "").trim().toUpperCase();
     if (!/^[0-9A-F]{5}$/.test(prefix)) {
       return c.json({ error: "invalid_prefix" }, 400);
@@ -8434,7 +9421,8 @@ export function createApp(deps: AppDeps) {
   });
   app.post("/v1/breach-check/email", async (c) => {
     if (!limitBreach.hit(clientIp(c))) return c.json({ error: "rate_limited" }, 429);
-    const body = await c.req.json().catch(() => ({}));
+    const body = await readRequiredJsonObject(c);
+    if (!body) return c.json({ error: "invalid_body" }, 400);
     const email = normalizeEmail(body?.email);
     if (!email) return c.json({ error: "invalid_email" }, 400);
     if (!config.hibpApiKey) {
@@ -8503,7 +9491,7 @@ export function createApp(deps: AppDeps) {
     if (!authHeader || !(okBearer || okRaw)) return c.json({ error: "unauthorized" }, 401);
 
     const body = await c.req.json().catch(() => null);
-    if (!body || typeof body !== "object") return c.json({ error: "invalid body" }, 400);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "invalid body" }, 400);
     const eventId = (body as any).event?.id;
     if (typeof eventId !== "string" || eventId.length === 0 || eventId.length > 200) {
       return c.json({ error: "invalid event id" }, 400);
@@ -8527,8 +9515,8 @@ export function createApp(deps: AppDeps) {
   // Simple pages the browser lands on after checkout.
   
   const popupClosePage = (status: "success" | "cancelled", targetUrl: string) => {
-    const safeUrl = JSON.stringify(targetUrl);
-    const safeStatus = JSON.stringify(status);
+    const safeUrl = safeScriptJson(targetUrl);
+    const safeStatus = safeScriptJson(status);
     return `<!doctype html><html><head><meta charset="utf-8"><title>Pay with PayPal</title></head><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#f8fafc;color:#1e293b;"><div style="text-align:center;padding:24px;"><p style="font-weight:600;margin-bottom:12px;">${status === "success" ? "Payment authorized! Returning to SWEEPR Cleaner..." : "Returning to SWEEPR Cleaner..."}</p></div><script>
       (function() {
         var targetUrl = ${safeUrl};
@@ -8584,11 +9572,23 @@ export function createApp(deps: AppDeps) {
       const targetSessionId = sessionId || subscriptionId;
       try {
         const session = await stripe.checkout.sessions.retrieve(targetSessionId);
+        const metaAccountId =
+          typeof session?.metadata?.account_id === "string" && session.metadata.account_id.trim()
+            ? session.metadata.account_id.trim()
+            : typeof (session as any)?.client_reference_id === "string"
+            ? String((session as any).client_reference_id).trim()
+            : "";
+        if (accountId && metaAccountId && accountId !== metaAccountId) {
+          if (isPopup) {
+            return c.html(popupClosePage("cancelled", "/order?error=payment_incomplete"));
+          }
+          return c.redirect("/order?error=payment_incomplete");
+        }
         if (session?.subscription) {
           subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
         }
-        if (!accountId && typeof session?.metadata?.account_id === "string") {
-          accountId = session.metadata.account_id.trim();
+        if (!accountId && metaAccountId) {
+          accountId = metaAccountId;
         }
         if (typeof session?.amount_total === "number" && Number.isFinite(session.amount_total)) {
           resolvedAmountCents = session.amount_total;
@@ -8598,6 +9598,37 @@ export function createApp(deps: AppDeps) {
         }
         if (typeof session?.metadata?.plan === "string" && session.metadata.plan.trim()) {
           resolvedPlanTier = session.metadata.plan.trim();
+        }
+        if (!session?.subscription && session?.mode === "payment" && session?.payment_status === "paid") {
+          if (!metaAccountId && accountId) {
+            if (isPopup) {
+              return c.html(popupClosePage("cancelled", "/order?error=payment_incomplete"));
+            }
+            return c.redirect("/order?error=payment_incomplete");
+          }
+          const piRef =
+            typeof (session as any).payment_intent === "string"
+              ? (session as any).payment_intent
+              : (session as any).payment_intent?.id || session.id;
+          const resolvedAccount = fulfillLifetimePayment(repo, {
+            paymentRefId: piRef,
+            accountId: metaAccountId || accountId || null,
+            customerId: typeof session.customer === "string" ? session.customer : (session.customer as any)?.id ?? null,
+            email: session.customer_details?.email ?? session.customer_email ?? null,
+            name: session.customer_details?.name ?? null,
+            amountCents: resolvedAmountCents,
+            currency: resolvedCurrencyRaw,
+            metadata: (session.metadata as Record<string, string>) || {},
+            createdTs: (session as any).created ?? null,
+          });
+          if (resolvedAccount) {
+            accountId = resolvedAccount.id;
+            const isFresh = !(session as any).created || now() - Number((session as any).created) < 900;
+            if (isFresh) {
+              await issuePortalSessionCookie(c, resolvedAccount.id);
+            }
+            await dispatchActivationEmail(resolvedAccount, "Lifetime");
+          }
         }
       } catch (err) {
         console.error("[checkout/success] session lookup error:", err);
@@ -8732,12 +9763,7 @@ export function createApp(deps: AppDeps) {
             if (isFreshSub) {
               await issuePortalSessionCookie(c, resolvedAccount.id);
             }
-            const planLabel =
-              sub.metadata?.plan === "annual"
-                ? "Annual"
-                : sub.metadata?.plan === "six_month"
-                ? "6-Month"
-                : "Pro";
+            const planLabel = formatPlanDisplayLabel(sub.metadata?.plan, "Pro");
             await dispatchActivationEmail(resolvedAccount, planLabel);
           }
         }
@@ -8746,7 +9772,7 @@ export function createApp(deps: AppDeps) {
       }
     }
 
-    if (paymentIntentId && stripe && (resolvedAmountCents === null || !resolvedCurrencyRaw)) {
+    if (paymentIntentId && stripe && (resolvedAmountCents === null || !resolvedCurrencyRaw || !resolvedPlanTier || !subscriptionId)) {
       try {
         const fetchedPi = await stripe.paymentIntents.retrieve(paymentIntentId).catch(() => null);
         if (fetchedPi) {
@@ -8758,6 +9784,33 @@ export function createApp(deps: AppDeps) {
           }
           if (!resolvedPlanTier && typeof fetchedPi.metadata?.plan === "string" && fetchedPi.metadata.plan.trim()) {
             resolvedPlanTier = fetchedPi.metadata.plan.trim();
+          }
+          if (
+            !subscriptionId &&
+            fetchedPi.metadata?.plan === "lifetime" &&
+            (fetchedPi.status === "succeeded" || fetchedPi.status === "processing")
+          ) {
+            const piMetaAcc = typeof fetchedPi.metadata?.account_id === "string" ? fetchedPi.metadata.account_id.trim() : "";
+            if (piMetaAcc && (!accountId || piMetaAcc === accountId)) {
+              const resolvedAccount = fulfillLifetimePayment(repo, {
+                paymentRefId: fetchedPi.id,
+                accountId: piMetaAcc,
+                customerId: typeof fetchedPi.customer === "string" ? fetchedPi.customer : (fetchedPi.customer as any)?.id ?? null,
+                email: fetchedPi.receipt_email ?? (typeof fetchedPi.metadata?.email === "string" ? fetchedPi.metadata.email : null),
+                amountCents: resolvedAmountCents,
+                currency: resolvedCurrencyRaw,
+                metadata: (fetchedPi.metadata as Record<string, string>) || {},
+                createdTs: fetchedPi.created,
+              });
+              if (resolvedAccount) {
+                accountId = resolvedAccount.id;
+                const isFresh = !fetchedPi.created || now() - Number(fetchedPi.created) < 900;
+                if (isFresh) {
+                  await issuePortalSessionCookie(c, resolvedAccount.id);
+                }
+                await dispatchActivationEmail(resolvedAccount, "Lifetime");
+              }
+            }
           }
         }
       } catch {}
@@ -8792,26 +9845,36 @@ export function createApp(deps: AppDeps) {
       return c.html(popupClosePage("success", successTargetUrl));
     }
 
-    const finalCurrency = (resolvedCurrencyRaw || c.req.query("currency") || "GBP").trim().toUpperCase();
-    const finalPlanTier = (resolvedPlanTier || "annual").trim().toLowerCase();
+    const rawCurrencyCandidate = (resolvedCurrencyRaw || c.req.query("currency") || "GBP").trim().toUpperCase();
+    const finalCurrency = Object.hasOwn(PRICING_BY_CURRENCY, rawCurrencyCandidate.toLowerCase())
+      ? rawCurrencyCandidate
+      : "GBP";
+    const rawPlanTier = (resolvedPlanTier || "annual").trim().toLowerCase();
+    const finalPlanTier = rawPlanTier === "intro" ? "intro" : normalizePlanId(rawPlanTier || "annual", "annual");
     const pricingTier = PRICING_BY_CURRENCY[finalCurrency.toLowerCase()] ?? PRICING_BY_CURRENCY.gbp;
     const fallbackAmountMinor =
       finalPlanTier === "monthly"
         ? pricingTier.monthlyAmount
-        : finalPlanTier === "six_month" || finalPlanTier === "6month"
+        : finalPlanTier === "six_month"
         ? pricingTier.sixMonthAmount
+        : finalPlanTier === "solo_annual"
+        ? pricingTier.soloAnnualAmount
+        : finalPlanTier === "team_10"
+        ? pricingTier.team10Amount
+        : finalPlanTier === "team_25"
+        ? pricingTier.team25Amount
+        : finalPlanTier === "team_100"
+        ? pricingTier.team100Amount
+        : finalPlanTier === "lifetime"
+        ? pricingTier.lifetimeAmount
         : pricingTier.annualAmount;
     const amountMinor = resolvedAmountCents !== null ? resolvedAmountCents : fallbackAmountMinor;
     const purchaseValue = pricingTier.zeroDecimal ? amountMinor : +(amountMinor / 100).toFixed(2);
-    const purchasePlanLabel =
-      finalPlanTier === "monthly"
-        ? "SWEEPR Cleaner Pro (monthly)"
-        : finalPlanTier === "six_month" || finalPlanTier === "6month"
-        ? "SWEEPR Cleaner Pro (six_month)"
-        : "SWEEPR Cleaner Pro (annual)";
+    const safePurchaseValue = Number.isFinite(purchaseValue) ? purchaseValue : 0;
+    const purchasePlanLabel = `SWEEPR Cleaner Pro (${finalPlanTier})`;
 
     const safeTxId = escapeHtml(subscriptionId || sessionId || accountId || `tx_${now()}`);
-    const clearDraftScript = `<script>try{localStorage.removeItem('sweepr_order_draft');document.cookie='sweepr_order_draft=; path=/; max-age=0; SameSite=Lax';window.SWEEPR_PURCHASE_EVENT={transaction_id:${JSON.stringify(safeTxId)},value:${purchaseValue},currency:${JSON.stringify(finalCurrency)},plan:${JSON.stringify(finalPlanTier)},plan_label:${JSON.stringify(purchasePlanLabel)}};if(typeof gtag==='function'||typeof fbq==='function'){var dk='sweepr_ga4_purchased_'+${JSON.stringify(safeTxId)};if(sessionStorage.getItem(dk)!=='1'){sessionStorage.setItem(dk,'1');if(typeof gtag==='function'){gtag('event','purchase',{transaction_id:${JSON.stringify(safeTxId)},value:${purchaseValue},currency:${JSON.stringify(finalCurrency)},plan:${JSON.stringify(finalPlanTier)},items:[{item_id:'sweepr_'+${JSON.stringify(finalPlanTier)},item_name:${JSON.stringify(purchasePlanLabel)},price:${purchaseValue},quantity:1}]});}if(typeof fbq==='function'){fbq('track','Purchase',{content_name:${JSON.stringify(purchasePlanLabel)},plan:${JSON.stringify(finalPlanTier)},value:${purchaseValue},currency:${JSON.stringify(finalCurrency)}});}}}}catch(e){}</script>`;
+    const clearDraftScript = `<script>try{localStorage.removeItem('sweepr_order_draft');document.cookie='sweepr_order_draft=; path=/; max-age=0; SameSite=Lax';window.SWEEPR_PURCHASE_EVENT={transaction_id:${safeScriptJson(safeTxId)},value:${safePurchaseValue},currency:${safeScriptJson(finalCurrency)},plan:${safeScriptJson(finalPlanTier)},plan_label:${safeScriptJson(purchasePlanLabel)}};if(typeof gtag==='function'||typeof fbq==='function'){var dk='sweepr_ga4_purchased_'+${safeScriptJson(safeTxId)};if(sessionStorage.getItem(dk)!=='1'){sessionStorage.setItem(dk,'1');if(typeof gtag==='function'){gtag('event','purchase',{transaction_id:${safeScriptJson(safeTxId)},value:${safePurchaseValue},currency:${safeScriptJson(finalCurrency)},plan:${safeScriptJson(finalPlanTier)},items:[{item_id:'sweepr_'+${safeScriptJson(finalPlanTier)},item_name:${safeScriptJson(purchasePlanLabel)},price:${safePurchaseValue},quantity:1}]});}if(typeof fbq==='function'){fbq('track','Purchase',{content_name:${safeScriptJson(purchasePlanLabel)},plan:${safeScriptJson(finalPlanTier)},value:${safePurchaseValue},currency:${safeScriptJson(finalCurrency)}});}}}}catch(e){}</script>`;
     if (isWeb) {
       return c.html(
         page(
@@ -8833,11 +9896,19 @@ export function createApp(deps: AppDeps) {
       if (!["local", "127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip)) {
         return c.json({ error: "forbidden_non_local" }, 403);
       }
-      const { account_id, status = "trialing", days = 7 } = await c.req.json();
+      const body = await readRequiredJsonObject(c);
+      if (!body) return c.json({ error: "invalid_body" }, 400);
+      const { account_id, status: rawStatus = "trialing", days = 7 } = body;
       if (typeof account_id !== "string" || !repo.accountById(account_id)) {
         return c.json({ error: "no such account" }, 404);
       }
-      const clampedDays = Math.max(1, Math.min(Number(days) || 7, 3650));
+      const VALID_DEV_STATUSES = new Set(["active", "trialing", "past_due", "canceled", "paused", "none"]);
+      if (typeof rawStatus !== "string" || !VALID_DEV_STATUSES.has(rawStatus)) {
+        return c.json({ error: "invalid_status" }, 400);
+      }
+      const status = rawStatus as "active" | "trialing" | "past_due" | "canceled" | "paused" | "none";
+      const parsedDays = Number(days);
+      const clampedDays = Math.max(1, Math.min(Number.isFinite(parsedDays) && parsedDays > 0 ? parsedDays : 7, 3650));
       repo.upsertEntitlement({
         account_id,
         stripe_subscription_id: status === "active" ? `sub_dev_${account_id}` : null,

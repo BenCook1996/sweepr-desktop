@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SWEEPR Cleaner Pro Pricing: PC, Mac &amp; Phone Cleaner</title>
-  <meta name="description" content="Compare SWEEPR Cleaner Free (unlimited scan + Unlimited Temp &amp; Browser Cache Clean to OS Recycle Bin) vs. Pro plans. Choose Monthly, 6-Month, or Annual Pro (save up to 58%) for up to 5 devices with a 14-day money-back guarantee." />
+  <meta name="description" content="Compare SWEEPR Cleaner Free (unlimited scan + Unlimited Temp &amp; Browser Cache Clean to OS Recycle Bin) vs. Pro plans. Choose Monthly, 6-Month, Annual Pro (save up to 58%), Solo 1-Device Annual, or Lifetime v1.x with flat renewals and a 30-day money-back guarantee on Annual, 6-Month, Solo Annual &amp; Lifetime plans (14-day on Monthly)." />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <link rel="canonical" href="https://sweeprcleaner.com/pricing" />
   <link rel="alternate" hreflang="en" href="https://sweeprcleaner.com/pricing" />
@@ -107,6 +107,26 @@
       "availability": "https://schema.org/InStock",
       "seller": { "@id": "https://sweeprcleaner.com/#organization" },
       "url": "https://sweeprcleaner.com/order?plan=monthly"
+    },
+    {
+      "@type": "Offer",
+      "name": "Solo 1-Device Annual Plan",
+      "price": "29.99",
+      "priceCurrency": "GBP",
+      "priceValidUntil": "2027-12-31",
+      "availability": "https://schema.org/InStock",
+      "seller": { "@id": "https://sweeprcleaner.com/#organization" },
+      "url": "https://sweeprcleaner.com/order?plan=solo_annual"
+    },
+    {
+      "@type": "Offer",
+      "name": "Lifetime v1.x Pro Plan (One-Time, 5 Devices)",
+      "price": "79.99",
+      "priceCurrency": "GBP",
+      "priceValidUntil": "2027-12-31",
+      "availability": "https://schema.org/InStock",
+      "seller": { "@id": "https://sweeprcleaner.com/#organization" },
+      "url": "https://sweeprcleaner.com/order?plan=lifetime"
     }
   ]
 }
@@ -361,10 +381,10 @@
       border-radius: 20px;
       padding: clamp(1.35rem, 2.5vw, 2rem);
     }
-    .plan-switcher-3 {
+    .plan-switcher-5 {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
       background: var(--surface);
       padding: 5px;
       border-radius: 12px;
@@ -372,12 +392,12 @@
       margin-bottom: 18px;
     }
     .plan-tab {
-      min-height: 50px;
-      padding: 8px 10px;
+      min-height: 52px;
+      padding: 8px 6px;
       border-radius: 9px;
       border: none;
       background: transparent;
-      font-size: 0.82rem;
+      font-size: 0.76rem;
       font-weight: 800;
       color: var(--muted);
       cursor: pointer;
@@ -386,6 +406,7 @@
       align-items: center;
       justify-content: center;
       gap: 2px;
+      text-align: center;
     }
     .plan-tab[aria-selected="true"] {
       background: var(--text);
@@ -490,8 +511,11 @@
     @media (max-width: 980px) {
       .w3-pricing-hero { grid-template-columns: 1fr; }
     }
-    @media (max-width: 600px) {
-      .plan-switcher-3 { grid-template-columns: 1fr; }
+    @media (max-width: 680px) {
+      .plan-switcher-5 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 440px) {
+      .plan-switcher-5 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -649,19 +673,34 @@
           <span class="mono" style="font-size:0.74rem;color:var(--muted);" id="pricingRegionBadge">United Kingdom (GBP)</span>
         </div>
 
-        <div class="plan-switcher-3" role="tablist" aria-label="Select plan duration">
+        <div class="plan-switcher-5" role="tablist" aria-label="Select plan duration">
           <button type="button" class="plan-tab btn-press" role="tab" aria-selected="true" data-plan="annual" id="pTabAnnual">
-            <span id="pTabAnnualTitle">Yearly — Save 58%</span>
+            <span id="pTabAnnualTitle">Annual · 5 Dev</span>
             <span class="plan-tab-sub" id="pSubAnnual">£4.16/mo eq</span>
           </button>
+          <button type="button" class="plan-tab btn-press" role="tab" aria-selected="false" data-plan="solo_annual" id="pTabSoloAnnual">
+            <span id="pTabSoloTitle">Solo · 1 Dev</span>
+            <span class="plan-tab-sub" id="pSubSolo">£29.99/yr</span>
+          </button>
           <button type="button" class="plan-tab btn-press" role="tab" aria-selected="false" data-plan="6month" id="pTab6Month">
-            <span id="pTab6MonthTitle">6 Months — Save 35%</span>
+            <span id="pTab6MonthTitle">6-Mo · Save 35%</span>
             <span class="plan-tab-sub" id="pSub6Month">£6.50/mo eq</span>
           </button>
           <button type="button" class="plan-tab btn-press" role="tab" aria-selected="false" data-plan="monthly" id="pTabMonthly">
-            <span>Monthly Plan</span>
-            <span class="plan-tab-sub" id="pSubMonthly">£9.99/month</span>
+            <span>Monthly</span>
+            <span class="plan-tab-sub" id="pSubMonthly">£9.99/mo</span>
           </button>
+          <button type="button" class="plan-tab btn-press" role="tab" aria-selected="false" data-plan="lifetime" id="pTabLifetime">
+            <span>Lifetime v1.x</span>
+            <span class="plan-tab-sub" id="pSubLifetime">£79.99 once</span>
+          </button>
+        </div>
+
+        <div id="pWelcomePromoBanner" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;margin-bottom:14px;border-radius:11px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;font-size:0.78rem;">
+          <div>
+            <strong>First-Order Offer:</strong> Use <code class="mono" style="background:#fff;padding:1px 6px;border-radius:5px;border:1px solid #fcd34d;font-weight:800;">WELCOME20</code> for <strong>20% off Year 1</strong> (<span id="pWelcomeAnnualPreview">£39.99</span> / <span id="pWelcomeUsdPreview">$51.99</span>)
+          </div>
+          <button type="button" id="pWelcomeToggleBtn" class="btn-press" style="padding:5px 10px;border-radius:8px;border:1px solid #b45309;background:#fff;color:#92400e;font-size:0.74rem;font-weight:800;cursor:pointer;">Apply WELCOME20</button>
         </div>
 
         <div aria-live="polite" style="padding-bottom:14px;border-bottom:1px solid var(--border);">
@@ -671,46 +710,51 @@
             <span class="mono" style="color:var(--muted);text-decoration:line-through;font-size:0.86rem;" id="pGiantStrike">£119.88/yr</span>
           </div>
           <p style="font-size:0.84rem;color:var(--muted);" id="pGiantDesc">
-            Billed yearly at £49.99/yr (just £4.16/month equivalent). Clean up to 5 devices.
+            Billed yearly at £49.99/yr (just £4.16/month equivalent). Flat renewal — no 5× price spike. Clean up to 5 devices.
           </p>
           <div id="pPerDeviceCallout" style="margin-top:8px;padding:7px 11px;border-radius:10px;background:rgba(13,104,71,0.09);border:1px solid rgba(13,104,71,0.22);font-size:0.77rem;font-weight:700;color:var(--accent);line-height:1.4;">
-            Covers 5 PCs, Macs &amp; Phones — just £0.83 per device/month (vs. single-device cleaners)
+            Covers 5 PCs, Macs &amp; Phones — just £0.83 per device/month · Flat Renewal — No 5× Price Spike
           </div>
           <div id="whySubscriptionBlock" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface-elevated);border:1px solid var(--border);font-size:0.78rem;line-height:1.45;">
-            <strong style="display:block;font-size:0.81rem;color:var(--ink);margin-bottom:3px;">Why a Subscription? Continuous Protection Across 5 Devices</strong>
-            <p style="color:var(--muted);margin:0 0 6px 0;">
-              One-time cleaner apps quickly fall behind when Windows, Mac, or your favourite apps update. SWEEPR Pro keeps your devices running like new:
+            <strong style="display:block;font-size:0.81rem;color:var(--ink);margin-bottom:3px;" id="whySubscriptionTitle">Why Flat Renewal? Transparent Pricing Across 5 Devices</strong>
+            <p style="color:var(--muted);margin:0 0 6px 0;" id="whySubscriptionLead">
+              Many legacy cleaners hook you at $19/£19 Year 1 and spike 5.2× to $99/£99 at renewal. SWEEPR renews flat and stays current with every OS update:
             </p>
             <ul style="margin:0;padding-left:16px;color:var(--ink-secondary);display:grid;gap:3px;">
               <li><strong>Automatic updates</strong> so it always finds the newest hidden clutter from apps, browsers, and system updates</li>
               <li><strong>Optional scheduled cleaning</strong> with 7-Day Undo Quarantine (configurable 2–10 GB disk budget, 5 GB default, same-volume O(1) move; OS Recycle Bin fallback if file exceeds budget; excludes shredded files, browser DBs, and registry edits)</li>
-              <li><strong>Covers up to 5 devices</strong> across Windows, Mac, Android &amp; iOS (Safari web companion / TestFlight beta) — cancel anytime in 1 click</li>
+              <li><strong>Covers up to 5 devices</strong> (or 1 device on Solo Annual) across Windows, Mac, Android &amp; iOS (Safari web companion / TestFlight beta) — cancel anytime in 1 click</li>
             </ul>
           </div>
         </div>
 
-        <div class="addon-list">
-          <label class="addon-pill" for="pAddonBattery">
-            <span class="addon-left">
-              <input type="checkbox" id="pAddonBattery" class="addon-checkbox" value="battery_care" />
-              <span>
-                <strong style="display:block;font-size:0.88rem;">Battery Health Saver</strong>
-                <span style="font-size:0.75rem;color:var(--muted);">80% hardware charge cap (ASUS WMI, Dell CCTK, Linux sysfs) or software unplug alert elsewhere</span>
+        <div id="pAddonSection">
+          <div class="addon-list">
+            <label class="addon-pill" for="pAddonBattery">
+              <span class="addon-left">
+                <input type="checkbox" id="pAddonBattery" class="addon-checkbox" value="battery_care" />
+                <span>
+                  <strong style="display:block;font-size:0.88rem;">Battery Health Saver</strong>
+                  <span style="font-size:0.75rem;color:var(--muted);">80% hardware charge cap (ASUS WMI, Dell CCTK, Linux sysfs) or software unplug alert elsewhere</span>
+                </span>
               </span>
-            </span>
-            <span class="addon-price-tag" id="pAddonBatteryPrice">+£9.99/yr</span>
-          </label>
+              <span class="addon-price-tag" id="pAddonBatteryPrice">+£9.99/yr</span>
+            </label>
 
-          <label class="addon-pill" for="pAddonCloud">
-            <span class="addon-left">
-              <input type="checkbox" id="pAddonCloud" class="addon-checkbox" value="cloud_vault" />
-              <span>
-                <strong style="display:block;font-size:0.88rem;">Private File Lockbox &amp; Local Sync Mirror</strong>
-                <span style="font-size:0.75rem;color:var(--muted);">Local Argon2id + AES-256-GCM .swvault lockbox &amp; additive local-to-local folder mirror (no SWEEPR cloud servers)</span>
+            <label class="addon-pill" for="pAddonCloud">
+              <span class="addon-left">
+                <input type="checkbox" id="pAddonCloud" class="addon-checkbox" value="cloud_vault" />
+                <span>
+                  <strong style="display:block;font-size:0.88rem;">Private File Lockbox &amp; Local Sync Mirror</strong>
+                  <span style="font-size:0.75rem;color:var(--muted);">Local Argon2id + AES-256-GCM .swvault lockbox &amp; additive local-to-local folder mirror (no SWEEPR cloud servers)</span>
+                </span>
               </span>
-            </span>
-            <span class="addon-price-tag" id="pAddonCloudPrice">+£9.99/yr</span>
-          </label>
+              <span class="addon-price-tag" id="pAddonCloudPrice">+£9.99/yr</span>
+            </label>
+          </div>
+        </div>
+        <div id="pLifetimeAddonNote" style="display:none;margin:12px 0;padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--border);font-size:0.78rem;color:var(--muted);">
+          <strong>One-Time Lifetime v1.x:</strong> Covers 5 devices with zero recurring renewals. Recurring add-ons (Battery Health Saver &amp; Private File Lockbox) are excluded from one-time Lifetime checkout.
         </div>
 
         <a href="/order?plan=annual" id="pCheckoutBtn" class="checkout-cta btn-press" rel="nofollow">
@@ -719,8 +763,8 @@
         </a>
 
         <div class="mono" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:0.73rem;color:var(--muted);">
-          <a href="/refund" style="text-decoration:underline;text-underline-offset:3px;">14-Day Money-Back Guarantee</a>
-          <span>Cancel Anytime in 1 Click</span>
+          <a href="/refund" id="pRefundBadge" style="text-decoration:underline;text-underline-offset:3px;">30-Day Money-Back Guarantee</a>
+          <span id="pCancelBadge">Cancel Anytime in 1 Click</span>
         </div>
       </div>
     </section>
@@ -778,12 +822,87 @@
         </article>
 
         <article style="background:var(--surface-elevated);border:1px solid var(--border);border-radius:16px;padding:18px;">
-          <div class="mono" style="font-size:0.74rem;font-weight:700;color:var(--accent);margin-bottom:6px;">MONTHLY, 6-MONTH &amp; YEARLY PLANS</div>
-          <h3 style="font-size:1.02rem;font-weight:800;margin-bottom:8px;">Always Up to Date &amp; 14-Day Money-Back Guarantee</h3>
+          <div class="mono" style="font-size:0.74rem;font-weight:700;color:var(--accent);margin-bottom:6px;">ANNUAL, SOLO, 6-MO &amp; LIFETIME</div>
+          <h3 style="font-size:1.02rem;font-weight:800;margin-bottom:8px;">Flat Renewal &amp; 30-Day Money-Back Guarantee</h3>
           <p style="font-size:0.86rem;color:var(--muted);line-height:1.55;">
-            Automatically stays up to date as Windows, Mac, browsers, and apps change where they hide clutter — backed by 1-click cancellation and a <a href="/refund" style="text-decoration:underline;color:var(--accent-ink);font-weight:700;">14-day refund guarantee</a>.
+            Flat renewal with zero 5× price spike — backed by 1-click cancellation and a <a href="/refund" style="text-decoration:underline;color:var(--accent-ink);font-weight:700;">30-day money-back guarantee</a> on Annual, Solo Annual, 6-Month &amp; Lifetime v1.x plans (14-day on Monthly).
           </p>
         </article>
+      </div>
+    </section>
+
+    <!-- Flat Renewal & 2-Year / 3-Year TCO Comparison (§5.3.A1) -->
+    <section class="matrix-section" aria-labelledby="tco-comparison-heading">
+      <span class="status-pill" style="margin-bottom:10px;">Flat Renewal — No 5× Price Spike</span>
+      <h2 id="tco-comparison-heading" style="font-size:1.65rem;font-weight:800;letter-spacing:-0.025em;">
+        2-Year &amp; 3-Year Total Cost Comparison vs. Legacy Intro Traps
+      </h2>
+      <p style="color:var(--muted);font-size:0.92rem;margin-top:6px;max-width:72ch;">
+        Competitors like Total Cleaner and TotalAV advertise a $19 / £19 Year-1 intro hook, then automatically renew 5.2× higher at $99/yr (£99/yr). SWEEPR renews flat at list price and saves you money by Year 2 with <code class="mono">WELCOME20</code> (20% off Year 1).
+      </p>
+
+      <div class="matrix-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Plan</th>
+              <th>Year 1</th>
+              <th>Year 2 Renewal</th>
+              <th>Year 3 Renewal</th>
+              <th>2-Year Cumulative TCO</th>
+              <th>3-Year Cumulative TCO</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>SWEEPR Annual Pro + <code class="mono">WELCOME20</code> (USD · 5 Devices)</strong></td>
+              <td class="mono">$51.99</td>
+              <td class="mono">$64.99 (Flat)</td>
+              <td class="mono">$64.99 (Flat)</td>
+              <td class="mono" style="color:var(--accent);font-weight:800;">$116.98 (Beats $118)</td>
+              <td class="mono" style="color:var(--accent);font-weight:800;">$181.97 (Save $35.03)</td>
+            </tr>
+            <tr>
+              <td><strong>SWEEPR Annual Pro List (USD · 5 Devices)</strong></td>
+              <td class="mono">$64.99</td>
+              <td class="mono">$64.99 (Flat)</td>
+              <td class="mono">$64.99 (Flat)</td>
+              <td class="mono">$129.98</td>
+              <td class="mono" style="color:var(--accent);font-weight:800;">$194.97 (Beats $217)</td>
+            </tr>
+            <tr>
+              <td><strong>SWEEPR Annual Pro + <code class="mono">WELCOME20</code> (GBP · 5 Devices)</strong></td>
+              <td class="mono">£39.99</td>
+              <td class="mono">£49.99 (Flat)</td>
+              <td class="mono">£49.99 (Flat)</td>
+              <td class="mono" style="color:var(--accent);font-weight:800;">£89.98 (Beats £118)</td>
+              <td class="mono" style="color:var(--accent);font-weight:800;">£139.97 (Save £77.03)</td>
+            </tr>
+            <tr>
+              <td><strong>SWEEPR Annual Pro List (GBP · 5 Devices)</strong></td>
+              <td class="mono">£49.99</td>
+              <td class="mono">£49.99 (Flat)</td>
+              <td class="mono">£49.99 (Flat)</td>
+              <td class="mono">£99.98</td>
+              <td class="mono" style="color:var(--accent);font-weight:800;">£149.97 (Beats £217)</td>
+            </tr>
+            <tr>
+              <td><strong>Total Cleaner / TotalAV Pro ($19 → $99/yr · £19 → £99/yr)</strong></td>
+              <td class="mono">$19.00 / £19.00</td>
+              <td class="mono" style="color:#b91c1c;font-weight:700;">$99.00 / £99.00 (5.2× Spike)</td>
+              <td class="mono" style="color:#b91c1c;font-weight:700;">$99.00 / £99.00</td>
+              <td class="mono">$118.00 / £118.00</td>
+              <td class="mono">$217.00 / £217.00</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+        <a href="/order?plan=annual&amp;coupon=WELCOME20" class="checkout-cta btn-press" style="width:auto;min-height:46px;padding:10px 18px;font-size:0.9rem;gap:12px;" rel="nofollow">
+          <span>Claim 20% Off Year 1 with WELCOME20</span>
+          <span class="mono">→</span>
+        </a>
+        <span style="font-size:0.82rem;color:var(--muted);">Need 1 PC/Mac only? Pick <strong>Solo 1-Device Annual</strong> (£29.99/yr · $39.99/yr) or pay once with <strong>Lifetime v1.x</strong> (£79.99 · $99.99).</span>
       </div>
     </section>
 
@@ -898,39 +1017,39 @@
       }
 
       var CATALOG = {
-        gbp: { label: 'United Kingdom (GBP)', code: 'GBP', sym: '£', pos: 'prefix', zeroDec: false, annual: 49.99, annualEq: '£4.16', annualStrike: '£119.88', sixMo: 38.99, sixEq: '£6.50', sixStrike: '£59.94', annualSavingsPercent: 58, sixMonthSavingsPercent: 35, intro: 1.99, monthly: 9.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
-        usd: { label: 'United States (USD)', code: 'USD', sym: '$', pos: 'prefix', zeroDec: false, annual: 64.99, annualEq: '$5.41', annualStrike: '$143.88', sixMo: 47.99, sixEq: '$7.99', sixStrike: '$71.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 1.99, monthly: 11.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
-        eur: { label: 'Eurozone (EUR)', code: 'EUR', sym: '€', pos: 'prefix', zeroDec: false, annual: 59.99, annualEq: '€4.99', annualStrike: '€131.88', sixMo: 44.99, sixEq: '€7.49', sixStrike: '€65.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 32, intro: 1.99, monthly: 10.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
-        cad: { label: 'Canada (CAD)', code: 'CAD', sym: 'CA$', pos: 'prefix', zeroDec: false, annual: 89.99, annualEq: 'CA$7.49', annualStrike: 'CA$191.88', sixMo: 64.99, sixEq: 'CA$10.83', sixStrike: 'CA$95.94', annualSavingsPercent: 53, sixMonthSavingsPercent: 32, intro: 2.99, monthly: 15.99, addon: 14.99, addonSixMo: 9.99, addonMo: 2.99 },
-        aud: { label: 'Australia (AUD)', code: 'AUD', sym: 'A$', pos: 'prefix', zeroDec: false, annual: 99.99, annualEq: 'A$8.33', annualStrike: 'A$215.88', sixMo: 74.99, sixEq: 'A$12.49', sixStrike: 'A$107.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 31, intro: 2.99, monthly: 17.99, addon: 15.99, addonSixMo: 10.99, addonMo: 2.99 },
-        nzd: { label: 'New Zealand (NZD)', code: 'NZD', sym: 'NZ$', pos: 'prefix', zeroDec: false, annual: 109.99, annualEq: 'NZ$9.16', annualStrike: 'NZ$239.88', sixMo: 79.99, sixEq: 'NZ$13.33', sixStrike: 'NZ$119.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 2.99, monthly: 19.99, addon: 17.99, addonSixMo: 11.99, addonMo: 3.49 },
-        chf: { label: 'Switzerland (CHF)', code: 'CHF', sym: 'CHF ', pos: 'prefix', zeroDec: false, annual: 59.99, annualEq: 'CHF 4.99', annualStrike: 'CHF 131.88', sixMo: 44.99, sixEq: 'CHF 7.49', sixStrike: 'CHF 65.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 32, intro: 1.99, monthly: 10.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
-        sek: { label: 'Sweden (SEK)', code: 'SEK', sym: ' kr', pos: 'suffix', zeroDec: false, annual: 699.99, annualEq: '58.33 kr', annualStrike: '1,559.88 kr', sixMo: 519.99, sixEq: '86.66 kr', sixStrike: '779.94 kr', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 19.99, monthly: 129.99, addon: 119.99, addonSixMo: 79.99, addonMo: 19.99 },
-        nok: { label: 'Norway (NOK)', code: 'NOK', sym: ' kr', pos: 'suffix', zeroDec: false, annual: 699.99, annualEq: '58.33 kr', annualStrike: '1,559.88 kr', sixMo: 519.99, sixEq: '86.66 kr', sixStrike: '779.94 kr', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 19.99, monthly: 129.99, addon: 119.99, addonSixMo: 79.99, addonMo: 19.99 },
-        dkk: { label: 'Denmark (DKK)', code: 'DKK', sym: ' kr.', pos: 'suffix', zeroDec: false, annual: 449.99, annualEq: '37.49 kr.', annualStrike: '1,019.88 kr.', sixMo: 329.99, sixEq: '54.99 kr.', sixStrike: '509.94 kr.', annualSavingsPercent: 56, sixMonthSavingsPercent: 35, intro: 14.99, monthly: 84.99, addon: 79.99, addonSixMo: 49.99, addonMo: 14.99 },
-        pln: { label: 'Poland (PLN)', code: 'PLN', sym: ' zł', pos: 'suffix', zeroDec: false, annual: 259.99, annualEq: '21.66 zł', annualStrike: '575.88 zł', sixMo: 189.99, sixEq: '31.66 zł', sixStrike: '287.94 zł', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 7.99, monthly: 47.99, addon: 44.99, addonSixMo: 29.99, addonMo: 7.99 },
-        czk: { label: 'Czechia (CZK)', code: 'CZK', sym: ' Kč', pos: 'suffix', zeroDec: false, annual: 1499.99, annualEq: '124.99 Kč', annualStrike: '3,359.88 Kč', sixMo: 1099.99, sixEq: '183.33 Kč', sixStrike: '1,679.94 Kč', annualSavingsPercent: 55, sixMonthSavingsPercent: 35, intro: 49.99, monthly: 279.99, addon: 249.99, addonSixMo: 169.99, addonMo: 44.99 },
-        ron: { label: 'Romania (RON)', code: 'RON', sym: ' lei', pos: 'suffix', zeroDec: false, annual: 299.99, annualEq: '24.99 lei', annualStrike: '659.88 lei', sixMo: 219.99, sixEq: '36.66 lei', sixStrike: '329.94 lei', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 9.99, monthly: 54.99, addon: 49.99, addonSixMo: 34.99, addonMo: 9.99 },
-        bgn: { label: 'Bulgaria (BGN)', code: 'BGN', sym: ' лв.', pos: 'suffix', zeroDec: false, annual: 119.99, annualEq: '9.99 лв.', annualStrike: '263.88 лв.', sixMo: 89.99, sixEq: '14.99 лв.', sixStrike: '131.94 лв.', annualSavingsPercent: 55, sixMonthSavingsPercent: 32, intro: 3.99, monthly: 21.99, addon: 19.99, addonSixMo: 12.99, addonMo: 3.99 },
-        try: { label: 'Turkey (TRY)', code: 'TRY', sym: '₺', pos: 'prefix', zeroDec: false, annual: 2199.99, annualEq: '₺183.33', annualStrike: '₺4,799.88', sixMo: 1649.99, sixEq: '₺274.99', sixStrike: '₺2,399.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 31, intro: 69.99, monthly: 399.99, addon: 399.99, addonSixMo: 249.99, addonMo: 69.99 },
-        jpy: { label: 'Japan (JPY)', code: 'JPY', sym: '¥', pos: 'prefix', zeroDec: true, annual: 9980, annualEq: '¥831', annualStrike: '¥22,560', sixMo: 7480, sixEq: '¥1,246', sixStrike: '¥11,280', annualSavingsPercent: 56, sixMonthSavingsPercent: 34, intro: 290, monthly: 1880, addon: 1580, addonSixMo: 980, addonMo: 290 },
-        krw: { label: 'South Korea (KRW)', code: 'KRW', sym: '₩', pos: 'prefix', zeroDec: true, annual: 89900, annualEq: '₩7,491', annualStrike: '₩202,800', sixMo: 65900, sixEq: '₩10,983', sixStrike: '₩101,400', annualSavingsPercent: 56, sixMonthSavingsPercent: 35, intro: 2900, monthly: 16900, addon: 14900, addonSixMo: 9900, addonMo: 2900 },
-        sgd: { label: 'Singapore (SGD)', code: 'SGD', sym: 'S$', pos: 'prefix', zeroDec: false, annual: 84.99, annualEq: 'S$7.08', annualStrike: 'S$191.88', sixMo: 62.99, sixEq: 'S$10.49', sixStrike: 'S$95.94', annualSavingsPercent: 56, sixMonthSavingsPercent: 34, intro: 2.99, monthly: 15.99, addon: 13.99, addonSixMo: 8.99, addonMo: 2.49 },
-        hkd: { label: 'Hong Kong (HKD)', code: 'HKD', sym: 'HK$', pos: 'prefix', zeroDec: false, annual: 499.99, annualEq: 'HK$41.66', annualStrike: 'HK$1,139.88', sixMo: 369.99, sixEq: 'HK$61.66', sixStrike: 'HK$569.94', annualSavingsPercent: 56, sixMonthSavingsPercent: 35, intro: 15.99, monthly: 94.99, addon: 79.99, addonSixMo: 54.99, addonMo: 14.99 },
-        twd: { label: 'Taiwan (TWD)', code: 'TWD', sym: 'NT$', pos: 'prefix', zeroDec: false, annual: 2099.99, annualEq: 'NT$174.99', annualStrike: 'NT$4,679.88', sixMo: 1549.99, sixEq: 'NT$258.33', sixStrike: 'NT$2,339.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 64.99, monthly: 389.99, addon: 349.99, addonSixMo: 229.99, addonMo: 64.99 },
-        inr: { label: 'India (INR)', code: 'INR', sym: '₹', pos: 'prefix', zeroDec: false, annual: 5499.99, annualEq: '₹458.33', annualStrike: '₹11,999.88', sixMo: 3999.99, sixEq: '₹666.66', sixStrike: '₹5,999.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 169.99, monthly: 999.99, addon: 899.99, addonSixMo: 599.99, addonMo: 169.99 },
-        brl: { label: 'Brazil (BRL)', code: 'BRL', sym: 'R$ ', pos: 'prefix', zeroDec: false, annual: 349.99, annualEq: 'R$ 29.16', annualStrike: 'R$ 779.88', sixMo: 259.99, sixEq: 'R$ 43.33', sixStrike: 'R$ 389.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 9.99, monthly: 64.99, addon: 59.99, addonSixMo: 39.99, addonMo: 9.99 },
-        mxn: { label: 'Mexico (MXN)', code: 'MXN', sym: 'MX$', pos: 'prefix', zeroDec: false, annual: 1299.99, annualEq: 'MX$108.33', annualStrike: 'MX$2,879.88', sixMo: 949.99, sixEq: 'MX$158.33', sixStrike: 'MX$1,439.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 39.99, monthly: 239.99, addon: 219.99, addonSixMo: 149.99, addonMo: 39.99 },
-        zar: { label: 'South Africa (ZAR)', code: 'ZAR', sym: 'R ', pos: 'prefix', zeroDec: false, annual: 1149.99, annualEq: 'R 95.83', annualStrike: 'R 2,519.88', sixMo: 849.99, sixEq: 'R 141.66', sixStrike: 'R 1,259.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 34.99, monthly: 209.99, addon: 199.99, addonSixMo: 129.99, addonMo: 34.99 },
-        aed: { label: 'UAE (AED)', code: 'AED', sym: 'AED ', pos: 'prefix', zeroDec: false, annual: 239.99, annualEq: 'AED 19.99', annualStrike: 'AED 539.88', sixMo: 179.99, sixEq: 'AED 29.99', sixStrike: 'AED 269.94', annualSavingsPercent: 56, sixMonthSavingsPercent: 33, intro: 7.99, monthly: 44.99, addon: 39.99, addonSixMo: 26.99, addonMo: 7.99 },
-        sar: { label: 'Saudi Arabia (SAR)', code: 'SAR', sym: 'SAR ', pos: 'prefix', zeroDec: false, annual: 244.99, annualEq: 'SAR 20.41', annualStrike: 'SAR 539.88', sixMo: 179.99, sixEq: 'SAR 29.99', sixStrike: 'SAR 269.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 7.99, monthly: 44.99, addon: 39.99, addonSixMo: 26.99, addonMo: 7.99 },
-        ils: { label: 'Israel (ILS)', code: 'ILS', sym: '₪', pos: 'prefix', zeroDec: false, annual: 244.99, annualEq: '₪20.41', annualStrike: '₪539.88', sixMo: 179.99, sixEq: '₪29.99', sixStrike: '₪269.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 7.99, monthly: 44.99, addon: 39.99, addonSixMo: 26.99, addonMo: 7.99 },
-        myr: { label: 'Malaysia (MYR)', code: 'MYR', sym: 'RM', pos: 'prefix', zeroDec: false, annual: 279.99, annualEq: 'RM23.33', annualStrike: 'RM623.88', sixMo: 209.99, sixEq: 'RM34.99', sixStrike: 'RM311.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 8.99, monthly: 51.99, addon: 44.99, addonSixMo: 29.99, addonMo: 8.99 },
-        thb: { label: 'Thailand (THB)', code: 'THB', sym: '฿', pos: 'prefix', zeroDec: false, annual: 2199.99, annualEq: '฿183.33', annualStrike: '฿4,799.88', sixMo: 1599.99, sixEq: '฿266.66', sixStrike: '฿2,399.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 69.99, monthly: 399.99, addon: 349.99, addonSixMo: 229.99, addonMo: 69.99 },
-        php: { label: 'Philippines (PHP)', code: 'PHP', sym: '₱', pos: 'prefix', zeroDec: false, annual: 3699.99, annualEq: '₱308.33', annualStrike: '₱8,279.88', sixMo: 2749.99, sixEq: '₱458.33', sixStrike: '₱4,139.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 119.99, monthly: 689.99, addon: 599.99, addonSixMo: 399.99, addonMo: 109.99 }
+        gbp: { label: 'United Kingdom (GBP)', code: 'GBP', sym: '£', pos: 'prefix', zeroDec: false, annual: 49.99, annualEq: '£4.16', annualStrike: '£119.88', soloAnnual: 29.99, soloEq: '£2.49', lifetime: 79.99, sixMo: 38.99, sixEq: '£6.50', sixStrike: '£59.94', annualSavingsPercent: 58, sixMonthSavingsPercent: 35, intro: 1.99, monthly: 9.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
+        usd: { label: 'United States (USD)', code: 'USD', sym: '$', pos: 'prefix', zeroDec: false, annual: 64.99, annualEq: '$5.41', annualStrike: '$143.88', soloAnnual: 39.99, soloEq: '$3.33', lifetime: 99.99, sixMo: 47.99, sixEq: '$7.99', sixStrike: '$71.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 1.99, monthly: 11.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
+        eur: { label: 'Eurozone (EUR)', code: 'EUR', sym: '€', pos: 'prefix', zeroDec: false, annual: 59.99, annualEq: '€4.99', annualStrike: '€131.88', soloAnnual: 35.99, soloEq: '€2.99', lifetime: 89.99, sixMo: 44.99, sixEq: '€7.49', sixStrike: '€65.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 32, intro: 1.99, monthly: 10.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
+        cad: { label: 'Canada (CAD)', code: 'CAD', sym: 'CA$', pos: 'prefix', zeroDec: false, annual: 89.99, annualEq: 'CA$7.49', annualStrike: 'CA$191.88', soloAnnual: 54.99, soloEq: 'CA$4.58', lifetime: 139.99, sixMo: 64.99, sixEq: 'CA$10.83', sixStrike: 'CA$95.94', annualSavingsPercent: 53, sixMonthSavingsPercent: 32, intro: 2.99, monthly: 15.99, addon: 14.99, addonSixMo: 9.99, addonMo: 2.99 },
+        aud: { label: 'Australia (AUD)', code: 'AUD', sym: 'A$', pos: 'prefix', zeroDec: false, annual: 99.99, annualEq: 'A$8.33', annualStrike: 'A$215.88', soloAnnual: 59.99, soloEq: 'A$4.99', lifetime: 159.99, sixMo: 74.99, sixEq: 'A$12.49', sixStrike: 'A$107.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 31, intro: 2.99, monthly: 17.99, addon: 15.99, addonSixMo: 10.99, addonMo: 2.99 },
+        nzd: { label: 'New Zealand (NZD)', code: 'NZD', sym: 'NZ$', pos: 'prefix', zeroDec: false, annual: 109.99, annualEq: 'NZ$9.16', annualStrike: 'NZ$239.88', soloAnnual: 64.99, soloEq: 'NZ$5.41', lifetime: 169.99, sixMo: 79.99, sixEq: 'NZ$13.33', sixStrike: 'NZ$119.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 2.99, monthly: 19.99, addon: 17.99, addonSixMo: 11.99, addonMo: 3.49 },
+        chf: { label: 'Switzerland (CHF)', code: 'CHF', sym: 'CHF ', pos: 'prefix', zeroDec: false, annual: 59.99, annualEq: 'CHF 4.99', annualStrike: 'CHF 131.88', soloAnnual: 35.99, soloEq: 'CHF 2.99', lifetime: 89.99, sixMo: 44.99, sixEq: 'CHF 7.49', sixStrike: 'CHF 65.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 32, intro: 1.99, monthly: 10.99, addon: 9.99, addonSixMo: 6.99, addonMo: 1.99 },
+        sek: { label: 'Sweden (SEK)', code: 'SEK', sym: ' kr', pos: 'suffix', zeroDec: false, annual: 699.99, annualEq: '58.33 kr', annualStrike: '1,559.88 kr', soloAnnual: 419.99, soloEq: '34.99 kr', lifetime: 1099.99, sixMo: 519.99, sixEq: '86.66 kr', sixStrike: '779.94 kr', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 19.99, monthly: 129.99, addon: 119.99, addonSixMo: 79.99, addonMo: 19.99 },
+        nok: { label: 'Norway (NOK)', code: 'NOK', sym: ' kr', pos: 'suffix', zeroDec: false, annual: 699.99, annualEq: '58.33 kr', annualStrike: '1,559.88 kr', soloAnnual: 419.99, soloEq: '34.99 kr', lifetime: 1099.99, sixMo: 519.99, sixEq: '86.66 kr', sixStrike: '779.94 kr', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 19.99, monthly: 129.99, addon: 119.99, addonSixMo: 79.99, addonMo: 19.99 },
+        dkk: { label: 'Denmark (DKK)', code: 'DKK', sym: ' kr.', pos: 'suffix', zeroDec: false, annual: 449.99, annualEq: '37.49 kr.', annualStrike: '1,019.88 kr.', soloAnnual: 269.99, soloEq: '22.49 kr.', lifetime: 699.99, sixMo: 329.99, sixEq: '54.99 kr.', sixStrike: '509.94 kr.', annualSavingsPercent: 56, sixMonthSavingsPercent: 35, intro: 14.99, monthly: 84.99, addon: 79.99, addonSixMo: 49.99, addonMo: 14.99 },
+        pln: { label: 'Poland (PLN)', code: 'PLN', sym: ' zł', pos: 'suffix', zeroDec: false, annual: 259.99, annualEq: '21.66 zł', annualStrike: '575.88 zł', soloAnnual: 159.99, soloEq: '13.33 zł', lifetime: 399.99, sixMo: 189.99, sixEq: '31.66 zł', sixStrike: '287.94 zł', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 7.99, monthly: 47.99, addon: 44.99, addonSixMo: 29.99, addonMo: 7.99 },
+        czk: { label: 'Czechia (CZK)', code: 'CZK', sym: ' Kč', pos: 'suffix', zeroDec: false, annual: 1499.99, annualEq: '124.99 Kč', annualStrike: '3,359.88 Kč', soloAnnual: 899.99, soloEq: '74.99 Kč', lifetime: 2399.99, sixMo: 1099.99, sixEq: '183.33 Kč', sixStrike: '1,679.94 Kč', annualSavingsPercent: 55, sixMonthSavingsPercent: 35, intro: 49.99, monthly: 279.99, addon: 249.99, addonSixMo: 169.99, addonMo: 44.99 },
+        ron: { label: 'Romania (RON)', code: 'RON', sym: ' lei', pos: 'suffix', zeroDec: false, annual: 299.99, annualEq: '24.99 lei', annualStrike: '659.88 lei', soloAnnual: 179.99, soloEq: '14.99 lei', lifetime: 469.99, sixMo: 219.99, sixEq: '36.66 lei', sixStrike: '329.94 lei', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 9.99, monthly: 54.99, addon: 49.99, addonSixMo: 34.99, addonMo: 9.99 },
+        bgn: { label: 'Bulgaria (BGN)', code: 'BGN', sym: ' лв.', pos: 'suffix', zeroDec: false, annual: 119.99, annualEq: '9.99 лв.', annualStrike: '263.88 лв.', soloAnnual: 69.99, soloEq: '5.83 лв.', lifetime: 189.99, sixMo: 89.99, sixEq: '14.99 лв.', sixStrike: '131.94 лв.', annualSavingsPercent: 55, sixMonthSavingsPercent: 32, intro: 3.99, monthly: 21.99, addon: 19.99, addonSixMo: 12.99, addonMo: 3.99 },
+        try: { label: 'Turkey (TRY)', code: 'TRY', sym: '₺', pos: 'prefix', zeroDec: false, annual: 2199.99, annualEq: '₺183.33', annualStrike: '₺4,799.88', soloAnnual: 1299.99, soloEq: '₺108.33', lifetime: 3499.99, sixMo: 1649.99, sixEq: '₺274.99', sixStrike: '₺2,399.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 31, intro: 69.99, monthly: 399.99, addon: 399.99, addonSixMo: 249.99, addonMo: 69.99 },
+        jpy: { label: 'Japan (JPY)', code: 'JPY', sym: '¥', pos: 'prefix', zeroDec: true, annual: 9980, annualEq: '¥831', annualStrike: '¥22,560', soloAnnual: 5980, soloEq: '¥498', lifetime: 15800, sixMo: 7480, sixEq: '¥1,246', sixStrike: '¥11,280', annualSavingsPercent: 56, sixMonthSavingsPercent: 34, intro: 290, monthly: 1880, addon: 1580, addonSixMo: 980, addonMo: 290 },
+        krw: { label: 'South Korea (KRW)', code: 'KRW', sym: '₩', pos: 'prefix', zeroDec: true, annual: 89900, annualEq: '₩7,491', annualStrike: '₩202,800', soloAnnual: 54900, soloEq: '₩4,575', lifetime: 139000, sixMo: 65900, sixEq: '₩10,983', sixStrike: '₩101,400', annualSavingsPercent: 56, sixMonthSavingsPercent: 35, intro: 2900, monthly: 16900, addon: 14900, addonSixMo: 9900, addonMo: 2900 },
+        sgd: { label: 'Singapore (SGD)', code: 'SGD', sym: 'S$', pos: 'prefix', zeroDec: false, annual: 84.99, annualEq: 'S$7.08', annualStrike: 'S$191.88', soloAnnual: 49.99, soloEq: 'S$4.16', lifetime: 134.99, sixMo: 62.99, sixEq: 'S$10.49', sixStrike: 'S$95.94', annualSavingsPercent: 56, sixMonthSavingsPercent: 34, intro: 2.99, monthly: 15.99, addon: 13.99, addonSixMo: 8.99, addonMo: 2.49 },
+        hkd: { label: 'Hong Kong (HKD)', code: 'HKD', sym: 'HK$', pos: 'prefix', zeroDec: false, annual: 499.99, annualEq: 'HK$41.66', annualStrike: 'HK$1,139.88', soloAnnual: 299.99, soloEq: 'HK$24.99', lifetime: 799.99, sixMo: 369.99, sixEq: 'HK$61.66', sixStrike: 'HK$569.94', annualSavingsPercent: 56, sixMonthSavingsPercent: 35, intro: 15.99, monthly: 94.99, addon: 79.99, addonSixMo: 54.99, addonMo: 14.99 },
+        twd: { label: 'Taiwan (TWD)', code: 'TWD', sym: 'NT$', pos: 'prefix', zeroDec: false, annual: 2099.99, annualEq: 'NT$174.99', annualStrike: 'NT$4,679.88', soloAnnual: 1249.99, soloEq: 'NT$104.16', lifetime: 3299.99, sixMo: 1549.99, sixEq: 'NT$258.33', sixStrike: 'NT$2,339.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 64.99, monthly: 389.99, addon: 349.99, addonSixMo: 229.99, addonMo: 64.99 },
+        inr: { label: 'India (INR)', code: 'INR', sym: '₹', pos: 'prefix', zeroDec: false, annual: 5499.99, annualEq: '₹458.33', annualStrike: '₹11,999.88', soloAnnual: 3299.99, soloEq: '₹274.99', lifetime: 8499.99, sixMo: 3999.99, sixEq: '₹666.66', sixStrike: '₹5,999.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 169.99, monthly: 999.99, addon: 899.99, addonSixMo: 599.99, addonMo: 169.99 },
+        brl: { label: 'Brazil (BRL)', code: 'BRL', sym: 'R$ ', pos: 'prefix', zeroDec: false, annual: 349.99, annualEq: 'R$ 29.16', annualStrike: 'R$ 779.88', soloAnnual: 209.99, soloEq: 'R$ 17.49', lifetime: 549.99, sixMo: 259.99, sixEq: 'R$ 43.33', sixStrike: 'R$ 389.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 9.99, monthly: 64.99, addon: 59.99, addonSixMo: 39.99, addonMo: 9.99 },
+        mxn: { label: 'Mexico (MXN)', code: 'MXN', sym: 'MX$', pos: 'prefix', zeroDec: false, annual: 1299.99, annualEq: 'MX$108.33', annualStrike: 'MX$2,879.88', soloAnnual: 779.99, soloEq: 'MX$64.99', lifetime: 1999.99, sixMo: 949.99, sixEq: 'MX$158.33', sixStrike: 'MX$1,439.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 39.99, monthly: 239.99, addon: 219.99, addonSixMo: 149.99, addonMo: 39.99 },
+        zar: { label: 'South Africa (ZAR)', code: 'ZAR', sym: 'R ', pos: 'prefix', zeroDec: false, annual: 1149.99, annualEq: 'R 95.83', annualStrike: 'R 2,519.88', soloAnnual: 689.99, soloEq: 'R 57.49', lifetime: 1799.99, sixMo: 849.99, sixEq: 'R 141.66', sixStrike: 'R 1,259.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 34.99, monthly: 209.99, addon: 199.99, addonSixMo: 129.99, addonMo: 34.99 },
+        aed: { label: 'UAE (AED)', code: 'AED', sym: 'AED ', pos: 'prefix', zeroDec: false, annual: 239.99, annualEq: 'AED 19.99', annualStrike: 'AED 539.88', soloAnnual: 144.99, soloEq: 'AED 12.08', lifetime: 379.99, sixMo: 179.99, sixEq: 'AED 29.99', sixStrike: 'AED 269.94', annualSavingsPercent: 56, sixMonthSavingsPercent: 33, intro: 7.99, monthly: 44.99, addon: 39.99, addonSixMo: 26.99, addonMo: 7.99 },
+        sar: { label: 'Saudi Arabia (SAR)', code: 'SAR', sym: 'SAR ', pos: 'prefix', zeroDec: false, annual: 244.99, annualEq: 'SAR 20.41', annualStrike: 'SAR 539.88', soloAnnual: 144.99, soloEq: 'SAR 12.08', lifetime: 379.99, sixMo: 179.99, sixEq: 'SAR 29.99', sixStrike: 'SAR 269.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 7.99, monthly: 44.99, addon: 39.99, addonSixMo: 26.99, addonMo: 7.99 },
+        ils: { label: 'Israel (ILS)', code: 'ILS', sym: '₪', pos: 'prefix', zeroDec: false, annual: 244.99, annualEq: '₪20.41', annualStrike: '₪539.88', soloAnnual: 144.99, soloEq: '₪12.08', lifetime: 379.99, sixMo: 179.99, sixEq: '₪29.99', sixStrike: '₪269.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 7.99, monthly: 44.99, addon: 39.99, addonSixMo: 26.99, addonMo: 7.99 },
+        myr: { label: 'Malaysia (MYR)', code: 'MYR', sym: 'RM', pos: 'prefix', zeroDec: false, annual: 279.99, annualEq: 'RM23.33', annualStrike: 'RM623.88', soloAnnual: 169.99, soloEq: 'RM14.16', lifetime: 439.99, sixMo: 209.99, sixEq: 'RM34.99', sixStrike: 'RM311.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 33, intro: 8.99, monthly: 51.99, addon: 44.99, addonSixMo: 29.99, addonMo: 8.99 },
+        thb: { label: 'Thailand (THB)', code: 'THB', sym: '฿', pos: 'prefix', zeroDec: false, annual: 2199.99, annualEq: '฿183.33', annualStrike: '฿4,799.88', soloAnnual: 1299.99, soloEq: '฿108.33', lifetime: 3499.99, sixMo: 1599.99, sixEq: '฿266.66', sixStrike: '฿2,399.94', annualSavingsPercent: 54, sixMonthSavingsPercent: 33, intro: 69.99, monthly: 399.99, addon: 349.99, addonSixMo: 229.99, addonMo: 69.99 },
+        php: { label: 'Philippines (PHP)', code: 'PHP', sym: '₱', pos: 'prefix', zeroDec: false, annual: 3699.99, annualEq: '₱308.33', annualStrike: '₱8,279.88', soloAnnual: 2199.99, soloEq: '₱183.33', lifetime: 5799.99, sixMo: 2749.99, sixEq: '₱458.33', sixStrike: '₱4,139.94', annualSavingsPercent: 55, sixMonthSavingsPercent: 34, intro: 119.99, monthly: 689.99, addon: 599.99, addonSixMo: 399.99, addonMo: 109.99 }
       };
 
-      var state = { currency: 'gbp', plan: 'annual', apiPricing: null };
+      var state = { currency: 'gbp', plan: 'annual', coupon: '', apiPricing: null };
 
       function getCurr(key) {
         return (key && Object.hasOwn(CATALOG, key)) ? CATALOG[key] : CATALOG.gbp;
@@ -980,8 +1099,21 @@
             prod.offers[2].price = apiNumStr(c.monthly, c);
             prod.offers[2].priceCurrency = c.code;
           }
+          if (prod.offers[3]) {
+            prod.offers[3].price = apiNumStr(c.soloAnnual, c);
+            prod.offers[3].priceCurrency = c.code;
+          }
+          if (prod.offers[4]) {
+            prod.offers[4].price = apiNumStr(c.lifetime, c);
+            prod.offers[4].priceCurrency = c.code;
+          }
           el.textContent = JSON.stringify(data, null, 2);
         } catch (e) {}
+      }
+
+      function applyPromoMultiplier(val, c, pct) {
+        if (!pct) return val;
+        return c.zeroDec ? Math.round(val * (100 - pct) / 100) : Math.round(val * (100 - pct)) / 100;
       }
 
       function render() {
@@ -989,54 +1121,134 @@
         var api = state.apiPricing && state.apiPricing.currency && state.apiPricing.currency.toLowerCase() === state.currency ? state.apiPricing : null;
         var annualSavingsPercent = (api && api.annualSavingsPercent) || c.annualSavingsPercent || Math.round((1 - (c.annual / (c.monthly * 12))) * 100);
         var sixMonthSavingsPercent = (api && api.sixMonthSavingsPercent) || c.sixMonthSavingsPercent || Math.round((1 - (c.sixMo / (c.monthly * 6))) * 100);
-        var bat = document.getElementById('pAddonBattery') && document.getElementById('pAddonBattery').checked;
-        var cld = document.getElementById('pAddonCloud') && document.getElementById('pAddonCloud').checked;
+        var soloSavingsPercent = (api && api.soloAnnualSavingsPercent) || Math.round((1 - (c.soloAnnual / (c.monthly * 12))) * 100);
+        var isLifetime = state.plan === 'lifetime';
+        var isSolo = state.plan === 'solo_annual';
+        var batEl = document.getElementById('pAddonBattery');
+        var cldEl = document.getElementById('pAddonCloud');
+        var addonSection = document.getElementById('pAddonSection');
+        var lifetimeAddonNote = document.getElementById('pLifetimeAddonNote');
+        if (isLifetime) {
+          if (batEl) { batEl.checked = false; batEl.disabled = true; }
+          if (cldEl) { cldEl.checked = false; cldEl.disabled = true; }
+          if (addonSection) addonSection.style.display = 'none';
+          if (lifetimeAddonNote) lifetimeAddonNote.style.display = 'block';
+        } else {
+          if (batEl) batEl.disabled = false;
+          if (cldEl) cldEl.disabled = false;
+          if (addonSection) addonSection.style.display = '';
+          if (lifetimeAddonNote) lifetimeAddonNote.style.display = 'none';
+        }
+        var bat = !isLifetime && batEl && batEl.checked;
+        var cld = !isLifetime && cldEl && cldEl.checked;
         var addonCount = (bat ? 1 : 0) + (cld ? 1 : 0);
 
-        var base = state.plan === 'annual' ? c.annual : (state.plan === '6month' ? c.sixMo : c.monthly);
-        var activeAddon = state.plan === 'annual' ? c.addon : (state.plan === '6month' ? c.addonSixMo : c.addonMo);
-        var activeAddonLabel = state.plan === 'annual' ? ('+' + fmtMoney(c.addon, c) + '/yr') : (state.plan === '6month' ? ('+' + fmtMoney(c.addonSixMo, c) + '/6mo') : ('+' + fmtMoney(c.addonMo, c) + '/mo'));
-        var total = base + addonCount * activeAddon;
+        var isAnnualBilling = state.plan === 'annual' || isSolo;
+        var base = state.plan === 'annual'
+          ? c.annual
+          : isSolo
+          ? c.soloAnnual
+          : isLifetime
+          ? c.lifetime
+          : state.plan === '6month'
+          ? c.sixMo
+          : c.monthly;
+        var activeAddon = isAnnualBilling ? c.addon : (state.plan === '6month' ? c.addonSixMo : c.addonMo);
+        var activeAddonLabel = isAnnualBilling ? ('+' + fmtMoney(c.addon, c) + '/yr') : (state.plan === '6month' ? ('+' + fmtMoney(c.addonSixMo, c) + '/6mo') : ('+' + fmtMoney(c.addonMo, c) + '/mo'));
+        var promoPct = state.coupon === 'WELCOME20' || state.coupon === 'SCAN5GB20' ? 20 : state.coupon === 'STAY30' ? 30 : (state.coupon === 'GOTD50' || state.coupon === 'SWEEPR50') ? 50 : 0;
+        var subtotal = base + addonCount * activeAddon;
+        var total = applyPromoMultiplier(subtotal, c, promoPct);
 
         document.getElementById('pricingRegionBadge').textContent = c.label;
+        var devBadge = document.getElementById('pricingDeviceBadge');
+        if (devBadge) {
+          devBadge.textContent = isSolo
+            ? 'Clean 1 device (Solo License)'
+            : isLifetime
+            ? 'Clean up to 5 devices · Lifetime v1.x'
+            : 'Clean up to 5 devices';
+        }
         var tabAnnualTitle = document.getElementById('pTabAnnualTitle');
         var tab6MonthTitle = document.getElementById('pTab6MonthTitle');
         var whySub = document.getElementById('whyEngineersSubtext');
-        if (tabAnnualTitle) tabAnnualTitle.textContent = 'Yearly — Save ' + annualSavingsPercent + '%';
-        if (tab6MonthTitle) tab6MonthTitle.textContent = '6 Months — Save ' + sixMonthSavingsPercent + '%';
-        if (whySub) whySub.textContent = 'Whether you choose our Monthly plan, 6-Month plan (Save ' + sixMonthSavingsPercent + '%), or Yearly plan (Save ' + annualSavingsPercent + '%), here is how SWEEPR compares against free tools and old-fashioned cleaners:';
+        if (tabAnnualTitle) tabAnnualTitle.textContent = 'Annual · Save ' + annualSavingsPercent + '%';
+        if (tab6MonthTitle) tab6MonthTitle.textContent = '6-Mo · Save ' + sixMonthSavingsPercent + '%';
+        if (whySub) whySub.textContent = 'Whether you choose Monthly, 6-Month (Save ' + sixMonthSavingsPercent + '%), Solo 1-Device Annual, Annual Pro (Save ' + annualSavingsPercent + '%), or Lifetime v1.x, here is how SWEEPR compares:';
         document.getElementById('pSubAnnual').textContent = c.annualEq + '/mo eq';
+        var pSubSolo = document.getElementById('pSubSolo');
+        if (pSubSolo) pSubSolo.textContent = fmtMoney(c.soloAnnual, c) + '/yr';
         document.getElementById('pSub6Month').textContent = c.sixEq + '/mo eq';
-        document.getElementById('pSubMonthly').textContent = fmtMoney(c.monthly, c) + '/month';
+        document.getElementById('pSubMonthly').textContent = fmtMoney(c.monthly, c) + '/mo';
+        var pSubLife = document.getElementById('pSubLifetime');
+        if (pSubLife) pSubLife.textContent = fmtMoney(c.lifetime, c) + ' once';
         document.getElementById('pAddonBatteryPrice').textContent = activeAddonLabel;
         document.getElementById('pAddonCloudPrice').textContent = activeAddonLabel;
         document.getElementById('checklistAddonBadge').textContent = '+' + fmtMoney(c.addon, c) + '/yr';
         document.getElementById('tableAddonCell').textContent = 'Optional (+' + fmtMoney(c.addon, c) + '/yr each)';
 
+        var welcomePreview = document.getElementById('pWelcomeAnnualPreview');
+        if (welcomePreview) welcomePreview.textContent = fmtMoney(applyPromoMultiplier(c.annual, c, 20), c);
+        var welcomeBtn = document.getElementById('pWelcomeToggleBtn');
+        if (welcomeBtn) {
+          welcomeBtn.textContent = state.coupon === 'WELCOME20' ? '✓ WELCOME20 Applied (-20%)' : 'Apply WELCOME20';
+          welcomeBtn.style.background = state.coupon === 'WELCOME20' ? '#0d6847' : '#fff';
+          welcomeBtn.style.color = state.coupon === 'WELCOME20' ? '#fff' : '#92400e';
+          welcomeBtn.style.borderColor = state.coupon === 'WELCOME20' ? '#0d6847' : '#b45309';
+        }
+
         document.getElementById('pGiantFigure').textContent = fmtMoney(total, c);
         var perDeviceEl = document.getElementById('pPerDeviceCallout');
+        var refundBadgeEl = document.getElementById('pRefundBadge');
+        var cancelBadgeEl = document.getElementById('pCancelBadge');
+        if (refundBadgeEl) {
+          refundBadgeEl.textContent = state.plan === 'monthly' ? '14-Day Money-Back Guarantee' : '30-Day Money-Back Guarantee';
+        }
+        if (cancelBadgeEl) {
+          cancelBadgeEl.textContent = isLifetime ? 'One-Time Payment · Never Renews' : 'Cancel Anytime in 1 Click';
+        }
         if (state.plan === 'annual') {
           document.getElementById('pGiantPeriod').textContent = '/year';
           document.getElementById('pGiantStrike').style.display = '';
-          document.getElementById('pGiantStrike').textContent = c.annualStrike + '/yr';
-          document.getElementById('pGiantDesc').textContent = 'Billed yearly at ' + fmtMoney(c.annual, c) + '/yr (just ' + c.annualEq + '/month equivalent). Save ' + annualSavingsPercent + '% vs monthly. Clean up to 5 devices.';
+          document.getElementById('pGiantStrike').textContent = promoPct > 0 ? (fmtMoney(subtotal, c) + '/yr') : (c.annualStrike + '/yr');
+          document.getElementById('pGiantDesc').textContent = (promoPct > 0 ? ('First year ' + fmtMoney(total, c) + ' (' + promoPct + '% off w/ ' + state.coupon + '), then flat renewal at ') : 'Billed yearly at ') + fmtMoney(c.annual, c) + '/yr (' + c.annualEq + '/mo eq). Flat renewal — no 5× price spike. Clean up to 5 devices.';
           document.getElementById('pCheckoutTotal').textContent = fmtMoney(total, c) + '/yr →';
           if (perDeviceEl) {
             perDeviceEl.style.display = 'block';
             var perDevVal = c.zeroDec ? Math.floor(c.annual / 60) : (Math.floor((c.annual * 100) / 60) / 100);
-            perDeviceEl.textContent = 'Covers 5 PCs, Macs & Phones — just ' + fmtMoney(perDevVal, c) + ' per device/month (vs. single-device cleaners)';
+            perDeviceEl.textContent = 'Covers 5 PCs, Macs & Phones — just ' + fmtMoney(perDevVal, c) + ' per device/month · Flat Renewal — No 5× Price Spike';
+          }
+        } else if (isSolo) {
+          document.getElementById('pGiantPeriod').textContent = '/year (1 device)';
+          document.getElementById('pGiantStrike').style.display = '';
+          document.getElementById('pGiantStrike').textContent = promoPct > 0 ? (fmtMoney(subtotal, c) + '/yr') : (c.annualStrike + '/yr');
+          document.getElementById('pGiantDesc').textContent = 'Solo 1-Device Annual license (' + fmtMoney(c.soloAnnual, c) + '/yr flat renewal, ' + c.soloEq + '/mo eq, Save ' + soloSavingsPercent + '%). Covers 1 Windows PC or Mac.';
+          document.getElementById('pCheckoutTotal').textContent = fmtMoney(total, c) + '/yr →';
+          if (perDeviceEl) {
+            perDeviceEl.style.display = 'block';
+            perDeviceEl.textContent = '1-Device Solo Annual — ' + c.soloEq + '/mo · Flat Renewal — No 5× Price Spike (vs $39.95/yr CleanMyMac)';
+          }
+        } else if (isLifetime) {
+          document.getElementById('pGiantPeriod').textContent = ' one-time (v1.x)';
+          document.getElementById('pGiantStrike').style.display = promoPct > 0 ? '' : 'none';
+          if (promoPct > 0) document.getElementById('pGiantStrike').textContent = fmtMoney(subtotal, c);
+          document.getElementById('pGiantDesc').textContent = 'One-time payment of ' + fmtMoney(total, c) + ' — never renews. Covers up to 5 devices for all v1.x releases.';
+          document.getElementById('pCheckoutTotal').textContent = fmtMoney(total, c) + ' once →';
+          if (perDeviceEl) {
+            perDeviceEl.style.display = 'block';
+            perDeviceEl.textContent = 'One-Time Payment — Never Renews · Covers 5 PCs, Macs & Phones (v1.x) · 30-Day Money-Back Guarantee';
           }
         } else if (state.plan === '6month') {
           document.getElementById('pGiantPeriod').textContent = '/6 months';
           document.getElementById('pGiantStrike').style.display = '';
-          document.getElementById('pGiantStrike').textContent = c.sixStrike + '/6mo';
-          document.getElementById('pGiantDesc').textContent = 'Billed every 6 months at ' + fmtMoney(c.sixMo, c) + ' (' + c.sixEq + '/month equivalent). Save ' + sixMonthSavingsPercent + '% vs monthly.';
+          document.getElementById('pGiantStrike').textContent = promoPct > 0 ? fmtMoney(subtotal, c) : (c.sixStrike + '/6mo');
+          document.getElementById('pGiantDesc').textContent = 'Billed every 6 months at ' + fmtMoney(c.sixMo, c) + ' (' + c.sixEq + '/month equivalent). Save ' + sixMonthSavingsPercent + '% vs monthly · 30-day money-back guarantee.';
           document.getElementById('pCheckoutTotal').textContent = fmtMoney(total, c) + ' →';
           if (perDeviceEl) perDeviceEl.style.display = 'none';
         } else {
           document.getElementById('pGiantPeriod').textContent = addonCount > 0 ? '/month (with add-on)' : '/month';
-          document.getElementById('pGiantStrike').style.display = 'none';
-          document.getElementById('pGiantDesc').textContent = 'Billed monthly at ' + fmtMoney(total, c) + '/month. Cancel anytime in 1 click.';
+          document.getElementById('pGiantStrike').style.display = promoPct > 0 ? '' : 'none';
+          if (promoPct > 0) document.getElementById('pGiantStrike').textContent = fmtMoney(subtotal, c) + '/mo';
+          document.getElementById('pGiantDesc').textContent = 'Billed monthly at ' + fmtMoney(total, c) + '/month. Cancel anytime in 1 click · 14-day money-back guarantee.';
           document.getElementById('pCheckoutTotal').textContent = fmtMoney(total, c) + '/mo →';
           if (perDeviceEl) perDeviceEl.style.display = 'none';
         }
@@ -1062,8 +1274,10 @@
         var addons = [];
         if (bat) addons.push('battery_care');
         if (cld) addons.push('cloud_vault');
-        var href = '/order?plan=' + encodeURIComponent(state.plan) + '&currency=' + encodeURIComponent(state.currency);
+        var checkoutPlan = state.plan === '6month' ? 'six_month' : state.plan;
+        var href = '/order?plan=' + encodeURIComponent(checkoutPlan) + '&currency=' + encodeURIComponent(state.currency);
         href += '&addons=' + encodeURIComponent(addons.length ? addons.join(',') : 'none');
+        if (state.coupon) href += '&coupon=' + encodeURIComponent(state.coupon);
         document.getElementById('pCheckoutBtn').setAttribute('href', href);
 
         syncPricingJsonLd(c, annualSavingsPercent, sixMonthSavingsPercent);
@@ -1127,7 +1341,29 @@
         }
 
         var qCurr = '';
-        try { qCurr = (new URLSearchParams(window.location.search).get('currency') || '').toLowerCase(); } catch (e) {}
+        var qCoupon = '';
+        var qPlan = '';
+        try {
+          var qs = new URLSearchParams(window.location.search);
+          qCurr = (qs.get('currency') || '').toLowerCase();
+          qCoupon = (qs.get('coupon') || '').trim().toUpperCase();
+          qPlan = (qs.get('plan') || '').trim().toLowerCase();
+        } catch (e) {}
+        if (qCoupon) state.coupon = qCoupon;
+        if (qPlan === 'solo_annual' || qPlan === 'solo') state.plan = 'solo_annual';
+        else if (qPlan === 'lifetime') state.plan = 'lifetime';
+        else if (qPlan === 'six_month' || qPlan === '6month') state.plan = '6month';
+        else if (qPlan === 'monthly') state.plan = 'monthly';
+        for (var k = 0; k < tabs.length; k++) {
+          tabs[k].setAttribute('aria-selected', tabs[k].getAttribute('data-plan') === state.plan ? 'true' : 'false');
+        }
+        var welcomeToggleBtn = document.getElementById('pWelcomeToggleBtn');
+        if (welcomeToggleBtn) {
+          welcomeToggleBtn.addEventListener('click', function () {
+            state.coupon = state.coupon === 'WELCOME20' ? '' : 'WELCOME20';
+            render();
+          });
+        }
         var saved = '';
         try { saved = (localStorage.getItem('sweepr_currency_manual') || '').toLowerCase(); } catch (e) {}
         var tz = '';

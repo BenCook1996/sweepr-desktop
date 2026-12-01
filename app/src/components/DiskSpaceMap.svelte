@@ -27,6 +27,8 @@
   const fallbackRoot = $derived.by<DiskTreeNode>(() => {
     if (report.folder_tree) return report.folder_tree;
     const rootPath = report.scanned_dir || "";
+    const sep = rootPath.includes("\\") ? "\\" : "/";
+    const cleanRoot = rootPath.endsWith(sep) ? rootPath.slice(0, -1) : rootPath;
     return {
       name: rootPath ? shortenPath(rootPath, 24) : "Scanned Folder",
       path: rootPath,
@@ -35,7 +37,7 @@
       kind: "dir",
       children: (report.by_folder || []).map((f) => ({
         name: f.label,
-        path: rootPath ? `${rootPath}/${f.label}` : f.label,
+        path: rootPath ? `${cleanRoot}${sep}${f.label}` : f.label,
         bytes: f.bytes,
         files: f.files,
         kind: f.label.startsWith("(") ? "other" : "dir",

@@ -189,7 +189,7 @@ If you prefer not to manage DISM terminal commands, PowerShell scripts, and manu
 I built this specifically because legacy tools like CCleaner became bloated with background telemetry daemons, persistent tray notifications, and dangerous "registry cleaners."
 
 How SWEEPR is engineered differently:
-1. **Lightweight & Native Rust (<7 MB binary):** Written in 100% native Rust using Tauri v2. It uses under 40 MB of RAM during scans and executes in under 60 seconds across all 377 rules.
+1. **Lightweight & Native Rust (<7 MB binary):** Written in 100% native Rust using Tauri v2. It uses under 40 MB of RAM during scans and executes in under 60 seconds across all 71 rules (455 patterns).
 2. **0 MB Background Footprint:** Zero background services, zero startup daemons, zero telemetry tracking. When closed, it is completely out of memory.
 3. **7-Day Undo Quarantine:** Any cleaned cache is moved into a local quarantine folder for 7 days so you can roll back any deletion with a single click.
 4. **No Registry Cleaning:** It strictly targets explainable cache paths and never touches system registry hives.

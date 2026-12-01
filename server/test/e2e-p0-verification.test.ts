@@ -1415,26 +1415,38 @@ async function mountHtmlInVm(
 // ============================================================================
 
 describe("Tier 1 — p0-1: Platform Availability & Store Links", () => {
-  test("T1-P0-1.1: /pricing has zero SWEEPR Linux or .AppImage claims", async () => {
+  test("T1-P0-1.1: /pricing and /download?platform=linux reflect M4 Linux package parity without entity fluff", async () => {
     const { app, close } = setup();
     try {
       const res = await app.request("/pricing");
       assert.equal(res.status, 200);
       const html = await res.text();
-      assertNoSweeprLinuxClaim(html, "/pricing");
+      assertNoEntityFluff(html, "/pricing");
+
+      const linuxRes = await app.request("/download?platform=linux");
+      assert.equal(linuxRes.status, 200);
+      const linuxHtml = await linuxRes.text();
+      assert.match(linuxHtml, /\.deb\b/i, "/download?platform=linux must offer .deb");
+      assert.match(linuxHtml, /\.rpm\b/i, "/download?platform=linux must offer .rpm");
+      assert.match(linuxHtml, /\.AppImage\b/i, "/download?platform=linux must offer .AppImage");
     } finally {
       close();
     }
   });
 
-  test("T1-P0-1.2: All 20 active /vs/* and /alternatives/* pages have zero SWEEPR Linux/.AppImage claims", async () => {
+  test("T1-P0-1.2: All 20 active /vs/* and /alternatives/* pages return 200 with zero entity fluff and honest distro repo claims", async () => {
     const { app, close } = setup();
     try {
       for (const route of ACTIVE_SWITCHER_ROUTES) {
         const res = await app.request(route);
         assert.equal(res.status, 200, `Expected 200 for active route ${route}`);
         const html = await res.text();
-        assertNoSweeprLinuxClaim(html, route);
+        assertNoEntityFluff(html, route);
+        assert.equal(
+          /\bsweepr\b[^.\n]{0,60}\b(?:hosted\s+ppa|official\s+apt\s+repo)\b/i.test(stripTags(html)),
+          false,
+          `Unverified hosted PPA/APT repo claim found on ${route}`
+        );
       }
     } finally {
       close();
@@ -2152,19 +2164,26 @@ describe("Tier 1 — p0-6: Crawler/Bot Guard & Geo-Currency Sync", () => {
     }
   });
 
-  test("T1-P0-6.5: Real Linux UA on / does not get routed to dead-end /download?platform=linux", async () => {
+  test("T1-P0-6.5: Real Linux UA on / routes to /download?platform=linux with .deb/.rpm/.AppImage packages", async () => {
     const { app, close } = setup();
     try {
       const vmPage = await mountHtmlInVm(app, "/", {
         userAgent: LINUX_DESKTOP_UA,
         platform: "Linux x86_64",
       });
+      let href = "";
       try {
-        const href = vmPage.getEl("#primaryDownloadCta").getAttribute("href") || "";
-        assert.equal(href.includes("platform=linux"), false, `Linux dead-end CTA must be removed (got ${href})`);
+        href = vmPage.getEl("#primaryDownloadCta").getAttribute("href") || "";
+        assert.equal(href, "/download?platform=linux", `Linux desktop CTA must route to /download?platform=linux (got ${href})`);
       } finally {
         vmPage.dispose();
       }
+      const dlRes = await app.request(href, { headers: { "user-agent": LINUX_DESKTOP_UA } });
+      assert.equal(dlRes.status, 200);
+      const dlHtml = await dlRes.text();
+      assert.match(dlHtml, /\.deb\b/i);
+      assert.match(dlHtml, /\.rpm\b/i);
+      assert.match(dlHtml, /\.AppImage\b/i);
     } finally {
       close();
     }
@@ -2455,20 +2474,28 @@ describe("Tier 2 — Boundary & Corner Cases Across All P0 Areas", () => {
     }
   });
 
-  test("T2-BVA-6: /download?platform=linux&stream=1 never streams .AppImage", async () => {
+  test("T2-BVA-6: /download?platform=linux&stream=1 serves HTML Linux download page and never streams executable binary", async () => {
     const { app, close } = setup();
     try {
       const res = await app.request("/download?platform=linux&stream=1", {
         headers: { "user-agent": LINUX_DESKTOP_UA },
       });
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get("content-type") || "", /text\/html/i);
       assert.notEqual(res.headers.get("content-type"), "application/x-executable");
-      assert.equal(/\.AppImage/i.test(res.headers.get("content-disposition") || ""), false);
+      const disp = res.headers.get("content-disposition") || "";
+      assert.equal(/\.(?:AppImage|exe|msi|dmg)\b/i.test(disp), false);
+      const html = await res.text();
+      assert.match(html, /\.deb\b/i);
+      assert.match(html, /\.rpm\b/i);
+      assert.match(html, /\.AppImage\b/i);
+      assert.match(html, /sha256sum/i);
     } finally {
       close();
     }
   });
 
-  test("T2-BVA-7: p0-1 boundaries — iOS /ios-app vs /download?platform=ios&stream=1, .mobileconfig 5-device vs 302, & negated Linux on /vs/bleachbit", async () => {
+  test("T2-BVA-7: p0-1 boundaries — iOS /ios-app vs /download?platform=ios&stream=1, .mobileconfig 5-device vs 302, & Linux vs Android /download boundary", async () => {
     const { app, close } = setup();
     try {
       const iosAppRes = await app.request("/ios-app", { headers: { "user-agent": IPHONE_SAFARI_UA } });
@@ -2488,8 +2515,78 @@ describe("Tier 2 — Boundary & Corner Cases Across All P0 Areas", () => {
       assert.match(mcDisk, /5-device/i);
       assert.equal(/3-device/i.test(mcDisk), false);
 
-      const bleachHtml = await (await app.request("/vs/bleachbit")).text();
-      assertNoSweeprLinuxClaim(bleachHtml, "/vs/bleachbit");
+      const bleachRes = await app.request("/vs/bleachbit");
+      assert.equal(bleachRes.status, 200);
+      assertNoEntityFluff(await bleachRes.text(), "/vs/bleachbit");
+
+      const linuxDlHtml = await (await app.request("/download", { headers: { "user-agent": LINUX_DESKTOP_UA } })).text();
+      assert.match(linuxDlHtml, /\.deb\b/i);
+      assert.match(linuxDlHtml, /\.rpm\b/i);
+      assert.match(linuxDlHtml, /\.AppImage\b/i);
+
+      const androidDlHtml = await (await app.request("/download", { headers: { "user-agent": ANDROID_PIXEL_UA } })).text();
+      assert.equal(/\.AppImage|\.deb|\.rpm/i.test(androidDlHtml), false, "Android UA must not route to Linux packages");
+    } finally {
+      close();
+    }
+  });
+
+  test("T2-BVA-7b: /download ChromeOS picker, invalid ?platform=bogus isolation, and pickerPage Client Hints", async () => {
+    const { app, close } = setup();
+    const CROS_UA =
+      "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    try {
+      // 1. ChromeOS UA on GET /download & GET /download?stream=1 returns 200 text/html picker (never SWEEPRCleaner.exe)
+      for (const path of ["/download", "/download?stream=1"]) {
+        const res = await app.request(path, {
+          headers: { "user-agent": CROS_UA, accept: path === "/download" ? "text/html" : "*/*" },
+        });
+        assert.equal(res.status, 200, `${path} with CrOS UA must return 200`);
+        assert.match(res.headers.get("content-type") || "", /text\/html/i, `${path} with CrOS UA must return text/html`);
+        assert.match(res.headers.get("cache-control") || "", /private,\s*no-store/i);
+        assert.equal(res.headers.get("content-disposition"), null, `${path} with CrOS UA must not stream attachment`);
+        const html = await res.text();
+        assert.match(html, /<h1\b[^>]*>\s*Download SWEEPR Cleaner\s*<\/h1>/i);
+        assert.match(html, /Other Platforms/i);
+        assert.equal(/SWEEPRCleaner\.exe|Thank you! Launch SWEEPR Cleaner/i.test(html), false);
+      }
+
+      // 2. ?platform=bogus with Windows UA and Linux UA returns 200 text/html picker (never .exe or Linux landing page)
+      for (const [label, ua] of [
+        ["Windows UA", WINDOWS_CHROME_UA],
+        ["Linux UA", LINUX_DESKTOP_UA],
+      ] as const) {
+        for (const path of ["/download?platform=bogus", "/download?platform=bogus&stream=1"]) {
+          const res = await app.request(path, { headers: { "user-agent": ua, accept: "text/html" } });
+          assert.equal(res.status, 200, `${path} (${label}) must return 200`);
+          assert.match(res.headers.get("content-type") || "", /text\/html/i);
+          assert.match(res.headers.get("cache-control") || "", /private,\s*no-store/i);
+          assert.equal(res.headers.get("content-disposition"), null, `${path} (${label}) must not stream binary`);
+          const html = await res.text();
+          assert.match(html, /<h1\b[^>]*>\s*Download SWEEPR Cleaner\s*<\/h1>/i, `${path} (${label}) must render picker`);
+          assert.match(html, /Other Platforms/i);
+          assert.equal(/Thank you! Launch SWEEPR Cleaner/i.test(html), false, `${path} (${label}) must not render Windows thank-you`);
+          assert.equal(/<h1[^>]*>\s*SWEEPR Cleaner for Linux\s*<\/h1>/i.test(html), false, `${path} (${label}) must not render Linux landing`);
+        }
+      }
+
+      // 3. GET /download?platform=picker with Linux UA + Android Client Hints highlights Android as Recommended
+      const pickerRes = await app.request("/download?platform=picker", {
+        headers: {
+          "user-agent": LINUX_DESKTOP_UA,
+          "sec-ch-ua-mobile": "?1",
+          "sec-ch-ua-platform": '"Android"',
+        },
+      });
+      assert.equal(pickerRes.status, 200);
+      const pickerHtml = await pickerRes.text();
+      const otherPlatformsIdx = pickerHtml.indexOf("Other Platforms");
+      assert.ok(otherPlatformsIdx > 0, "Picker must contain Other Platforms divider");
+      const primarySlice = pickerHtml.slice(0, otherPlatformsIdx);
+      const secondarySlice = pickerHtml.slice(otherPlatformsIdx);
+      assert.match(primarySlice, /Get for Android on Google Play[\s\S]*Recommended/i, "Android must be highlighted as Recommended");
+      assert.equal(/Download for Linux/i.test(primarySlice), false, "Linux must not be the primary Recommended option");
+      assert.match(secondarySlice, /Download for Linux/i, "Linux must appear under Other Platforms");
     } finally {
       close();
     }
@@ -2777,8 +2874,13 @@ describe("Tier 4 — Real-World End-User & Crawler Journeys", () => {
         assert.equal(res.status, 200);
         const html = await res.text();
         assertNoEntityFluff(html, route);
-        assertNoSweeprLinuxClaim(html, route);
       }
+
+      const botDlRes = await app.request("/download", { headers: { "user-agent": GOOGLEBOT_SMARTPHONE_UA } });
+      assert.equal(botDlRes.status, 200);
+      assert.equal(botDlRes.headers.get("x-robots-tag"), "noindex, nofollow");
+      const botDlHtml = await botDlRes.text();
+      assert.match(botDlHtml, /platform=linux/i);
     } finally {
       close();
     }
@@ -2914,11 +3016,17 @@ describe("Tier 4 — Real-World End-User & Crawler Journeys", () => {
       assertNoEntityFluff(mcDisk, "SWEEPRCleaner.mobileconfig");
 
       const linuxStream = await app.request("/download?platform=linux&stream=1", { headers: { "user-agent": LINUX_DESKTOP_UA } });
+      assert.equal(linuxStream.status, 200);
+      assert.match(linuxStream.headers.get("content-type") || "", /text\/html/i);
       assert.notEqual(linuxStream.headers.get("content-type"), "application/x-executable");
+      const linuxStreamHtml = await linuxStream.text();
+      assert.match(linuxStreamHtml, /\.deb\b/i);
+      assert.match(linuxStreamHtml, /\.rpm\b/i);
+      assert.match(linuxStreamHtml, /\.AppImage\b/i);
 
       const vmLinuxHome = await mountHtmlInVm(app, "/", { userAgent: LINUX_DESKTOP_UA, platform: "Linux x86_64" });
       try {
-        assert.equal((vmLinuxHome.getEl("#primaryDownloadCta").getAttribute("href") || "").includes("platform=linux"), false);
+        assert.equal(vmLinuxHome.getEl("#primaryDownloadCta").getAttribute("href"), "/download?platform=linux");
       } finally {
         vmLinuxHome.dispose();
       }

@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
+import { getMaxDevicesForPlan, isTeamPlanId, resolveCanonicalPlanId } from "./pricing.js";
 import { escapeHtml } from "./security.js";
 
 export interface EmailDispatchResult {
@@ -12,6 +13,18 @@ export interface EmailDispatchResult {
 }
 
 let lastDispatch: EmailDispatchResult | null = null;
+type CapturedTestEmail = {
+  to: string;
+  subject: string;
+  textBody: string;
+  htmlBody?: string;
+  replyTo?: string;
+};
+let emailTestHook: ((mail: CapturedTestEmail) => void) | null = null;
+
+export function setEmailTestHook(hook: ((mail: CapturedTestEmail) => void) | null): void {
+  emailTestHook = hook;
+}
 
 function shouldSkipLiveEmail(email: string): boolean {
   if (
@@ -77,6 +90,13 @@ export async function dispatchEmail(opts: {
   }
 
   if (shouldSkipLiveEmail(recipient)) {
+    emailTestHook?.({
+      to: recipient,
+      subject: opts.subject,
+      textBody: opts.textBody,
+      htmlBody: opts.htmlBody,
+      replyTo: opts.replyTo,
+    });
     lastDispatch = {
       ok: true,
       provider: "test-mock",
@@ -207,6 +227,34 @@ export async function dispatchEmail(opts: {
   return { ok: false, provider: "none", error: "No email provider configured", to: recipient, timestamp: new Date().toISOString() };
 }
 
+function describePlanScope(plan: string | null | undefined): {
+  isLifetime: boolean;
+  isTeam: boolean;
+  limitCount: number;
+  unitLabel: string;
+  compoundLabel: string;
+  licenseNoun: string;
+} {
+  const norm = String(plan ?? "").trim().toLowerCase();
+  const isLifetime = resolveCanonicalPlanId(norm) === "lifetime";
+  const isTeam = isTeamPlanId(norm);
+  const limitCount = getMaxDevicesForPlan(norm, 5);
+  const unitNoun = isTeam ? (limitCount === 1 ? "seat" : "seats") : limitCount === 1 ? "device" : "devices";
+  const compoundUnit = isTeam ? "seat" : "device";
+  return {
+    isLifetime,
+    isTeam,
+    limitCount,
+    unitLabel: `${limitCount} ${unitNoun}`,
+    compoundLabel: `${limitCount}-${compoundUnit}`,
+    licenseNoun: isLifetime
+      ? "one-time license"
+      : isTeam
+      ? "enterprise subscription"
+      : "subscription",
+  };
+}
+
 export async function sendSubscriptionEmail(
   to: string,
   type: "activated" | "canceled" | "otp",
@@ -219,10 +267,13 @@ export async function sendSubscriptionEmail(
   const isOtp = type === "otp";
   const isActivated = type === "activated";
   const isProduction = process.env.NODE_ENV === "production";
+  const planScope = describePlanScope(planOrCode);
   const subject = isOtp
     ? `Your SWEEPR Cleaner Login Code`
     : isActivated
-    ? `Welcome to SWEEPR Cleaner ${planOrCode.toUpperCase()} — Your Subscription Key`
+    ? planScope.isLifetime
+      ? `Welcome to SWEEPR Cleaner LIFETIME — Your License Key`
+      : `Welcome to SWEEPR Cleaner ${planOrCode.toUpperCase()} — Your Subscription Key`
     : `SWEEPR Cleaner Subscription Canceled`;
 
   const receiptTextBlock =
@@ -230,12 +281,19 @@ export async function sendSubscriptionEmail(
       ? `\nPayment Receipt: ${receiptInfo.amountFormatted} (Paid)${receiptInfo.invoiceUrl ? `\nInvoice URL: ${receiptInfo.invoiceUrl}` : ""}\n`
       : "";
 
+  const activatedTextIntro = planScope.isLifetime
+    ? `Your SWEEPR Cleaner ${planOrCode.toUpperCase()} one-time v1.x license is now active for up to ${planScope.unitLabel}! You can start using the app immediately.`
+    : `Your SWEEPR Cleaner ${planOrCode.toUpperCase()} ${planScope.licenseNoun} is now active for up to ${planScope.unitLabel}! You can start using the app immediately.`;
+
+  const keyLabelText = planScope.isLifetime ? "License Activation Key" : "Subscription Activation Key";
+  const keyNounText = planScope.isLifetime ? "License Key" : "Subscription Key";
+
   const body = isOtp
     ? `Hi,\n\nHere is your one-time login code for SWEEPR Cleaner: ${planOrCode}\n\nThis code will expire in 15 minutes.\n\nBest,\nBenjamin Cook (SWEEPR Cleaner)`
     : isActivated
     ? activationCode
-      ? `Hi ${name || "Customer"},\n\nYour SWEEPR Cleaner ${planOrCode.toUpperCase()} subscription is now active! You can start using the app immediately.${receiptTextBlock}\nYour Subscription Activation Key: ${activationCode}\nRegistered Email: ${recipient}\n\nHow to activate SWEEPR Cleaner Pro:\n1. Download SWEEPR Cleaner: https://sweeprcleaner.com/download\n2. Launch the app and open the "Account & Settings" tab (or visit https://sweeprcleaner.com/login?email=${encodeURIComponent(recipient)}&step=otp).\n3. Enter your email (${recipient}) and your Subscription Key (${activationCode}) to unlock all Pro features.\n\nThank you for choosing SWEEPR Cleaner.`
-      : `Hi ${name || "Customer"},\n\nYour SWEEPR Cleaner ${planOrCode.toUpperCase()} subscription is now active! You can start using the app immediately.${receiptTextBlock}\nThank you for choosing SWEEPR Cleaner.`
+      ? `Hi ${name || "Customer"},\n\n${activatedTextIntro}${receiptTextBlock}\nYour ${keyLabelText}: ${activationCode}\nRegistered Email: ${recipient}\n\nHow to activate SWEEPR Cleaner Pro:\n1. Download SWEEPR Cleaner: https://sweeprcleaner.com/download\n2. Launch the app and open the "Account & Settings" tab (or visit https://sweeprcleaner.com/login?email=${encodeURIComponent(recipient)}&step=otp).\n3. Enter your email (${recipient}) and your ${keyNounText} (${activationCode}) to unlock all Pro features.\n\nThank you for choosing SWEEPR Cleaner.`
+      : `Hi ${name || "Customer"},\n\n${activatedTextIntro}${receiptTextBlock}\nThank you for choosing SWEEPR Cleaner.`
     : `Hi ${name || "Customer"},\n\nYour SWEEPR Cleaner subscription has been canceled. We're sorry to see you go. You will have access until the end of your billing period.\n\nBest regards,\nBenjamin Cook (SWEEPR Cleaner)`;
 
   if (isProduction) {
@@ -295,7 +353,7 @@ export async function sendSubscriptionEmail(
   <div style="text-align: center; margin-bottom: 24px;">
     <div style="display: inline-block; width: 44px; height: 44px; line-height: 44px; background: #10b981; color: #ffffff; font-weight: 800; font-size: 22px; border-radius: 12px;">S</div>
     <h2 style="font-size: 22px; font-weight: 800; margin: 16px 0 6px 0; color: #0f172a;">Welcome to SWEEPR Cleaner ${safePlanUpper}!</h2>
-    <p style="color: #475569; font-size: 14px; margin: 0;">Hi ${safeName}, your subscription is now active and ready to clean up to 5 devices.</p>
+    <p style="color: #475569; font-size: 14px; margin: 0;">Hi ${safeName}, your ${escapeHtml(planScope.isLifetime ? "one-time v1.x license" : planScope.licenseNoun)} is now active and ready to clean up to ${escapeHtml(planScope.unitLabel)}.</p>
   </div>
   ${
     safeReceiptAmount
@@ -310,7 +368,7 @@ export async function sendSubscriptionEmail(
     safeActivationCode
       ? `
   <div style="background: #f0fdf4; border: 2px dashed #10b981; border-radius: 12px; padding: 20px; text-align: center; margin: 24px 0;">
-    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #047857; margin-bottom: 8px;">Your Subscription Activation Key</div>
+    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #047857; margin-bottom: 8px;">Your ${escapeHtml(keyLabelText)}</div>
     <span style="font-family: monospace; font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #059669;">${safeActivationCode}</span>
     <div style="font-size: 12px; color: #475569; margin-top: 8px;">Registered Email: <strong>${safeRecipient}</strong></div>
   </div>`
@@ -321,7 +379,7 @@ export async function sendSubscriptionEmail(
     <ol style="margin: 0; padding-left: 18px; color: #475569; font-size: 13px; line-height: 1.7;">
       <li>Download and install <strong>SWEEPR Cleaner</strong> using the button below.</li>
       <li>Open the <strong>Account &amp; Settings</strong> tab inside the app.</li>
-      <li>Enter your email (<strong>${safeRecipient}</strong>) and your <strong>SWEEPR-PRO-... Subscription Key</strong>${safeActivationCode ? ` (<strong>${safeActivationCode}</strong>)` : ""} to unlock all Pro features immediately.</li>
+      <li>Enter your email (<strong>${safeRecipient}</strong>) and your <strong>SWEEPR-PRO-... ${escapeHtml(keyNounText)}</strong>${safeActivationCode ? ` (<strong>${safeActivationCode}</strong>)` : ""} to unlock all Pro features immediately.</li>
     </ol>
   </div>
   <div style="text-align: center; margin: 24px 0 16px 0;">
@@ -354,6 +412,7 @@ export async function sendRenewalReminderEmail(opts: {
 }): Promise<EmailDispatchResult> {
   const recipient = String(opts.to || "").trim().toLowerCase();
   const safeName = escapeHtml(opts.name || "Customer");
+  const planScope = describePlanScope(opts.plan);
   const planLabel = String(opts.plan || "Pro").toUpperCase();
   const safePlan = escapeHtml(planLabel);
   const renewalDateStr = opts.trialEndTs
@@ -370,7 +429,7 @@ export async function sendRenewalReminderEmail(opts: {
     ``,
     `Your SWEEPR Cleaner ${planLabel} trial period is ending soon, and your subscription is scheduled to renew on ${renewalDateStr}${amountText ? ` (${amountText})` : ""}.`,
     ``,
-    `You don't need to do anything to keep your 5-device protection and 7-Day Quarantine Rollback active.`,
+    `You don't need to do anything to keep your ${planScope.compoundLabel} protection and 7-Day Quarantine Rollback active.`,
     `To review your billing settings or cancel anytime in 1 click, visit your Customer Portal: https://sweeprcleaner.com/dashboard`,
     ``,
     `Best regards,`,
@@ -384,7 +443,7 @@ export async function sendRenewalReminderEmail(opts: {
     Hi ${safeName}, your SWEEPR Cleaner ${safePlan} trial period is ending soon. Your subscription is scheduled to renew on <strong>${escapeHtml(renewalDateStr)}</strong>${amountText ? ` for <strong>${escapeHtml(amountText)}</strong>` : ""}.
   </p>
   <p style="font-size: 13px; color: #475569; line-height: 1.6;">
-    No action is needed to keep your 5-device license and 7-Day Quarantine Rollback active. You can manage or cancel your subscription in 1 click at any time:
+    No action is needed to keep your ${escapeHtml(planScope.compoundLabel)} license and 7-Day Quarantine Rollback active. You can manage or cancel your subscription in 1 click at any time:
   </p>
   <div style="margin: 22px 0;">
     <a href="https://sweeprcleaner.com/dashboard" style="display: inline-block; background: #0d6847; color: #ffffff; font-weight: 700; font-size: 13px; text-decoration: none; padding: 11px 22px; border-radius: 10px;">Manage Subscription &rarr;</a>

@@ -56,7 +56,7 @@ const CRITICAL_SYSTEM_PATTERNS: Array<{
       "Contains EFI boot loaders, servicing manifests, and hardware INF drivers required to boot and update Windows.",
   },
   {
-    pattern: /(?:^|[\\/])program files[\\/]windowsapps(?:$|[\\/])/i,
+    pattern: /(?:^|[\\/])program files(?: \(x86\))?[\\/]windowsapps(?:$|[\\/])/i,
     name: "Microsoft Store WindowsApps Package Root",
     canonical_path: "C:\\Program Files\\WindowsApps",
     explanation:
@@ -77,7 +77,186 @@ const CSV_SAFE_SLASH_META_RE =
   /^(?:(?:\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}\/\d{1,2}\/\d{1,2})(?:[T\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:\s*[AP]M|\s*(?:Z|[+-]\d{2}:?\d{2}))?)?|n\/a|read\/write|r\/w)$/i;
 
 const CSV_META_CELL_RE =
-  /^(?:["'][^"']*["']|(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:\s*(?:[kmgt]i?b|bytes?|b|%|files?|folders?|items?|dirs?))?|\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?|(?:\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}\/\d{1,2}\/\d{1,2})(?:[T\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:\s*[AP]M|\s*(?:Z|[+-]\d{2}:?\d{2}))?)?|n\/a|read\/write|r\/w)$/i;
+  /^(?:(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?:\s*(?:[kmgt]i?b|bytes?|b|%|files?|folders?|items?|dirs?))?|\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?)?|(?:\d{1,2}\/\d{1,2}\/\d{2,4}|\d{4}\/\d{1,2}\/\d{1,2})(?:[T\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:\s*[AP]M|\s*(?:Z|[+-]\d{2}:?\d{2}))?)?|n\/a|read\/write|r\/w)$/i;
+
+const UNQUOTED_META_CELL_RE = CSV_META_CELL_RE;
+
+function isMetaCell(cell: string): boolean {
+  const unquoted = cell.replace(/^["']+|["']+$/g, "").trim();
+  return unquoted.length > 0 && UNQUOTED_META_CELL_RE.test(unquoted);
+}
+
+const INVISIBLE_UNICODE_FORMAT_RE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
+
+function normalizeUnicodePathChars(s: string): string {
+  return s
+    .replace(INVISIBLE_UNICODE_FORMAT_RE, "")
+    .replace(/[\uFF0E\u2024\uFE52]/g, ".")
+    .replace(/[\uFF0F\u2215]/g, "/")
+    .replace(/\uFF3C/g, "\\")
+    .replace(/\uFF1A/g, ":");
+}
+
+const EMBEDDED_ROOT_PREFIX_RE =
+  /(?:(?<=[\s"'])(?=(?:[a-z]:(?=[\\/]|["']|$)|\\\\|\/+|%[a-z0-9_()]+%(?:low)?(?=[\\/:]|["']|$)|(?:~|\$home)(?=[\\/]|["']|$)))|(?<=:)(?=[a-z]:[\\/])|(?<=\\)(?=\/+(?:etc|usr|bin|sbin|var|lib|lib64|dev|proc|sys|root|boot|opt|tmp|home|users|system|library|applications|volumes|private)(?:[\\/]|$))|(?<!^)(?=%(?:systemroot|windir|systemdrive|userprofile|home|onedrive(?:commercial|consumer)?|programfiles(?:\(x86\))?|programw6432|programdata|appdata|localappdata|localappdatalow|documents)%(?:low)?(?=[\\/:]|$)))/i;
+
+function splitEmbeddedPathTokens(raw: string): string[] {
+  const decoded = decodeTraversalEscapes(raw);
+  const byShellOrNbsp = decoded
+    .split(/[|&\r\u00A0]+|["']\s+["']/)
+    .map((t) => t.replace(/^["']+|["']+$/g, "").trim())
+    .filter(Boolean);
+  const out: string[] = [];
+  for (const seg of byShellOrNbsp) {
+    const parts = seg
+      .split(EMBEDDED_ROOT_PREFIX_RE)
+      .map((t) => t.replace(/^["']+|["']+$/g, "").trim())
+      .filter(Boolean);
+    out.push(...parts);
+  }
+  return out;
+}
+
+function expandCellSubTokens(cell: string): string[] {
+  const unquoted = cell.replace(/^["']+|["']+$/g, "").trim();
+  if (!unquoted) return [];
+  if (UNQUOTED_META_CELL_RE.test(unquoted)) return [unquoted];
+  const sub = unquoted
+    .split(/[,;\t]+/)
+    .map((t) => t.replace(/^["']+|["']+$/g, "").trim())
+    .filter(Boolean)
+    .flatMap(splitEmbeddedPathTokens);
+  return sub.length > 0 ? sub : [unquoted];
+}
+
+function hasNulEscapeOrByte(raw: string): boolean {
+  if (!raw) return false;
+  if (raw.includes("\0") || /%00/i.test(raw)) return true;
+  const decoded = decodeTraversalEscapes(raw);
+  return decoded.includes("\0") || /%00/i.test(decoded);
+}
+
+function hasRootedOrProtectedCell(cell: string): boolean {
+  const unquoted = cell.replace(/^["']+|["']+$/g, "").trim();
+  if (!unquoted) return false;
+  const decoded = decodeTraversalEscapes(unquoted).trim();
+  return (
+    /^(?:[a-z]:(?:[\\/]|$)|\\\\|\/|~(?:[\\/]|$)|\$home(?:[\\/]|$)|%[a-z0-9_()]+%(?:low)?(?:[\\/]|$))/i.test(
+      decoded
+    ) ||
+    hasTraversalSegmentOrEscape(unquoted) ||
+    /^windows(?:[\\/]|$)/i.test(decoded) ||
+    /(?:^|[\\/])(?:documents|my documents|desktop|pictures|my pictures|videos|my videos|music|my music|audio|downloads|docume~\d+|mydocu~\d+|deskto~\d+|pictur~\d+|mypict~\d+|videos~\d+|myvide~\d+|music~\d+|mymusi~\d+|audio~\d+|downlo~\d+|onedri~\d+|appdat~\d+|progra~\d+|window~\d+|system~\d+|(?:windows|window~\d+)[\\/](?:system32|syswow64|system~\d+|boot|fonts|inf|servicing)|(?:program files|progra~\d+)[\\/]windowsapps|system32|syswow64|programdata|program files|program files \(x86\)|appdata|onedrive|users)(?:[\\/]|$)/i.test(
+      decoded
+    )
+  );
+}
+
+function extractExtraPathCells(cells: string[]): string[] {
+  return cells
+    .map((c) => c.replace(/^["']+|["']+$/g, "").trim())
+    .filter((c) => c.length > 0 && !UNQUOTED_META_CELL_RE.test(c));
+}
+
+function hasExplicitRootOrTraversalOrNul(cell: string): boolean {
+  const unquoted = cell.replace(/^["']+|["']+$/g, "").trim();
+  if (!unquoted) return false;
+  if (hasNulEscapeOrByte(unquoted)) return true;
+  const decoded = decodeTraversalEscapes(unquoted).trim();
+  return (
+    /^(?:[a-z]:(?:[\\/]|$)|\\\\|\/|~(?:[\\/]|$)|\$home(?:[\\/]|$)|%[a-z0-9_()]+%(?:low)?(?:[\\/]|$))/i.test(
+      decoded
+    ) || hasTraversalSegmentOrEscape(unquoted)
+  );
+}
+
+const SINGLE_COMMA_USER_FOLDER_RE =
+  /^(?:[a-z]:|\\\\[^\\]+\\[^\\]+)\\(?:users\\[^\\]+\\(?:(?:onedrive(?: - [^\\]+)?|onedri~\d+)\\)?|(?:onedrive(?: - [^\\]+)?|onedri~\d+)\\)(?:downloads|documents|my documents|desktop|pictures|my pictures|videos|my videos|music|my music|audio|docume~\d+|mydocu~\d+|deskto~\d+|pictur~\d+|mypict~\d+|videos~\d+|myvide~\d+|music~\d+|mymusi~\d+|audio~\d+|downlo~\d+)(?:\\|$)/i;
+
+const SINGLE_USER_COMMA_PREFIX_RE = /^(?:[a-z]:|\\\\[^\\]+\\[^\\]+)\\users\\[^\\]+$/i;
+
+const PROTECTED_RELATIVE_TARGET_RE =
+  /(?:^|[\\/])(?:(?:windows|window~\d+)[\\/](?:system32|syswow64|system~\d+|boot|fonts|inf|servicing)|(?:program files|progra~\d+)[\\/]windowsapps|system32|syswow64|system~\d+|documents|my documents|desktop|pictures|my pictures|videos|my videos|music|my music|audio|downloads|docume~\d+|mydocu~\d+|deskto~\d+|pictur~\d+|mypict~\d+|videos~\d+|myvide~\d+|music~\d+|mymusi~\d+|audio~\d+|downlo~\d+|\.ssh|\.gnupg|\.aws|\.kube)(?:[\\/]|$)/i;
+
+const PROTECTED_RELATIVE_HEAD_RE =
+  /^(?:windows|window~\d+|system32|syswow64|system~\d+|programdata|program files|program files \(x86\)|users|appdata|onedrive|onedri~\d+|appdat~\d+|progra~\d+|documents|my documents|desktop|pictures|my pictures|videos|my videos|music|my music|audio|downloads|docume~\d+|mydocu~\d+|deskto~\d+|pictur~\d+|mypict~\d+|videos~\d+|myvide~\d+|music~\d+|mymusi~\d+|audio~\d+|downlo~\d+|\.ssh|\.gnupg|\.aws|\.kube)(?:[\\/]|$)/i;
+
+function unwrapMatchingOuterQuotes(raw: string): string {
+  let s = raw.trim();
+  while (s.length >= 2) {
+    const q = s[0];
+    if ((q !== '"' && q !== "'") || s[s.length - 1] !== q) break;
+    let closesAtEnd = false;
+    for (let i = 1; i < s.length; i++) {
+      if (s[i] === q) {
+        if (s[i + 1] === q) {
+          i++;
+          continue;
+        }
+        closesAtEnd = i === s.length - 1;
+        break;
+      }
+    }
+    if (!closesAtEnd) break;
+    s = s.slice(1, -1).replaceAll(q + q, q).trim();
+  }
+  return s;
+}
+
+function splitMultiPathFallback(candidate: string): { primary: string; extras: string[] } {
+  const unwrapped = unwrapMatchingOuterQuotes(candidate);
+  if (unwrapped !== candidate && unwrapped.length > 0) {
+    return splitMultiPathFallback(unwrapped);
+  }
+  for (const sep of ["\t", ";", ","] as const) {
+    const parts = splitDelimitedCells(candidate, sep).filter(Boolean);
+    if (parts.length < 2) continue;
+    const restParts = parts.slice(1);
+    const expandedRest = restParts.flatMap(expandCellSubTokens);
+    const hasSplitTrigger =
+      expandedRest.some(hasRootedOrProtectedCell) ||
+      hasPathContinuationOrTraversal(expandedRest, restParts.join(sep)) ||
+      expandedRest.some(hasNulEscapeOrByte) ||
+      expandedRest.some((c) => !isMetaCell(c));
+    if (hasSplitTrigger) {
+      const primaryClean = parts[0].replace(/^["']+|["']+$/g, "").trim();
+      const restClean = parts[1].replace(/^["']+|["']+$/g, "").trim();
+      const normPrimary = normalizeSlashesAndVerbatim(primaryClean);
+      const normCandidate = normalizeSlashesAndVerbatim(candidate);
+      const isSingleRootedCommaPath =
+        /^(?:[a-z]:[\\/]|%[a-z0-9_()]+%[\\/]|\\\\[^\\]+[\\/])/i.test(normPrimary) &&
+        !PROTECTED_RELATIVE_HEAD_RE.test(restClean.replace(/\//g, "\\")) &&
+        !expandedRest.some((c) => PROTECTED_RELATIVE_TARGET_RE.test(decodeTraversalEscapes(c).trim()));
+      const isSingleUserCommaException =
+        sep === "," &&
+        parts.length === 2 &&
+        !expandedRest.some(hasExplicitRootOrTraversalOrNul) &&
+        !PROTECTED_RELATIVE_HEAD_RE.test(restClean.replace(/\//g, "\\")) &&
+        (SINGLE_USER_COMMA_PREFIX_RE.test(normPrimary) ||
+          SINGLE_COMMA_USER_FOLDER_RE.test(normCandidate) ||
+          isSingleRootedCommaPath);
+      if (isSingleUserCommaException) {
+        continue;
+      }
+      const sub =
+        primaryClean.length > 0 && primaryClean.length < candidate.length
+          ? splitMultiPathFallback(primaryClean)
+          : { primary: primaryClean, extras: [] };
+      return {
+        primary: sub.primary,
+        extras: [...sub.extras, ...extractExtraPathCells(expandedRest)],
+      };
+    }
+  }
+  const embedded = splitEmbeddedPathTokens(candidate);
+  if (embedded.length >= 2) {
+    return {
+      primary: embedded[0],
+      extras: embedded.slice(1),
+    };
+  }
+  return { primary: candidate, extras: [] };
+}
 
 function splitDelimitedCells(text: string, sep: "," | ";" | "\t"): string[] {
   const cells: string[] = [];
@@ -95,7 +274,7 @@ function splitDelimitedCells(text: string, sep: "," | ";" | "\t"): string[] {
         }
       }
       cur += ch;
-    } else if (ch === '"' || ch === "'") {
+    } else if ((ch === '"' || ch === "'") && cur.trim() === "") {
       quote = ch;
       cur += ch;
     } else if (ch === sep) {
@@ -104,6 +283,9 @@ function splitDelimitedCells(text: string, sep: "," | ";" | "\t"): string[] {
     } else {
       cur += ch;
     }
+  }
+  if (quote !== null) {
+    return text.split(sep).map((c) => c.trim());
   }
   cells.push(cur.trim());
   return cells;
@@ -117,7 +299,7 @@ function hasPathContinuationOrTraversal(cells: string[], rest: string): boolean 
   return cells.some((c) => {
     const unquoted = c.replace(/^["']+|["']+$/g, "").trim();
     const decoded = decodeTraversalEscapes(unquoted);
-    if (decoded === ".." || /(?:^|[\\/])\.\.(?:$|[\\/])/.test(decoded)) {
+    if (hasTraversalSegmentOrEscape(unquoted)) {
       return true;
     }
     return (
@@ -127,29 +309,99 @@ function hasPathContinuationOrTraversal(cells: string[], rest: string): boolean 
   });
 }
 
-function parseCsvPathAndMeta(raw: string): { cleanedPath: string; metaCells: string[] } {
-  const s = raw.trim();
-  if (!s) return { cleanedPath: "", metaCells: [] };
+function inspectDelimitedRest(
+  cells: string[],
+  rest: string
+): { hasExtra: boolean; expandedCells: string[] } {
+  const expandedCells = cells.flatMap(expandCellSubTokens);
+  const hasExtra =
+    hasPathContinuationOrTraversal(expandedCells, rest) ||
+    expandedCells.some(hasRootedOrProtectedCell) ||
+    expandedCells.some(hasNulEscapeOrByte) ||
+    hasNulEscapeOrByte(rest) ||
+    expandedCells.some((c) => !isMetaCell(c));
+  return { hasExtra, expandedCells };
+}
 
-  // 1. Leading quoted CSV/TSV cell (handles `"C:\Path",...`, `'C:\Path',...`, `""C:\Path"",...`)
-  const quotedCsv =
-    s.match(/^"+([^"]+)"+\s*([,;\t])(.*)$/) ??
-    s.match(/^'+([^']+)'+\s*([,;\t])(.*)$/);
+function finalizeDelimitedColumns(
+  col1Candidate: string,
+  cells: string[],
+  rest: string
+): { cleanedPath: string; metaCells: string[]; extraPathCells: string[] } {
+  const { hasExtra, expandedCells } = inspectDelimitedRest(cells, rest);
+  const multi = splitMultiPathFallback(col1Candidate);
+  const extraPathCells = [
+    ...multi.extras,
+    ...(hasExtra ? extractExtraPathCells(expandedCells) : []),
+  ];
+  return {
+    cleanedPath: multi.primary,
+    metaCells: hasExtra || multi.extras.length > 0 ? [] : cells,
+    extraPathCells,
+  };
+}
+
+function parseLeadingQuotedCsv(
+  s: string
+): { cleanedPath: string; metaCells: string[]; extraPathCells: string[] } | null {
+  const q = s[0];
+  if (q !== '"' && q !== "'") return null;
+
+  if (s[1] === q) {
+    const doubled =
+      q === '"'
+        ? s.match(/^"+([^"]+)"+\s*([,;\t])(.*)$/)
+        : s.match(/^'+([^']+)'+\s*([,;\t])(.*)$/);
+    if (!doubled) return null;
+    const sep = doubled[2] as "," | ";" | "\t";
+    const rest = doubled[3];
+    const cells = splitDelimitedCells(rest, sep).filter(Boolean);
+    return finalizeDelimitedColumns(doubled[1].trim(), cells, rest);
+  }
+
+  let inner = "";
+  for (let i = 1; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === q) {
+      if (s[i + 1] === q) {
+        inner += q;
+        i++;
+        continue;
+      }
+      const after = s.slice(i + 1);
+      const delimMatch = after.match(/^\s*([,;\t])(.*)$/);
+      if (!delimMatch) return null;
+      const sep = delimMatch[1] as "," | ";" | "\t";
+      const rest = delimMatch[2];
+      const cells = splitDelimitedCells(rest, sep).filter(Boolean);
+      return finalizeDelimitedColumns(inner.trim(), cells, rest);
+    }
+    inner += ch;
+  }
+  return null;
+}
+
+function parseCsvPathAndMeta(raw: string): {
+  cleanedPath: string;
+  metaCells: string[];
+  extraPathCells: string[];
+} {
+  const s = raw.trim();
+  if (!s) return { cleanedPath: "", metaCells: [], extraPathCells: [] };
+
+  // 1. Leading quoted CSV/TSV cell (handles `"C:\Path",...`, `'C:\Path',...`, `""C:\Path"",...`, and RFC 4180 `""` escapes)
+  const quotedCsv = parseLeadingQuotedCsv(s);
   if (quotedCsv) {
-    const sep = quotedCsv[2] as "," | ";" | "\t";
-    return {
-      cleanedPath: quotedCsv[1].trim(),
-      metaCells: splitDelimitedCells(quotedCsv[3], sep).filter(Boolean),
-    };
+    return quotedCsv;
   }
 
   // 2. Unquoted tab-delimited (tabs are never valid path chars)
   const tabIdx = s.indexOf("\t");
   if (tabIdx > 0) {
-    return {
-      cleanedPath: s.slice(0, tabIdx).replace(/^["']+|["']+$/g, "").trim(),
-      metaCells: splitDelimitedCells(s.slice(tabIdx + 1), "\t").filter(Boolean),
-    };
+    const rest = s.slice(tabIdx + 1);
+    const cells = splitDelimitedCells(rest, "\t").filter(Boolean);
+    const col1Candidate = s.slice(0, tabIdx).replace(/^["']+|["']+$/g, "").trim();
+    return finalizeDelimitedColumns(col1Candidate, cells, rest);
   }
 
   // 3 & 4. Unquoted semicolon- or comma-delimited: scan left-to-right for earliest delimiter
@@ -161,23 +413,38 @@ function parseCsvPathAndMeta(raw: string): { cleanedPath: string; metaCells: str
       const rest = s.slice(i + 1);
       const cells = splitDelimitedCells(rest, sep).filter(Boolean);
       if (cells.length === 0) continue;
-      if (hasPathContinuationOrTraversal(cells, rest)) continue;
+      const expandedCells = cells.flatMap(expandCellSubTokens);
+      if (
+        hasPathContinuationOrTraversal(expandedCells, rest) ||
+        expandedCells.some(hasRootedOrProtectedCell) ||
+        expandedCells.some(hasNulEscapeOrByte) ||
+        hasNulEscapeOrByte(rest)
+      ) {
+        continue;
+      }
       const prefix = s.slice(0, i).trim();
       const looksLikePath = /^(?:[a-z]:[\\/]|\\\\|\/|~|%[^%]+%)/i.test(prefix);
       const allowMultiColFallback =
         looksLikePath && cells.length >= 2 && (sep === "," || !rest.includes(","));
-      if (cells.some((c) => CSV_META_CELL_RE.test(c)) || allowMultiColFallback) {
+      if (cells.some(isMetaCell) || allowMultiColFallback) {
+        const candidate = prefix.replace(/^["']+|["']+$/g, "").trim();
+        const multi = splitMultiPathFallback(candidate);
+        const nonMeta = extractExtraPathCells(expandedCells);
         return {
-          cleanedPath: prefix.replace(/^["']+|["']+$/g, "").trim(),
-          metaCells: cells,
+          cleanedPath: multi.primary,
+          metaCells: nonMeta.length > 0 ? [] : cells,
+          extraPathCells: [...multi.extras, ...nonMeta],
         };
       }
     }
   }
 
+  const unsplit = s.replace(/^["']+|["']+$/g, "").trim();
+  const multi = splitMultiPathFallback(unsplit);
   return {
-    cleanedPath: s.replace(/^["']+|["']+$/g, "").trim(),
+    cleanedPath: multi.primary,
     metaCells: [],
+    extraPathCells: multi.extras,
   };
 }
 
@@ -185,16 +452,96 @@ function stripCsvAndQuotes(raw: string): string {
   return parseCsvPathAndMeta(raw).cleanedPath;
 }
 
+const ENCODED_CONTROL_OR_DELIM_RE = /%(?:25)*(?:[01][0-9a-f]|7f|2c|3b)/i;
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const NON_TAB_CONTROL_CHAR_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
+
+function hasControlOrEncodedDelimiter(raw: string, allowLiteralTab = false): boolean {
+  if (!raw) return false;
+  if (ENCODED_CONTROL_OR_DELIM_RE.test(raw)) return true;
+  const rawCtrl = allowLiteralTab ? NON_TAB_CONTROL_CHAR_RE : CONTROL_CHAR_RE;
+  if (rawCtrl.test(raw)) return true;
+  const decoded = decodeTraversalEscapes(raw);
+  if (allowLiteralTab) {
+    if (NON_TAB_CONTROL_CHAR_RE.test(decoded)) return true;
+  } else if (CONTROL_CHAR_RE.test(decoded)) {
+    return true;
+  }
+  return false;
+}
+
+const RESIDUAL_TRAVERSAL_ESCAPE_RE = /%(?:25)*(?:2e|2f|5c|3a)/i;
+
+const UTF8_PERCENT_SEQ_RE =
+  /%(?:(?:c[2-9a-f]|d[0-9a-f])%[89ab][0-9a-f]|(?:e0%[ab][0-9a-f]|e[1-9a-cef]%[89ab][0-9a-f]|ed%[89][0-9a-f])%[89ab][0-9a-f]|(?:f0%[9ab][0-9a-f]|f[1-3]%[89ab][0-9a-f]|f4%8[0-9a-f])(?:%[89ab][0-9a-f]){2})/gi;
+
 function decodeTraversalEscapes(raw: string): string {
-  let s = raw;
-  for (let pass = 0; pass < 2; pass++) {
-    const next = s.replace(/%(25|2e|2f|5c|20|09)/gi, (_, hex: string) =>
-      String.fromCharCode(Number.parseInt(hex, 16))
+  let s = normalizeUnicodePathChars(raw);
+  for (let pass = 0; pass < 32; pass++) {
+    let next = s.replace(
+      /%(25|22|27|2e|2f|5c|3a|20|2c|3b|7c|26|7f|[01][0-9a-f])/gi,
+      (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16))
     );
+    next = next.replace(UTF8_PERCENT_SEQ_RE, (seq: string) => {
+      try {
+        return decodeURIComponent(seq);
+      } catch {
+        return seq;
+      }
+    });
+    next = normalizeUnicodePathChars(next);
     if (next === s) break;
     s = next;
   }
-  return s;
+  return normalizeUnicodePathChars(s);
+}
+
+function stripWin32NtfsSuffixes(winPath: string): string {
+  const isUnc = winPath.startsWith("\\\\");
+  const body = isUnc ? winPath.slice(2) : winPath;
+  const segments = body.split("\\").map((seg, idx) => {
+    let s = seg;
+    if (idx === 0 && /^[a-z]:/i.test(s)) {
+      if (s.length > 2 && s[2] === ":") {
+        s = s.slice(0, 2);
+      }
+      return s;
+    }
+    const colonIdx = s.indexOf(":");
+    if (colonIdx > 0) {
+      s = s.slice(0, colonIdx);
+    } else if (colonIdx === 0) {
+      return s;
+    }
+    const trimmed = s.trim();
+    if (/^\.\.[. ]*$/.test(trimmed)) {
+      return "..";
+    }
+    const stripped = s.replace(/[. ]+$/, "");
+    return stripped.length > 0 ? stripped : s;
+  });
+  return isUnc ? "\\\\" + segments.join("\\") : segments.join("\\");
+}
+
+function hasTraversalSegmentOrEscape(raw: string): boolean {
+  const decoded = decodeTraversalEscapes(raw).trim();
+  if (RESIDUAL_TRAVERSAL_ESCAPE_RE.test(decoded)) return true;
+  const slashed = decoded.replace(/\//g, "\\");
+  const ntfs = stripWin32NtfsSuffixes(slashed);
+  return (
+    slashed.split("\\").some((seg) => seg.trim() === "..") ||
+    ntfs.split("\\").some((seg) => seg.trim() === "..")
+  );
+}
+
+function hasTraversalInRawLine(rawLine: string): boolean {
+  const decoded = decodeTraversalEscapes(rawLine);
+  if (RESIDUAL_TRAVERSAL_ESCAPE_RE.test(decoded)) return true;
+  if (/(?:^|[\\/,;\s|&\u00A0])\.\.(?:[\\/]|$)/.test(decoded)) return true;
+  return decoded
+    .split(/[|&\u00A0,;\t]+/)
+    .map((tok) => tok.replace(/^["']+|["']+$/g, "").trim())
+    .some((tok) => tok.length > 0 && hasTraversalSegmentOrEscape(tok));
 }
 
 function collapseCurDirSegments(winPath: string): string {
@@ -210,17 +557,38 @@ function collapseCurDirSegments(winPath: string): string {
   return segments.join("\\");
 }
 
+const WIN32_RAW_DEVICE_PREFIX_RE =
+  /^\\\\[?.]\\(?:physicaldrive\d*|harddisk\w*|globalroot|pipe|mailslot|volume\{[^}]+\})(?:\\|$)/i;
+
+const WIN32_VERBATIM_TARGET_RE =
+  /^(?:[a-z]:(?:[\\/]|$)|unc(?:[\\/]|$)|(?:physicaldrive\d*|harddisk\w*|globalroot|pipe|mailslot|volume\{[^}]+\})(?:[\\/]|$))/i;
+
+function extractWin32VerbatimBody(decodedPath: string): string | null {
+  // Backslash-prefixed Win32 verbatim/device (\\?\..., \\\?\..., \\.\..., \\\.\...)
+  // and multi-slash `?` verbatim (///?/..., ////?/...): `?` is never a POSIX `.` segment.
+  const explicitWin = decodedPath.match(/^(?:\\{2,}[?.]|[\\/]{2,}\?)[\\/]+(.*)$/);
+  if (explicitWin) {
+    return explicitWin[1];
+  }
+  // Forward/mixed-slash `.` prefix (///./..., //./..., /\./...):
+  // Treat as Win32 `\\.\` ONLY when targeting a drive, UNC, or raw Win32 device.
+  const dotPrefix = decodedPath.match(/^[\\/]{2,}\.[\\/]+(.*)$/);
+  if (dotPrefix && WIN32_VERBATIM_TARGET_RE.test(dotPrefix[1])) {
+    return dotPrefix[1];
+  }
+  return null;
+}
+
 function normalizeSlashesAndVerbatim(rawPath: string): string {
-  const decoded = decodeTraversalEscapes(rawPath.trim());
+  const decoded = decodeTraversalEscapes(rawPath).trim();
   // Strip Windows verbatim and device namespace prefixes (2+ leading slashes) matching app/src-tauri/src/safety.rs (:159-165)
-  const verbatimMatch = decoded.match(/^[\\/]{2,}[?.][\\/]+(.*)$/);
-  if (verbatimMatch) {
-    const rest = verbatimMatch[1];
-    if (/^unc[\\/]/i.test(rest)) {
-      const uncBody = rest.slice(4).replace(/\//g, "\\").replace(/\\{2,}/g, "\\").replace(/^\\+/, "");
+  const verbatimRest = extractWin32VerbatimBody(decoded);
+  if (verbatimRest !== null) {
+    if (/^unc(?:[\\/]|$)/i.test(verbatimRest)) {
+      const uncBody = verbatimRest.slice(3).replace(/\//g, "\\").replace(/\\{2,}/g, "\\").replace(/^\\+/, "");
       return collapseCurDirSegments(uncBody ? "\\\\" + uncBody : "\\\\");
     }
-    let body = rest.replace(/\//g, "\\").replace(/\\{2,}/g, "\\");
+    let body = verbatimRest.replace(/\//g, "\\").replace(/\\{2,}/g, "\\");
     if (/^\\+[a-z]:(?:\\|$)/i.test(body)) {
       body = body.replace(/^\\+/, "");
     }
@@ -233,9 +601,9 @@ function normalizeSlashesAndVerbatim(rawPath: string): string {
     return collapseCurDirSegments(driveBody);
   }
 
-  // Collapse 3+ leading forward slashes (POSIX root syntax ///etc, ///Users/...) to single slash
-  if (/^\/{3,}/.test(decoded)) {
-    const posixBody = decoded.replace(/^\/{3,}/, "/").replace(/\//g, "\\").replace(/\\{2,}/g, "\\");
+  // Collapse 3+ leading forward slashes (POSIX ///etc, ///Users/...), protected 2-slash POSIX roots (//etc, //Users), or non-Win32 //./... to single slash
+  if (/^\/{3,}|^\/\/+\.[\\/]/.test(decoded) || POSIX_PROTECTED_ROOT_MULTI_SLASH_RE.test(decoded)) {
+    const posixBody = decoded.replace(/^\/{2,}/, "/").replace(/\//g, "\\").replace(/\\{2,}/g, "\\");
     return collapseCurDirSegments(posixBody);
   }
 
@@ -323,6 +691,23 @@ function splitItemPaths(rawItemPath: string, slug?: string): string[] {
   return out;
 }
 
+function canonicalizeWin83ShortSegments(winPath: string): string {
+  let s = winPath;
+  s = s.replace(/^((?:[a-z]:\\|%systemdrive%\\|\\\\[^\\]+\\[^\\]+\\)?)progra~1(?=\\|$)/i, "$1program files");
+  s = s.replace(/^((?:[a-z]:\\|%systemdrive%\\|\\\\[^\\]+\\[^\\]+\\)?)progra~2(?=\\|$)/i, "$1program files (x86)");
+  s = s.replace(/^((?:[a-z]:\\|%systemdrive%\\|\\\\[^\\]+\\[^\\]+\\)?)window~1(?=\\|$)/i, "$1windows");
+  s = s.replace(
+    /^((?:[a-z]:\\|%systemdrive%\\|%(?:systemroot|windir)%\\|\\\\[^\\]+\\[^\\]+\\)?windows\\)system~1(?=\\|$)/i,
+    "$1system32"
+  );
+  s = s.replace(/^(%(?:systemroot|windir)%\\)system~1(?=\\|$)/i, "$1system32");
+  s = s.replace(
+    /^((?:[a-z]:\\|%systemdrive%\\|\\\\[^\\]+\\[^\\]+\\)users\\[^\\]+\\|%userprofile%\\)appdat~1(?=\\|$)/i,
+    "$1appdata"
+  );
+  return s;
+}
+
 function normalizeWindowsPathForMatch(raw: string, alreadyStripped = false): string {
   const unparsed = alreadyStripped ? raw : stripCsvAndQuotes(raw);
   let s = normalizeSlashesAndVerbatim(unparsed).toLowerCase();
@@ -342,6 +727,9 @@ function normalizeWindowsPathForMatch(raw: string, alreadyStripped = false): str
   s = s.replace(/^%(?:programfiles|programw6432)%(?=\\|$)/i, "c:\\program files");
   s = s.replace(/^%systemdrive%(?=\\|$)/i, "c:");
   s = s.replace(/^%documents%(?=\\|$)/i, "%userprofile%\\documents");
+
+  // Canonicalize Windows 8.3 short directory prefixes (PROGRA~1/2, WINDOW~1, SYSTEM~1, APPDAT~1)
+  s = canonicalizeWin83ShortSegments(s);
 
   // Map concrete C:\Users\<username>\AppData\... and %USERPROFILE%\AppData\... paths to canonical env vars
   s = s.replace(/^[a-z]:\\users\\[^\\]+\\appdata\\locallow\b/i, "%localappdatalow%");
@@ -424,6 +812,18 @@ function wildcardMatches(normInput: string, wildcardCandidate: string): "exact" 
 
 function scoreItemMatch(normInput: string, item: CleanItem): number {
   if (!normInput || !ROOTED_WIN_PATH_RE.test(normInput)) return 0;
+  if (/[|&<>?"\u00A0]/.test(normInput)) return 0;
+
+  const normSegments = normInput.split("\\");
+  for (let idx = 0; idx < normSegments.length; idx++) {
+    const seg = normSegments[idx];
+    if (idx === 0 && /^[a-z]:$/i.test(seg)) continue;
+    if (idx > 0 && /%[a-z_][a-z0-9_()]*%/i.test(seg)) return 0;
+    if (!seg.includes(":")) continue;
+    // Only allow valid NTFS ADS syntax on the final filename segment; reject embedded colons / drive letters
+    if (idx < normSegments.length - 1) return 0;
+    if (!/^[^:]+(?:::\$[a-z_]+|:(?!\$)[^:]+(?::\$[a-z_]+)?)$/i.test(seg)) return 0;
+  }
 
   const pathCandidates = splitItemPaths(item.path, item.slug)
     .map((p) => normalizeWindowsPathForMatch(p))
@@ -467,13 +867,10 @@ function classifyProtectedBoundary(
 ): Omit<SafeToDeleteMatchResult, "input"> | null {
   if (!cleanedPath) return null;
 
-  // 1. Block parent directory traversal (`..`, including whitespace-padded and %2e/%2f/%5c/%252e encoded forms) BEFORE collapsing `.` segments
-  const decodedForTraversal = decodeTraversalEscapes(cleanedPath);
-  const hasTraversalSegment = decodedForTraversal
-    .replace(/\//g, "\\")
-    .split("\\")
-    .some((seg) => seg.trim() === "..");
-  if (hasTraversalSegment) {
+  // 1. Block parent directory traversal (`..`, including whitespace-padded, Win32 NTFS ADS / trailing dot-space,
+  //    %2e/%2f/%5c/%3a/%25 encoded forms, and residual multi-layer escapes) BEFORE collapsing `.` segments
+  const decodedForTraversal = decodeTraversalEscapes(cleanedPath).trim();
+  if (hasTraversalSegmentOrEscape(cleanedPath)) {
     return {
       matched: true,
       verdict: "DO NOT DELETE — PATH TRAVERSAL BLOCKED",
@@ -492,12 +889,54 @@ function classifyProtectedBoundary(
     };
   }
 
+  // 1a. Block literal NUL bytes (\u0000) or %00 (including double-encoded %2500) before any pattern matching
+  if (
+    cleanedPath.includes("\0") ||
+    decodedForTraversal.includes("\0") ||
+    /%00/i.test(cleanedPath) ||
+    /%00/i.test(decodedForTraversal)
+  ) {
+    return {
+      matched: true,
+      verdict: "DO NOT DELETE — OS CRITICAL",
+      badge_color: "red",
+      slug: null,
+      category: null,
+      name: "Invalid NUL-Byte Path Injection Blocked",
+      canonical_path: cleanedPath.replace(/\0/g, "").slice(0, 512),
+      avg_space: "OS Protected",
+      estimated_gb: 0,
+      guide_url: null,
+      explanation:
+        "Paths containing NUL bytes (\\u0000 / %00) are unconditionally rejected so trailing NUL truncation cannot bypass protected OS directory checks.",
+      what_happens: "SWEEPR refuses to scan or delete any path containing NUL bytes.",
+    };
+  }
+
+  // 1a-bis. Block ASCII control characters ([\x00-\x1f\x7f]) and URL-encoded control/delimiter escapes (%00-%1f, %7f, %2c, %3b, %25...)
+  if (hasControlOrEncodedDelimiter(cleanedPath, false)) {
+    return {
+      matched: true,
+      verdict: "DO NOT DELETE — OS CRITICAL",
+      badge_color: "red",
+      slug: null,
+      category: null,
+      name: "Control-Character or Encoded-Delimiter Path Injection Blocked",
+      canonical_path: cleanedPath.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 512),
+      avg_space: "OS Protected",
+      estimated_gb: 0,
+      guide_url: null,
+      explanation:
+        "Paths containing ASCII control characters or URL-encoded control/delimiter escapes (%00-%1f, %7f, %2c, %3b) are rejected so smuggled protected directories cannot piggyback on a Temp prefix.",
+      what_happens: "SWEEPR refuses to scan or delete paths containing control characters or encoded delimiter injections.",
+    };
+  }
+
   // 1b. Block raw non-drive Win32 device namespace paths before stripping `\\.\` / `\\?\`
   const slashRaw = decodedForTraversal
-    .trim()
     .replace(/\//g, "\\")
     .replace(/^\\{2,}([?.])\\+/, "\\\\$1\\");
-  if (/^\\\\[?.]\\(?:physicaldrive\d*|harddisk\w*|globalroot|pipe|mailslot|volume\{[^}]+\})(?:\\|$)/i.test(slashRaw)) {
+  if (WIN32_RAW_DEVICE_PREFIX_RE.test(slashRaw)) {
     return {
       matched: true,
       verdict: "DO NOT DELETE — OS CRITICAL",
@@ -516,13 +955,17 @@ function classifyProtectedBoundary(
   }
 
   // 2. Unix / macOS safety.rs / rules.rs / duplicates.rs parity checks (before Windows backslash conversion)
-  const unixCandidate = decodedForTraversal.trim();
+  const unixCandidate = decodedForTraversal;
   const isWinVerbatimOrDrive =
-    /^[\\/]{2,}[?.][\\/]/.test(unixCandidate) ||
+    extractWin32VerbatimBody(unixCandidate) !== null ||
     /^[\\/]+[a-z]:(?:[\\/]|$)/i.test(unixCandidate);
   const isUnixLike =
     !isWinVerbatimOrDrive &&
-    ((unixCandidate.startsWith("/") && (!unixCandidate.startsWith("//") || unixCandidate.startsWith("///"))) ||
+    ((unixCandidate.startsWith("/") &&
+      (!unixCandidate.startsWith("//") ||
+        unixCandidate.startsWith("///") ||
+        /^\/\/+\.[\\/]/.test(unixCandidate) ||
+        POSIX_PROTECTED_ROOT_MULTI_SLASH_RE.test(unixCandidate))) ||
       /^(?:~|\$home|%home%)(?:[\\/]|$)/i.test(unixCandidate));
   if (isUnixLike) {
     const rawUnix = unixCandidate.replace(/\\+/g, "/").replace(/\/{2,}/g, "/");
@@ -605,6 +1048,33 @@ function classifyProtectedBoundary(
       };
     }
 
+    const unixWinCandidate = unixNorm.replace(/\//g, "\\");
+    const unixNtfsCandidate = stripWin32NtfsSuffixes(unixWinCandidate);
+    const unixCritical = CRITICAL_SYSTEM_PATTERNS.find(
+      (c) =>
+        c.pattern.test(unixNorm) ||
+        c.pattern.test(rawUnix) ||
+        c.pattern.test(unixWinCandidate) ||
+        c.pattern.test(unixNtfsCandidate)
+    );
+    if (unixCritical) {
+      return {
+        matched: true,
+        verdict: "DO NOT DELETE — OS CRITICAL",
+        badge_color: "red",
+        slug: null,
+        category: null,
+        name: unixCritical.name,
+        canonical_path: unixCritical.canonical_path,
+        avg_space: "OS Protected",
+        estimated_gb: 0,
+        guide_url: null,
+        explanation: unixCritical.explanation,
+        what_happens:
+          "Deleting files in this directory can corrupt Windows 10/11 or prevent your PC from booting.",
+      };
+    }
+
     // Genuine POSIX/Unix paths that are not OS-critical must never fall through to Windows UNC/drive checks
     return null;
   }
@@ -612,16 +1082,64 @@ function classifyProtectedBoundary(
   const slashNormalized = normalizeSlashesAndVerbatim(cleanedPath)
     .toLowerCase()
     .replace(/^%systemdrive%(?=\\|$)/i, "c:");
-  const trimmedSlash = slashNormalized.replace(/\\+$/, "");
+  const ntfsNormalized = stripWin32NtfsSuffixes(slashNormalized).replace(
+    /^%systemdrive%(?=\\|$)/i,
+    "c:"
+  );
+  const trimmedSlash = /^\\{2,}$/.test(slashNormalized)
+    ? "\\\\"
+    : slashNormalized.replace(/\\+$/, "").trim();
+  const ntfsTrimmedSlash = /^\\{2,}$/.test(ntfsNormalized)
+    ? "\\\\"
+    : ntfsNormalized.replace(/\\+$/, "").trim();
   const expandedSystemRoot = slashNormalized
     .replace(/^%(?:systemroot|windir)%(?=\\|$)/i, "c:\\windows")
     .replace(/^%(?:programfiles|programw6432)%(?=\\|$)/i, "c:\\program files")
     .replace(/^%programfiles\(x86\)%(?=\\|$)/i, "c:\\program files (x86)");
-  const rawLower = decodedForTraversal.toLowerCase();
+  const ntfsExpandedSystemRoot = ntfsNormalized
+    .replace(/^%(?:systemroot|windir)%(?=\\|$)/i, "c:\\windows")
+    .replace(/^%(?:programfiles|programw6432)%(?=\\|$)/i, "c:\\program files")
+    .replace(/^%programfiles\(x86\)%(?=\\|$)/i, "c:\\program files (x86)");
+  const rawLower = decodedForTraversal.trim().toLowerCase();
+  const boundaryCandidates =
+    ntfsTrimmedSlash !== trimmedSlash ? [trimmedSlash, ntfsTrimmedSlash] : [trimmedSlash];
+  for (const cand of [...boundaryCandidates]) {
+    const canonCand = canonicalizeWin83ShortSegments(cand);
+    if (canonCand && !boundaryCandidates.includes(canonCand)) {
+      boundaryCandidates.push(canonCand);
+    }
+    const uncAdminMatch = cand.match(/^\\\\[^\\]+\\([a-z])\$(?:\\(.*))?$/i);
+    if (uncAdminMatch) {
+      const driveEquiv = uncAdminMatch[2]
+        ? `${uncAdminMatch[1]}:\\${uncAdminMatch[2]}`
+        : `${uncAdminMatch[1]}:`;
+      if (!boundaryCandidates.includes(driveEquiv)) {
+        boundaryCandidates.push(driveEquiv);
+      }
+      const canonDriveEquiv = canonicalizeWin83ShortSegments(driveEquiv);
+      if (canonDriveEquiv && !boundaryCandidates.includes(canonDriveEquiv)) {
+        boundaryCandidates.push(canonDriveEquiv);
+      }
+    }
+  }
+
+  const canonExpandedSystemRoot = canonicalizeWin83ShortSegments(expandedSystemRoot);
+  const canonSlashNormalized = canonicalizeWin83ShortSegments(slashNormalized);
+  const canonNtfsExpandedSystemRoot = canonicalizeWin83ShortSegments(ntfsExpandedSystemRoot);
+  const canonNtfsNormalized = canonicalizeWin83ShortSegments(ntfsNormalized);
 
   // 3. Hard-block OS-critical Windows system patterns BEFORE item scoring
   const critical = CRITICAL_SYSTEM_PATTERNS.find(
-    (c) => c.pattern.test(expandedSystemRoot) || c.pattern.test(slashNormalized) || c.pattern.test(rawLower)
+    (c) =>
+      c.pattern.test(expandedSystemRoot) ||
+      c.pattern.test(canonExpandedSystemRoot) ||
+      c.pattern.test(slashNormalized) ||
+      c.pattern.test(canonSlashNormalized) ||
+      c.pattern.test(rawLower) ||
+      c.pattern.test(ntfsExpandedSystemRoot) ||
+      c.pattern.test(canonNtfsExpandedSystemRoot) ||
+      c.pattern.test(ntfsNormalized) ||
+      c.pattern.test(canonNtfsNormalized)
   );
   if (critical) {
     return {
@@ -640,12 +1158,26 @@ function classifyProtectedBoundary(
     };
   }
 
+  const oneDriveSeg = "(?:onedrive(?: - [^\\\\]+)?|onedri~\\d+)";
+  const downloadsNames = "(?:downloads|downlo~\\d+)";
+
   // 4. Downloads folder age-guard (safety.rs:28, 62-74: denied in is_safe_root, allowed in is_safe_scan_root ONLY when min_age_hours >= 720)
-  const isDownloadsPath =
-    /^[a-z]:\\users\\[^\\]+\\(?:onedrive(?: - [^\\]+)?\\)?downloads(?:\\|$)/i.test(trimmedSlash) ||
-    /^%userprofile%\\(?:onedrive(?: - [^\\]+)?\\)?downloads(?:\\|$)/i.test(trimmedSlash) ||
-    /^%(?:onedrive|onedrivecommercial|onedriveconsumer)%\\downloads(?:\\|$)/i.test(trimmedSlash) ||
-    trimmedSlash === "downloads";
+  const isDownloadsPath = boundaryCandidates.some(
+    (cand) =>
+      new RegExp(`^[a-z]:\\\\users\\\\[^\\\\]+\\\\(?:${oneDriveSeg}\\\\)?${downloadsNames}(?:\\\\|$)`, "i").test(
+        cand
+      ) ||
+      new RegExp(`^[a-z]:\\\\${oneDriveSeg}\\\\${downloadsNames}(?:\\\\|$)`, "i").test(cand) ||
+      new RegExp(`^%userprofile%\\\\(?:${oneDriveSeg}\\\\)?${downloadsNames}(?:\\\\|$)`, "i").test(cand) ||
+      new RegExp(`^%(?:onedrive|onedrivecommercial|onedriveconsumer)%\\\\${downloadsNames}(?:\\\\|$)`, "i").test(
+        cand
+      ) ||
+      new RegExp(
+        `^\\\\\\\\[^\\\\]+\\\\[^\\\\]+\\\\(?:users\\\\[^\\\\]+\\\\)?(?:${oneDriveSeg}\\\\)?${downloadsNames}(?:\\\\|$)`,
+        "i"
+      ).test(cand) ||
+      new RegExp(`^${downloadsNames}$`, "i").test(cand)
+  );
   if (isDownloadsPath) {
     return {
       matched: true,
@@ -665,21 +1197,24 @@ function classifyProtectedBoundary(
     };
   }
 
-  // 5. Personal user folders & their subfolders (safety.rs:25-31), including OneDrive Known Folder Move redirects
+  // 5. Personal user folders & their subfolders (safety.rs:25-31), including OneDrive Known Folder Move redirects, UNC shares, and 8.3 short names
   const personalNames =
-    "(?:documents|my documents|desktop|pictures|my pictures|videos|my videos|music|my music|audio)";
-  const isPersonalFolder =
-    new RegExp(`^[a-z]:\\\\users\\\\[^\\\\]+\\\\(?:onedrive(?: - [^\\\\]+)?\\\\)?${personalNames}(?:\\\\|$)`, "i").test(
-      trimmedSlash
-    ) ||
-    new RegExp(`^%userprofile%\\\\(?:onedrive(?: - [^\\\\]+)?\\\\)?${personalNames}(?:\\\\|$)`, "i").test(
-      trimmedSlash
-    ) ||
-    new RegExp(`^%(?:onedrive|onedrivecommercial|onedriveconsumer)%\\\\${personalNames}(?:\\\\|$)`, "i").test(
-      trimmedSlash
-    ) ||
-    /^%documents%(?:\\|$)/i.test(trimmedSlash) ||
-    /^(?:documents|desktop|pictures|videos|music|audio)$/i.test(trimmedSlash);
+    "(?:documents|my documents|desktop|pictures|my pictures|videos|my videos|music|my music|audio|docume~\\d+|mydocu~\\d+|deskto~\\d+|pictur~\\d+|mypict~\\d+|videos~\\d+|myvide~\\d+|music~\\d+|mymusi~\\d+|audio~\\d+)";
+  const isPersonalFolder = boundaryCandidates.some(
+    (cand) =>
+      new RegExp(`^[a-z]:\\\\users\\\\[^\\\\]+\\\\(?:${oneDriveSeg}\\\\)?${personalNames}(?:\\\\|$)`, "i").test(
+        cand
+      ) ||
+      new RegExp(`^[a-z]:\\\\${oneDriveSeg}\\\\${personalNames}(?:\\\\|$)`, "i").test(cand) ||
+      new RegExp(`^%userprofile%\\\\(?:${oneDriveSeg}\\\\)?${personalNames}(?:\\\\|$)`, "i").test(cand) ||
+      new RegExp(`^%(?:onedrive|onedrivecommercial|onedriveconsumer)%\\\\${personalNames}(?:\\\\|$)`, "i").test(cand) ||
+      /^%documents%(?:\\|$)/i.test(cand) ||
+      new RegExp(
+        `^\\\\\\\\[^\\\\]+\\\\(?:[^\\\\]+\\\\(?:users\\\\[^\\\\]+\\\\)?(?:${oneDriveSeg}\\\\)?)?${personalNames}(?:\\\\|$)`,
+        "i"
+      ).test(cand) ||
+      new RegExp(`^${personalNames}$`, "i").test(cand)
+  );
   if (isPersonalFolder) {
     return {
       matched: true,
@@ -699,27 +1234,31 @@ function classifyProtectedBoundary(
   }
 
   // 6. Exact protected Windows & OneDrive roots (safety.rs:17, 22-48, 56-57)
-  const isDriveRoot = /^[a-z]:$/i.test(trimmedSlash) || /^%systemdrive%$/i.test(trimmedSlash);
-  const isUserHomeRoot =
-    /^[a-z]:\\users$/i.test(trimmedSlash) ||
-    /^[a-z]:\\users\\[^\\]+$/i.test(trimmedSlash) ||
-    trimmedSlash === "%userprofile%";
-  const isOneDriveRoot =
-    /^[a-z]:\\users\\[^\\]+\\onedrive(?: - [^\\]+)?$/i.test(trimmedSlash) ||
-    /^%userprofile%\\onedrive(?: - [^\\]+)?$/i.test(trimmedSlash) ||
-    /^%(?:onedrive|onedrivecommercial|onedriveconsumer)%$/i.test(trimmedSlash);
-  const isAppDataRoot =
-    /^[a-z]:\\users\\[^\\]+\\appdata(?:\\(?:roaming|local|locallow))?$/i.test(trimmedSlash) ||
-    /^%userprofile%\\appdata(?:\\(?:roaming|local|locallow))?$/i.test(trimmedSlash) ||
-    /^%(?:appdata|localappdata|localappdatalow)%$/i.test(trimmedSlash) ||
-    /^%localappdata%low$/i.test(trimmedSlash);
-  const isWindowsRoot =
-    /^[a-z]:\\windows$/i.test(trimmedSlash) || /^%(?:systemroot|windir)%$/i.test(trimmedSlash);
-  const isProgramRoot =
-    /^[a-z]:\\(?:program files|program files \(x86\)|programdata)$/i.test(trimmedSlash) ||
-    /^%(?:programfiles|programfiles\(x86\)|programw6432|programdata)%$/i.test(trimmedSlash);
+  const isProtectedRoot = boundaryCandidates.some((cand) => {
+    const isDriveRoot = /^[a-z]:$/i.test(cand) || /^%systemdrive%$/i.test(cand);
+    const isUserHomeRoot =
+      /^[a-z]:\\users$/i.test(cand) ||
+      /^[a-z]:\\users\\[^\\]+$/i.test(cand) ||
+      cand === "%userprofile%";
+    const isOneDriveRoot =
+      new RegExp(`^[a-z]:\\\\users\\\\[^\\\\]+\\\\${oneDriveSeg}$`, "i").test(cand) ||
+      new RegExp(`^[a-z]:\\\\${oneDriveSeg}$`, "i").test(cand) ||
+      new RegExp(`^%userprofile%\\\\${oneDriveSeg}$`, "i").test(cand) ||
+      /^%(?:onedrive|onedrivecommercial|onedriveconsumer)%$/i.test(cand);
+    const isAppDataRoot =
+      /^[a-z]:\\users\\[^\\]+\\(?:appdata|appdat~\d+)(?:\\(?:roaming|local|locallow))?$/i.test(cand) ||
+      /^%userprofile%\\(?:appdata|appdat~\d+)(?:\\(?:roaming|local|locallow))?$/i.test(cand) ||
+      /^%(?:appdata|localappdata|localappdatalow)%$/i.test(cand) ||
+      /^%localappdata%low$/i.test(cand);
+    const isWindowsRoot =
+      /^[a-z]:\\windows$/i.test(cand) || /^%(?:systemroot|windir)%$/i.test(cand);
+    const isProgramRoot =
+      /^[a-z]:\\(?:program files|program files \(x86\)|programdata|progra~\d+)$/i.test(cand) ||
+      /^%(?:programfiles|programfiles\(x86\)|programw6432|programdata)%$/i.test(cand);
+    return isDriveRoot || isUserHomeRoot || isOneDriveRoot || isAppDataRoot || isWindowsRoot || isProgramRoot;
+  });
 
-  if (isDriveRoot || isUserHomeRoot || isOneDriveRoot || isAppDataRoot || isWindowsRoot || isProgramRoot) {
+  if (isProtectedRoot) {
     return {
       matched: true,
       verdict: "DO NOT DELETE — OS CRITICAL",
@@ -763,7 +1302,7 @@ function classifyProtectedBoundary(
     }
   }
 
-  if (/^\\\\[^\\]+(?:\\[^\\]+(?:\\[^\\]+)?)?$/i.test(trimmedSlash)) {
+  if (/^\\\\(?:[^\\]+(?:\\[^\\]+(?:\\[^\\]+)?)?)?$/i.test(trimmedSlash)) {
     return {
       matched: true,
       verdict: "DO NOT DELETE — OS CRITICAL",
@@ -785,27 +1324,147 @@ function classifyProtectedBoundary(
 }
 
 const POSIX_PROTECTED_ROOT_MULTI_SLASH_RE =
-  /^\/{2,}(?:etc|usr|bin|sbin|var|lib|lib64|dev|proc|sys|root|boot|opt|tmp|home|users|system|library|applications|volumes|private)(?:$|[\\/]|[,;\t])/i;
+  /^\/{2,}(?:etc|usr|bin|sbin|var|lib|lib64|dev|proc|sys|root|boot|opt|tmp|home|users|system|library|applications|volumes|private)(?:$|[\\/]|[ \t]*[,;\t])/i;
+
+const WIN_DRIVE_MULTI_SLASH_RE = /^\/{2,}[a-z]:(?:$|[\\/]|[ \t]*[,;\t])/i;
+
+const TRAVERSAL_MULTI_SLASH_RE = /^\/{2,}\.\.(?:$|[\\/]|[ \t]*[,;\t])/;
 
 function isCommentOrHeaderLine(l: string): boolean {
   if (l.length === 0) return true;
-  if (l.startsWith("#")) return true;
+  const decoded = decodeTraversalEscapes(l).trim();
+  if (decoded.length === 0) return true;
+  if (decoded.startsWith("#")) return true;
   if (
-    l.startsWith("//") &&
-    !/^\/\/(?:\/*[.?][\\/]|\/*[^/\s]+\/)/.test(l) &&
-    !POSIX_PROTECTED_ROOT_MULTI_SLASH_RE.test(l)
+    decoded.startsWith("//") &&
+    !/^\/\/(?:\/*[.?][\\/]|\/*[^/\\\s]+[\\/])/.test(decoded) &&
+    !POSIX_PROTECTED_ROOT_MULTI_SLASH_RE.test(decoded) &&
+    !WIN_DRIVE_MULTI_SLASH_RE.test(decoded) &&
+    !TRAVERSAL_MULTI_SLASH_RE.test(decoded)
   ) {
     return true;
   }
-  if (/^"?path"?\s*[,;\t]/i.test(l)) return true;
+  if (/^"?path"?\s*[,;\t]/i.test(decoded)) return true;
   if (
-    /^"?(?:folder|full\s*name|file\s*name|directory)"?\s*[,;\t]\s*"?(?:size|bytes|length|allocated|files|folders|modified|percent|%)/i.test(
-      l
+    /^"?(?:folder|full\s*(?:name|path)|file\s*(?:name|path)|directory)"?\s*[,;\t]\s*"?(?:size|bytes|length|allocated|files|folders|modified|percent|%)/i.test(
+      decoded
     )
   ) {
     return true;
   }
   return false;
+}
+
+function badgeSeverityRank(color: SafeToDeleteMatchResult["badge_color"]): number {
+  if (color === "red") return 3;
+  if (color === "amber") return 2;
+  if (color === "gray") return 1;
+  return 0;
+}
+
+function evaluateSinglePathCandidate(
+  cleanedPath: string,
+  displayLine: string,
+  reportedGb: number | null,
+  lineTooLong: boolean,
+  items: CleanItem[]
+): { result: SafeToDeleteMatchResult; isRuleMatch: boolean } {
+  // Enforce safety.rs traversal, critical OS, and protected exact-root guards BEFORE length cap & heuristic item matching
+  const protectedBoundary = classifyProtectedBoundary(cleanedPath, items);
+  if (protectedBoundary) {
+    return {
+      result: {
+        input: displayLine,
+        ...protectedBoundary,
+      },
+      isRuleMatch: false,
+    };
+  }
+
+  if (lineTooLong) {
+    return {
+      result: {
+        input: displayLine,
+        matched: false,
+        verdict: "UNRECOGNIZED PATH",
+        badge_color: "gray",
+        slug: null,
+        category: null,
+        name: "Path Exceeds 512-Character Limit",
+        canonical_path: displayLine,
+        avg_space: reportedGb ? `${reportedGb} GB` : "Unknown",
+        estimated_gb: 0,
+        guide_url: "/clean",
+        explanation:
+          "Lines exceeding 512 characters are not matched against cache heuristics so long inputs cannot hide or truncate trailing segments.",
+        what_happens:
+          "Paste a single concise Windows folder path (under 512 characters) or inspect the directory directly with SWEEPR Cleaner.",
+      },
+      isRuleMatch: false,
+    };
+  }
+
+  const normInput = normalizeWindowsPathForMatch(cleanedPath, true);
+
+  let bestItem: CleanItem | null = null;
+  let bestScore = 0;
+  for (const item of items) {
+    const score = scoreItemMatch(normInput, item);
+    if (score > bestScore) {
+      bestScore = score;
+      bestItem = item;
+    }
+  }
+
+  if (bestItem && bestScore >= 60) {
+    const isCaution =
+      !bestItem.safeToDelete ||
+      /^(?:winsxs|programdata-package-cache|hiberfil-sys|installer-patch-cache|windows-old)$/.test(bestItem.slug);
+    const verdict = isCaution ? "CAUTION — CONDITIONAL" : "SAFE TO DELETE";
+    const badgeColor = isCaution ? "amber" : "green";
+    const estGb = reportedGb ?? estimateMidpointGb(bestItem.avgSpace);
+    const hasIndexableGuide = !isPseoSlugNoindexed(bestItem.slug) && !bestItem.noindex && !bestItem.mergedIntoSlug;
+
+    return {
+      result: {
+        input: displayLine,
+        matched: true,
+        verdict,
+        badge_color: badgeColor,
+        slug: bestItem.slug,
+        category: bestItem.category,
+        name: bestItem.name,
+        canonical_path: bestItem.path,
+        avg_space: bestItem.avgSpace,
+        estimated_gb: estGb,
+        guide_url: hasIndexableGuide ? `/clean/${bestItem.category}/${bestItem.slug}` : null,
+        explanation: bestItem.whatIsIt,
+        what_happens: bestItem.whatHappens,
+      },
+      isRuleMatch: true,
+    };
+  }
+
+  return {
+    result: {
+      input: displayLine,
+      matched: false,
+      verdict: "UNRECOGNIZED PATH",
+      badge_color: "gray",
+      slug: null,
+      category: null,
+      name: "Unlisted Custom Path",
+      canonical_path: displayLine,
+      avg_space: reportedGb ? `${reportedGb} GB` : "Unknown",
+      estimated_gb: 0,
+      guide_url: "/clean",
+      explanation:
+        `This path did not match our ${items.length} pre-audited cache rules. Check if it belongs to an active project or installed application before deleting.`,
+      what_happens:
+        "Use SWEEPR Cleaner's non-destructive desktop scanner to inspect file locks and last-modified timestamps before removing unknown folders.",
+    },
+    isRuleMatch: false,
+  };
 }
 
 export function analyzeSafeToDeleteInput(rawInput: string): SafeToDeleteAnalysis {
@@ -839,104 +1498,109 @@ export function analyzeSafeToDeleteInput(rawInput: string): SafeToDeleteAnalysis
   for (const line of lines) {
     const boundedLine = line.slice(0, 4096);
     const displayLine = line.slice(0, 512);
-    const { cleanedPath, metaCells } = parseCsvPathAndMeta(boundedLine);
+    const { cleanedPath, metaCells, extraPathCells } = parseCsvPathAndMeta(boundedLine);
     const reportedGb = parseReportedSizeGbFromMeta(metaCells);
 
-    // Enforce safety.rs traversal, critical OS, and protected exact-root guards BEFORE length cap & heuristic item matching
-    const protectedBoundary = classifyProtectedBoundary(cleanedPath, items);
-    if (protectedBoundary) {
-      if (protectedBoundary.badge_color === "red") dangerCount++;
-      else if (protectedBoundary.badge_color === "amber") cautionCount++;
-      results.push({
-        input: displayLine,
-        ...protectedBoundary,
-      });
-      continue;
-    }
+    let chosen = evaluateSinglePathCandidate(
+      cleanedPath,
+      displayLine,
+      reportedGb,
+      line.length > 512,
+      items
+    );
 
-    if (line.length > 512) {
-      results.push({
-        input: displayLine,
-        matched: false,
-        verdict: "UNRECOGNIZED PATH",
-        badge_color: "gray",
-        slug: null,
-        category: null,
-        name: "Path Exceeds 512-Character Limit",
-        canonical_path: displayLine,
-        avg_space: reportedGb ? `${reportedGb} GB` : "Unknown",
-        estimated_gb: 0,
-        guide_url: "/clean",
-        explanation:
-          "Lines exceeding 512 characters are not matched against cache heuristics so long inputs cannot hide or truncate trailing segments.",
-        what_happens:
-          "Paste a single concise Windows folder path (under 512 characters) or inspect the directory directly with SWEEPR Cleaner.",
-      });
-      continue;
-    }
-
-    const normInput = normalizeWindowsPathForMatch(cleanedPath, true);
-
-    let bestItem: CleanItem | null = null;
-    let bestScore = 0;
-    for (const item of items) {
-      const score = scoreItemMatch(normInput, item);
-      if (score > bestScore) {
-        bestScore = score;
-        bestItem = item;
+    for (const extraCell of extraPathCells) {
+      const extraEval = evaluateSinglePathCandidate(
+        extraCell,
+        displayLine,
+        null,
+        line.length > 512,
+        items
+      );
+      if (badgeSeverityRank(extraEval.result.badge_color) > badgeSeverityRank(chosen.result.badge_color)) {
+        chosen = extraEval;
       }
     }
 
-    if (bestItem && bestScore >= 60) {
-      matchedCount++;
-      const isCaution =
-        !bestItem.safeToDelete ||
-        /^(?:winsxs|programdata-package-cache|hiberfil-sys|installer-patch-cache|windows-old)$/.test(bestItem.slug);
-      const verdict = isCaution ? "CAUTION — CONDITIONAL" : "SAFE TO DELETE";
-      const badgeColor = isCaution ? "amber" : "green";
-      if (isCaution) cautionCount++;
-      else safeCount++;
-
-      const estGb = reportedGb ?? estimateMidpointGb(bestItem.avgSpace);
-      totalGb += estGb;
-
-      const hasIndexableGuide = !isPseoSlugNoindexed(bestItem.slug) && !bestItem.noindex && !bestItem.mergedIntoSlug;
-
-      results.push({
-        input: displayLine,
-        matched: true,
-        verdict,
-        badge_color: badgeColor,
-        slug: bestItem.slug,
-        category: bestItem.category,
-        name: bestItem.name,
-        canonical_path: bestItem.path,
-        avg_space: bestItem.avgSpace,
-        estimated_gb: estGb,
-        guide_url: hasIndexableGuide ? `/clean/${bestItem.category}/${bestItem.slug}` : null,
-        explanation: bestItem.whatIsIt,
-        what_happens: bestItem.whatHappens,
-      });
-      continue;
+    if (
+      chosen.result.badge_color !== "red" &&
+      hasTraversalInRawLine(boundedLine)
+    ) {
+      chosen = {
+        result: {
+          input: displayLine,
+          matched: true,
+          verdict: "DO NOT DELETE — PATH TRAVERSAL BLOCKED",
+          badge_color: "red",
+          slug: null,
+          category: null,
+          name: "Parent Path Traversal Blocked (..)",
+          canonical_path: cleanedPath.slice(0, 512),
+          avg_space: "OS Protected",
+          estimated_gb: 0,
+          guide_url: null,
+          explanation:
+            "Parent directory traversal ('..') is unconditionally rejected by app/src-tauri/src/safety.rs (has_symlink_component :112) so paths cannot escape a cache root into protected directories such as C:\\Windows\\System32.",
+          what_happens:
+            "SWEEPR refuses to scan or delete any path containing '..' components, symlinks, NTFS junctions, or OneDrive reparse points (FILE_ATTRIBUTE_REPARSE_POINT 0x400).",
+        },
+        isRuleMatch: false,
+      };
     }
 
-    results.push({
-      input: displayLine,
-      matched: false,
-      verdict: "UNRECOGNIZED PATH",
-      badge_color: "gray",
-      slug: null,
-      category: null,
-      name: "Unlisted Custom Path",
-      canonical_path: displayLine,
-      avg_space: reportedGb ? `${reportedGb} GB` : "Unknown",
-      estimated_gb: 0,
-      guide_url: "/clean",
-      explanation:
-        `This path did not match our ${getCleanItems().length} pre-audited cache rules. Check if it belongs to an active project or installed application before deleting.`,
-      what_happens:
-        "Use SWEEPR Cleaner's non-destructive desktop scanner to inspect file locks and last-modified timestamps before removing unknown folders.",
-    });
+    if (chosen.result.badge_color !== "red" && hasNulEscapeOrByte(boundedLine)) {
+      chosen = {
+        result: {
+          input: displayLine,
+          matched: true,
+          verdict: "DO NOT DELETE — OS CRITICAL",
+          badge_color: "red",
+          slug: null,
+          category: null,
+          name: "Invalid NUL-Byte Path Injection Blocked",
+          canonical_path: cleanedPath.replace(/\0/g, "").slice(0, 512),
+          avg_space: "OS Protected",
+          estimated_gb: 0,
+          guide_url: null,
+          explanation:
+            "Paths containing NUL bytes (\\u0000 / %00) are unconditionally rejected so trailing NUL truncation cannot bypass protected OS directory checks.",
+          what_happens: "SWEEPR refuses to scan or delete any path containing NUL bytes.",
+        },
+        isRuleMatch: false,
+      };
+    }
+
+    if (chosen.result.badge_color !== "red" && hasControlOrEncodedDelimiter(boundedLine, true)) {
+      chosen = {
+        result: {
+          input: displayLine,
+          matched: true,
+          verdict: "DO NOT DELETE — OS CRITICAL",
+          badge_color: "red",
+          slug: null,
+          category: null,
+          name: "Control-Character or Encoded-Delimiter Path Injection Blocked",
+          canonical_path: cleanedPath.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 512),
+          avg_space: "OS Protected",
+          estimated_gb: 0,
+          guide_url: null,
+          explanation:
+            "Paths containing ASCII control characters or URL-encoded control/delimiter escapes (%00-%1f, %7f, %2c, %3b) are rejected so smuggled protected directories cannot piggyback on a Temp prefix.",
+          what_happens: "SWEEPR refuses to scan or delete paths containing control characters or encoded delimiter injections.",
+        },
+        isRuleMatch: false,
+      };
+    }
+
+    if (chosen.isRuleMatch) {
+      matchedCount++;
+      totalGb += chosen.result.estimated_gb;
+    }
+    if (chosen.result.badge_color === "green") safeCount++;
+    else if (chosen.result.badge_color === "amber") cautionCount++;
+    else if (chosen.result.badge_color === "red") dangerCount++;
+
+    results.push(chosen.result);
   }
 
   return {

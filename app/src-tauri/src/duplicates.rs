@@ -244,7 +244,7 @@ pub fn build_disk_tree(
 pub fn parse_diskutil_apfs_purgeable(raw: &str) -> Option<u64> {
     for line in raw.lines() {
         let lower = line.to_ascii_lowercase();
-        if !lower.contains("purgeable") {
+        if !lower.contains("purgeable") || lower.contains("non-purgeable") {
             continue;
         }
         // Look for "(123456789 Bytes)" or "123456789 Bytes"
@@ -836,6 +836,53 @@ fn group_similar_photos(candidates: Vec<PhotoCandidate>) -> Vec<DuplicateGroup> 
     groups
 }
 
+fn is_copy_variant_name(file_path: &str) -> bool {
+    let file_name = Path::new(file_path)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_else(|| file_path.to_ascii_lowercase());
+    if file_name.contains(" - copy")
+        || file_name.contains("_copy")
+        || file_name.starts_with("copy of ")
+    {
+        return true;
+    }
+    let stem = Path::new(&file_name)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| file_name.clone());
+    if stem.ends_with(" copy") {
+        return true;
+    }
+    let bytes = file_name.as_bytes();
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'(' {
+            let mut j = i + 1;
+            while j < bytes.len() && bytes[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j > i + 1 && j < bytes.len() && bytes[j] == b')' {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+pub(crate) fn sort_duplicate_paths_original_first(files: &mut [String]) {
+    files.sort_by(|a, b| {
+        let a_copy = is_copy_variant_name(a);
+        let b_copy = is_copy_variant_name(b);
+        a_copy
+            .cmp(&b_copy)
+            .then_with(|| a.len().cmp(&b.len()))
+            .then_with(|| a.to_ascii_lowercase().cmp(&b.to_ascii_lowercase()))
+            .then_with(|| a.cmp(b))
+    });
+}
+
 pub fn find_duplicates_with_exclusions(
     dir: &str,
     max_files: usize,
@@ -916,7 +963,7 @@ pub fn find_duplicates_with_exclusions(
                         .into_iter()
                         .map(|p| p.to_string_lossy().to_string())
                         .collect();
-                    files.sort();
+                    sort_duplicate_paths_original_first(&mut files);
                     let kept = files.first().cloned();
                     groups.push(DuplicateGroup {
                         hash,
@@ -938,7 +985,7 @@ pub fn find_duplicates_with_exclusions(
                     }
                     for (hash, mut files) in by_hash {
                         if files.len() > 1 {
-                            files.sort();
+                            sort_duplicate_paths_original_first(&mut files);
                             let kept = files.first().cloned();
                             groups.push(DuplicateGroup {
                                 hash,
@@ -1358,7 +1405,7 @@ pub fn move_large_file_blocking(dir: &str, file: &str, target_dir: &str) -> AppR
     let file_name = canon_file
         .file_name()
         .ok_or_else(|| AppError::Other("Could not determine file name.".into()))?;
-    let dest = target_root.join(file_name);
+    let dest = canon_target_root.join(file_name);
     if dest.exists() || std::fs::symlink_metadata(&dest).is_ok() {
         return Err(AppError::Other(
             "A file with that name already exists in the destination folder.".into(),
@@ -1583,6 +1630,220 @@ com.apple.TimeMachine.2026-11-25-180000.local
                 "com.apple.TimeMachine.2026-11-25-180000.local".to_string(),
             ]
         );
+    }
+
+    #[test]
+    fn build_disk_tree_direct_cases() {
+        // 1. Empty input
+        let empty = build_disk_tree(Path::new("/"), &[], TREE_MAX_DEPTH, TREE_MAX_CHILDREN);
+        assert_eq!(empty.name, "/");
+        assert_eq!(empty.path, "/");
+        assert_eq!(empty.bytes, 0);
+        assert_eq!(empty.files, 0);
+        assert!(empty.children.is_empty());
+
+        // 2. Windows C:\ root label
+        let win_root = build_disk_tree(
+            Path::new(r"C:\"),
+            &[(PathBuf::from(r"C:\Users\alice\file.bin"), 4096)],
+            TREE_MAX_DEPTH,
+            TREE_MAX_CHILDREN,
+        );
+        assert_eq!(win_root.name, r"C:\");
+        assert_eq!(win_root.bytes, 4096);
+        assert_eq!(win_root.files, 1);
+        assert_eq!(win_root.children.len(), 1);
+        assert_eq!(win_root.children[0].name, "Users");
+
+        // 3. max_depth = 0 aggregates all nested entries on root without creating child nodes
+        let depth_zero = build_disk_tree(
+            Path::new("/Users/alice"),
+            &[
+                (PathBuf::from("/Users/alice/Downloads/a.iso"), 1000),
+                (PathBuf::from("/Users/alice/Documents/b.pdf"), 500),
+            ],
+            0,
+            TREE_MAX_CHILDREN,
+        );
+        assert_eq!(depth_zero.name, "alice");
+        assert_eq!(depth_zero.bytes, 1500);
+        assert_eq!(depth_zero.files, 2);
+        assert!(depth_zero.children.is_empty());
+
+        // 4. max_children overflow creates "Other items" node
+        let mut dir_entries = Vec::new();
+        for i in 0..8 {
+            dir_entries.push((
+                PathBuf::from(format!("/work/dir_{i:02}/item.bin")),
+                (i as u64 + 1) * 100,
+            ));
+        }
+        let capped = build_disk_tree(Path::new("/work"), &dir_entries, 4, 3);
+        assert_eq!(capped.children.len(), 4);
+        assert_eq!(capped.children.last().unwrap().name, "Other items");
+        assert_eq!(capped.children.last().unwrap().kind, "other");
+        assert_eq!(
+            capped.children.iter().map(|c| c.bytes).sum::<u64>(),
+            capped.bytes
+        );
+
+        // 5. >48 sibling files in one folder respects TREE_FILE_CHILD_TRACK_LIMIT
+        let many_files: Vec<(PathBuf, u64)> = (0..55)
+            .map(|i| (PathBuf::from(format!("/flat/file_{i:03}.dat")), 100))
+            .collect();
+        let flat_tree = build_disk_tree(Path::new("/flat"), &many_files, 4, 100);
+        assert_eq!(flat_tree.bytes, 5500);
+        assert_eq!(flat_tree.files, 55);
+        assert_eq!(flat_tree.children.len(), TREE_FILE_CHILD_TRACK_LIMIT + 1);
+        let other = flat_tree.children.last().unwrap();
+        assert_eq!(other.name, "Other items");
+        assert_eq!(other.files, 55 - TREE_FILE_CHILD_TRACK_LIMIT as u64);
+        assert_eq!(other.bytes, (55 - TREE_FILE_CHILD_TRACK_LIMIT as u64) * 100);
+    }
+
+    #[test]
+    fn macos_apfs_purgeable_and_tmutil_extended_fixtures() {
+        let full_diskutil = r#"
+   Device Identifier:        disk3s5
+   Device Node:              /dev/disk3s5
+   Whole:                    No
+   Volume Name:              Data
+   Mounted:                  Yes
+   Mount Point:              /System/Volumes/Data
+   Partition Type:           41504653-0000-11AA-AA11-00306543ECAC
+   File System Personality:  APFS
+   Container Total Space:    494.38 GB (494384795648 Bytes)
+   Container Free Space:     120.11 GB (120110000000 Bytes)
+   Non-purgeable Space:      101.69 GB (101686884224 Bytes)
+   Purgeable Space:          18.42 GB (18,423,115,776 Bytes) (15.3% free)
+"#;
+        assert_eq!(
+            parse_diskutil_apfs_purgeable(full_diskutil),
+            Some(18_423_115_776)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("   Purgeable Space:          0 B (0 Bytes)"),
+            Some(0)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: 500 KB"),
+            Some(500_000)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: 2 KiB"),
+            Some(2048)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: 12.5 MB"),
+            Some(12_500_000)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: 4 MiB"),
+            Some(4 * 1_048_576)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: 3.5 GB"),
+            Some(3_500_000_000)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: 1 TB"),
+            Some(1_000_000_000_000)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: 1 TiB"),
+            Some(1_099_511_627_776)
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Purgeable Space: Not Applicable"),
+            None
+        );
+        assert_eq!(
+            parse_diskutil_apfs_purgeable("Non-purgeable Space: 101.69 GB (101686884224 Bytes)"),
+            None
+        );
+        assert_eq!(parse_diskutil_apfs_purgeable(""), None);
+
+        // tmutil edge cases: empty, com.apple.os.update-* ignored, error output
+        assert!(parse_tmutil_local_snapshots("").is_empty());
+        assert!(parse_tmutil_local_snapshots("tmutil: No local snapshots found.").is_empty());
+        let mixed_tmutil = "\
+Snapshots for disk /:
+com.apple.os.update-MSU1234567890
+com.apple.TimeMachine.2026-11-29-093000.local
+com.apple.os.update-99887766
+";
+        assert_eq!(
+            parse_tmutil_local_snapshots(mixed_tmutil),
+            vec!["com.apple.TimeMachine.2026-11-29-093000.local".to_string()]
+        );
+    }
+
+    #[test]
+    fn duplicates_sort_places_original_before_copy() {
+        let dir = std::env::temp_dir().join(format!("sweepr-dupes-copy-order-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        for size in [1_024usize, 32_768usize] {
+            let sub = dir.join(format!("s_{size}"));
+            std::fs::create_dir_all(&sub).unwrap();
+            let payload: Vec<u8> = (0..size).map(|i| (i % 199) as u8).collect();
+            let orig = sub.join("invoice.pdf");
+            let copy_dash = sub.join("invoice - Copy.pdf");
+            let copy_paren = sub.join("invoice (1).pdf");
+            let copy_space = sub.join("invoice Copy.pdf");
+            std::fs::write(&copy_dash, &payload).unwrap();
+            std::fs::write(&copy_paren, &payload).unwrap();
+            std::fs::write(&copy_space, &payload).unwrap();
+            std::fs::write(&orig, &payload).unwrap();
+
+            let groups = find_duplicates_in(sub.to_string_lossy().as_ref(), MAX_FILES).unwrap();
+            assert_eq!(groups.len(), 1);
+            assert_eq!(
+                groups[0].files[0],
+                orig.to_string_lossy().to_string(),
+                "Original invoice.pdf must sort before Copy variants for size {size}"
+            );
+            assert_eq!(
+                groups[0].best_shot.as_deref(),
+                Some(orig.to_string_lossy().as_ref())
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn quarantine_uses_canonical_target_root() {
+        let dir = std::env::temp_dir().join(format!("sweepr-move-canon-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let scan_dir = dir.join("scan");
+        let dest_sub = dir.join("dest_parent/nested");
+        let dest_final = dir.join("dest_final");
+        std::fs::create_dir_all(&scan_dir).unwrap();
+        std::fs::create_dir_all(&dest_sub).unwrap();
+        std::fs::create_dir_all(&dest_final).unwrap();
+
+        let src_file = scan_dir.join("archive.zip");
+        std::fs::write(&src_file, vec![7u8; 4096]).unwrap();
+
+        // Pass uncanonicalized target_dir containing `..` segments
+        let uncanon_target = dest_sub.join("../../dest_final");
+        let moved_path = move_large_file_blocking(
+            scan_dir.to_string_lossy().as_ref(),
+            src_file.to_string_lossy().as_ref(),
+            uncanon_target.to_string_lossy().as_ref(),
+        )
+        .unwrap();
+
+        let canon_dest_final = std::fs::canonicalize(&dest_final).unwrap();
+        let expected_dest = canon_dest_final.join("archive.zip");
+        assert_eq!(PathBuf::from(&moved_path), expected_dest);
+        assert!(expected_dest.exists());
+        assert!(!src_file.exists());
+        assert!(!moved_path.contains(".."));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
