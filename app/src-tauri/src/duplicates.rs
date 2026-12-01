@@ -1642,18 +1642,35 @@ com.apple.TimeMachine.2026-11-25-180000.local
         assert_eq!(empty.files, 0);
         assert!(empty.children.is_empty());
 
-        // 2. Windows C:\ root label
-        let win_root = build_disk_tree(
-            Path::new(r"C:\"),
-            &[(PathBuf::from(r"C:\Users\alice\file.bin"), 4096)],
-            TREE_MAX_DEPTH,
-            TREE_MAX_CHILDREN,
-        );
-        assert_eq!(win_root.name, r"C:\");
-        assert_eq!(win_root.bytes, 4096);
-        assert_eq!(win_root.files, 1);
-        assert_eq!(win_root.children.len(), 1);
-        assert_eq!(win_root.children[0].name, "Users");
+        // 2. OS root label (C:\ on Windows, / on Unix)
+        #[cfg(windows)]
+        {
+            let win_root = build_disk_tree(
+                Path::new(r"C:\"),
+                &[(PathBuf::from(r"C:\Users\alice\file.bin"), 4096)],
+                TREE_MAX_DEPTH,
+                TREE_MAX_CHILDREN,
+            );
+            assert_eq!(win_root.name, r"C:\");
+            assert_eq!(win_root.bytes, 4096);
+            assert_eq!(win_root.files, 1);
+            assert_eq!(win_root.children.len(), 1);
+            assert_eq!(win_root.children[0].name, "Users");
+        }
+        #[cfg(not(windows))]
+        {
+            let unix_root = build_disk_tree(
+                Path::new("/"),
+                &[(PathBuf::from("/Users/alice/file.bin"), 4096)],
+                TREE_MAX_DEPTH,
+                TREE_MAX_CHILDREN,
+            );
+            assert_eq!(unix_root.name, "/");
+            assert_eq!(unix_root.bytes, 4096);
+            assert_eq!(unix_root.files, 1);
+            assert_eq!(unix_root.children.len(), 1);
+            assert_eq!(unix_root.children[0].name, "Users");
+        }
 
         // 3. max_depth = 0 aggregates all nested entries on root without creating child nodes
         let depth_zero = build_disk_tree(
