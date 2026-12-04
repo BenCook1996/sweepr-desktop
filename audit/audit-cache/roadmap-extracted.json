@@ -1,0 +1,464 @@
+[
+  {
+    "pri": "P0",
+    "id": "P0-01",
+    "title": "Gate Pre-Consent Attribution Cookies & LocalStorage Behind Consent in UK/EEA",
+    "effort": "Medium (2h)",
+    "impact": "Critical Legal & Trust",
+    "fields": {
+      "Target Page(s)": "29+ public, legal, switcher, tool routes & /download",
+      "Exact File(s) & Line(s)": "server/public/attribution.js:8-66,135-158,205-218; server/src/app.ts:2743,2772,2816; server/public/analytics.js:240,293",
+      "Pillar / Principle Violated": "UK PECR Reg 6 / UK GDPR · Privacy Irony (DISC-05) · Mental Model",
+      "Tribunal Guardrails": "CONF-11 (CRM-01): Hold persistent 90-day cookies and localStorage writes behind consent in UK/EEA (Europe/*, Atlantic/*). Keep in-memory window.__sweeprAttrMemory, ?ref= link-rewriting, POST /api/affiliate/click, and A3 IP-based Windows fallback active pre-consent; flush on applyCookieConsentChoice(\"granted\").",
+      "Exact Implementation Fix": "Mirror analytics.js UK/EEA consent helper in attribution.js; guard /download setCookie(c,\"sweepr_attr_id\") behind consent or non-UK/EEA while retaining computeIpOsFingerprint fallback."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-02",
+    "title": "Unblock GA4 Regional Endpoint in CSP, Fix Phantom Trackers & Disclose Clarity in /privacy",
+    "effort": "Low (30m)",
+    "impact": "Critical Legal & Analytics",
+    "fields": {
+      "Target Page(s)": "privacy (F), home, pricing, order & all analytics.js pages",
+      "Exact File(s) & Line(s)": "server/src/security.ts:374; server/public/privacy.html:146-170; server/public/analytics.js:565-596; server/public/index.html:1763",
+      "Pillar / Principle Violated": "UK GDPR Art. 13 · Privacy Accuracy (DISC-05) · Helpful Microcopy",
+      "Tribunal Guardrails": "CONF-12 (CRM-02): Extend connect-src ONLY with https://*.google-analytics.com https://*.analytics.google.com https://*.clarity.ms. Remove phantom Bing/Reddit/OpenAI from privacy.html:170 and disclose Clarity, GA4, Meta, Android automatic redacted crash logs (DATA_SAFETY.md:62), and #email blur capture while preserving /v1/telemetry/event, /v1/telemetry/crash, Benjamin Cook, Worthing address, href=\"/about\", and November 2026. Scope SmartScreen 12s modal to binary .exe/.msi (?stream=1).",
+      "Exact Implementation Fix": "Update securityHeaders() connect-src in security.ts:374; replace privacy.html:170 tracker list and fix Section 2/3 AI-heuristic claims using signed-off A-grade copy."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-03",
+    "title": "Fix /order 11 Contrast Fails, Hidden <h1> & Disclose/Deduplicate #email Blur Lead Capture",
+    "effort": "Medium (1.5h)",
+    "impact": "Critical Conversion & Accessibility",
+    "fields": {
+      "Target Page(s)": "order, order-de, order-fr, order-es",
+      "Exact File(s) & Line(s)": "server/public/order.html:201,352,357-360,432,440,623,632,824,885,920,989,1060,3588; server/public/analytics.js:633-668",
+      "Pillar / Principle Violated": "WCAG 2.2 AA 1.4.3 · Semantic HTML · CRM-04 Transparency",
+      "Tribunal Guardrails": "CONF-13 (CRM-04, CRM-05): Deduplicate analytics.js:633 vs order.html:3588 so POST /api/lead fires once per blur; add 1-line recovery-email notice below #email; preserve #email, #cardName, #termsConsent, #legalConsent, #orderForm, #expressGPayBtn, #checkoutError, #totalTodayText, 8 PlanIds across 30 currencies, and scope #discountModal 14-day copy strictly to Monthly.",
+      "Exact Implementation Fix": "Delete hidden <h1 id=\"bannerTitle\"> and promote #orderPlanDeviceHeading (432) to <h1>; add background-color:#0d6847 on .btn-purchase; fix 11 contrast ratios (PayPal #003087, GPay #F28B82, gray-300/400 -> #505854); remove hardcoded $116.98 / £89.98."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-04",
+    "title": "Unify 30-Day / 14-Day Monthly Refund Policy & All 5 Consumer + Team SKUs Sitewide",
+    "effort": "Medium (2h)",
+    "impact": "Critical Revenue & Trust",
+    "fields": {
+      "Target Page(s)": "home, support, 20 /vs/* & /alternatives/*, clean-item-guide (380 URLs), tools-hub, pc-cache-calculator, safe-to-delete, state-of-windows-storage, feeds-and-manifests, email-a10, crm-dashboard, tools-slug-retired",
+      "Exact File(s) & Line(s)": "index.html:1351,1593-1645; support.html:174,220,252,254; vs/*.html & alternatives/*.html:124,220; app.ts:1065,1086; llms-index.ts:224,271,345; pseo.ts:1192,1912,2088; safe-to-delete.ts:1835; experiments.ts:25,33; telemetry-truth.ts:1029; transactional-tools.ts:422,636,949,954; download-recovery.ts:1088,1117; crm/index.html:1178,1261,2592",
+      "Pillar / Principle Violated": "Cross-Page Consistency (DISC-01, DISC-02) · Trust",
+      "Tribunal Guardrails": "CONF-06 (SEO-07 preserve <!--email_off-->support@sweeprcleaner.com<!--/email_off--> on /support), CONF-07 (SEO-08 keep \"14-day /refund\" scoped to Monthly in llms.txt & sync static file), CONF-10 (patch transactional-tools.ts in-place), CONF-14 (keep checker_cta_copy_v1 ID), CONF-15 (atomically update 20 HTML files + app.ts:1065,1086 + llms-index.ts:345 regex).",
+      "Exact Implementation Fix": "Sync stale 14-day copy to 30-day guarantee on Annual/Solo/6-Mo/Lifetime/Team (14-day Monthly); surface Solo Annual (£29.99/yr 1 device) and Lifetime v1.x (£79.99); fix CRM Lifetime VIP $199.00 -> £79.99 / $99.99."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-05",
+    "title": "Wire Retention Cancel-Save, Win-Back, past_due Dunning, Invoices & Referral Code in /dashboard",
+    "effort": "Medium (3h)",
+    "impact": "Critical Retention & Churn",
+    "fields": {
+      "Target Page(s)": "dashboard (Pillar E: F)",
+      "Exact File(s) & Line(s)": "server/public/dashboard.html:107-160,166-168,355-357,450,531,547-554,584-585; server/src/app.ts:5489-6360,8623",
+      "Pillar / Principle Violated": "SaaS Lifecycle Stage 5 (Retention F) · Involuntary Churn · Error Prevention",
+      "Tribunal Guardrails": "CRM-06, CRM-07: Wire existing authenticated /api/portal/* endpoints and /api/dashboard-data fields without altering API auth contracts.",
+      "Exact Implementation Fix": "Render current_period_end, payment_method, invoices table, referral_code (/r/:code), and high-contrast past_due dunning banner; replace window.confirm() with inline modals wiring claim-retention-discount, switch-to-monthly, claim-winback, and typed DELETE; hide add-ons for lifetime/inactive plans."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-06",
+    "title": "Ship Branded HTML email-canceled, Delete Fabricated GB in email-a6 & Fix email-activated Key Layout",
+    "effort": "Low (45m)",
+    "impact": "Critical Retention & Day-0 Activation",
+    "fields": {
+      "Target Page(s)": "email-canceled (F), email-a6-renewal-recap, email-activated",
+      "Exact File(s) & Line(s)": "server/src/email.ts:297,354,372,386,391,395; server/src/renewal-recap.ts:92-94,185-186",
+      "Pillar / Principle Violated": "Peak-End Rule · Anti-Scareware Integrity · WCAG AA Contrast",
+      "Tribunal Guardrails": "CRM-07: Preserve sendSubscriptionEmail() signature and emailTestHook dispatch path.",
+      "Exact Implementation Fix": "Build #0d6847 HTML template for email-canceled with SWEEPR Free continuity + /dashboard CTA; remove scanCount*3.2+cleanCount*6.4 fabricated GB math in renewal-recap.ts:92-94 and route to /login; fix email-activated key CSS (20px; letter-spacing:1.5px; word-break:break-all), #0d6847 buttons, and Mac/Win CTA."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-07",
+    "title": "Fix Dunning STAY30 Double-Sub Trap, Reconcile 3-Day vs 7-Day Grace & Fix AlternativeTo URL",
+    "effort": "Low (30m)",
+    "impact": "Critical Margin & Advocacy",
+    "fields": {
+      "Target Page(s)": "email-a13-dunning, email-a13-churn-winback, email-a14-aha-milestone",
+      "Exact File(s) & Line(s)": "server/src/download-recovery.ts:1209,1221,1233,1251,1349-1350,1526; server/src/config.ts:196",
+      "Pillar / Principle Violated": "Involuntary Churn Prevention · Error Prevention · Information Scent",
+      "Tribunal Guardrails": "CRM-06: Preserve A13/A14 email triggers and telemetry counters.",
+      "Exact Implementation Fix": "Remove/gate STAY30 /order link on t0_immediate dunning so expired-card users update payment on hostedInvoiceUrl; unify config.ts:196 pastDueGraceDays with download-recovery.ts:1209 and fix T+72h \"Final 48h\" math; fix download-recovery.ts:1526 to canonical https://alternativeto.net/software/sweeprcleaner/."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-08",
+    "title": "Eliminate Systemic Mobile Overflows (+102px–+251px Home, +18px Header, +207px /vs/ccleaner, +60px /trust, +57px /safe-to-delete)",
+    "effort": "Low (45m)",
+    "impact": "High Mobile UX & SEO",
+    "fields": {
+      "Target Page(s)": "home, home-de/fr/es, all 25 Editorial Shell routes",
+      "Exact File(s) & Line(s)": "server/public/index.html:206,553; server/public/sweepr-editorial.css:174-255,383; server/public/vs/*.html:110; server/public/trust.html",
+      "Pillar / Principle Violated": "Mobile Responsiveness (390px / 768px) · CONF-09 · CONF-14",
+      "Tribunal Guardrails": "CONF-09 (SEO-09): Shorten top .ed-status-safe pills while keeping exact \"iOS (Safari web companion / TestFlight beta)\" in body/table; CONF-14 (CRM-06): Keep checker_cta_copy_v1 ID and attributes intact.",
+      "Exact Implementation Fix": "Add overflow-x:hidden on html and white-space:normal on .trust-point in index.html; adjust .header-controls / .site-header-inner below 420px (and 768px for /trust); set .ed-status and .ed-actions a to white-space:normal; max-width:100% on mobile."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-09",
+    "title": "Implement Branded Editorial Shell app.notFound 404 Handler (+590px Mobile Overflow Fix)",
+    "effort": "Low (30m)",
+    "impact": "Critical Trust & Recovery",
+    "fields": {
+      "Target Page(s)": "404-not-found (F), bloat-watch-retired",
+      "Exact File(s) & Line(s)": "server/src/app.ts:1183,9923",
+      "Pillar / Principle Violated": "Jakob's Law · Error Prevention · Peak-End Rule · SEO-06/07",
+      "Tribunal Guardrails": "CONF-05 (SEO-06, SEO-07): Register app.notFound(...) strictly at end of createApp() after all 301s; return JSON 404 for /api/*, /v1/*, /webhooks/*; return HTTP 404 with X-Robots-Tag: noindex, nofollow, .site-header, /sweepr-editorial.css, zero emojis, and clean /download (no rel=\"nofollow\" per SEO-04).",
+      "Exact Implementation Fix": "Add app.notFound() using ui-shell.ts renderEditorialHead + renderSiteHeader + renderSiteFooter with verb-first recovery CTAs (/download, /safe-to-delete, /clean, /, /support)."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-10",
+    "title": "Remove Forced ORDER_DRAFT_REDIRECT_PATHS & i18n.js Loop + Fix Sticky sweepr_lang Poisoning",
+    "effort": "Low (45m)",
+    "impact": "Critical Funnel & i18n",
+    "fields": {
+      "Target Page(s)": "home, home-de/fr/es, pricing, pricing-de/fr/es, vs/*, alternatives/*, clean*, order",
+      "Exact File(s) & Line(s)": "server/src/app.ts:850-860; server/public/i18n.js:2,8; server/public/order.html:3543-3568",
+      "Pillar / Principle Violated": "Mental Model · User Control · Google Ads Compliance (CRM-03)",
+      "Tribunal Guardrails": "CONF-16 (CRM-03): Replace forced 302/JS redirects and silent 800ms autofill poller with a dismissible \"Resume Your Checkout ->\" banner; preserve sessionStorage.sweepr_order_draft prefill on /order (?plan= precedence per T5-ADV-9) and deletion on /checkout/success.",
+      "Exact Implementation Fix": "Delete ORDER_DRAFT_REDIRECT_PATHS middleware in app.ts:850-860 and i18n.js:2 redirect IIFE; scope localStorage.sweepr_lang in i18n.js:8 so /de|/fr|/es never overwrite English canonical URLs."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-11",
+    "title": "Pull /pricing Configurator Above Mobile Fold & Remove Hardcoded $51.99 Preview",
+    "effort": "Low (30m)",
+    "impact": "High Mobile Pricing Conversion",
+    "fields": {
+      "Target Page(s)": "pricing, pricing-de, pricing-fr, pricing-es",
+      "Exact File(s) & Line(s)": "server/public/pricing.html:511-513,701,1119-1284",
+      "Pillar / Principle Violated": "Inverted Pyramid · Serial Position · 30-Currency Accuracy",
+      "Tribunal Guardrails": "CONF-13 (CRM-05): Keep var CATALOG = {...} structure, 8 PlanIds, and TCO 2-yr/3-yr assertions intact.",
+      "Exact Implementation Fix": "Add .w3-card { order: -1; } below 980px so #pTabAnnual moves above y=844px; replace hardcoded $51.99 in #pWelcomeUsdPreview (701) with dynamic PRICING_BY_CURRENCY formatting; add missing i18n-dict.js keys."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-12",
+    "title": "Fix /ios-app Localhost Leak, user-scalable=no, Missing <h1> & 0 B Orb + /share/win Localhost OG",
+    "effort": "Medium (1h)",
+    "impact": "Critical Mobile & Social Sharing",
+    "fields": {
+      "Target Page(s)": "ios-app (D), share-win (D)",
+      "Exact File(s) & Line(s)": "server/src/app.ts:2376,2428,2432-2437,2462-2474,2528,2584,2600,2952",
+      "Pillar / Principle Violated": "WCAG 1.4.4/1.3.1 · Security · Viral OG Integrity",
+      "Tribunal Guardrails": "SEO-05 (keep noindex, nofollow on /ios-app and /share/win).",
+      "Exact Implementation Fix": "Delete http://127.0.0.1:8788/api/support/contact fallback (2600) and user-scalable=no (2376); promote #scanHeadline (2428) to <h1>; label 4 inputs; replace fake 0 B SMART SCAN orb with Photo/Video SHA-256 picker primary CTA; replace http://localhost:8787/share/win.svg (2952) with config.publicUrl PNG og:image."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-13",
+    "title": "Fix /download Contrast, page() <p> Hack, Wrong /checkout/* Canonicals & Robots Headers",
+    "effort": "Low (45m)",
+    "impact": "High Onboarding & SEO Hygiene",
+    "fields": {
+      "Target Page(s)": "download, checkout-success, checkout-cancel, checkout-portal-return, order, dashboard, delete-account, ios-app",
+      "Exact File(s) & Line(s)": "server/src/app.ts:965,972,1259-1277,2138,2178,2182,2290,5475,5866-5878,9878-9890; server/public/order.html:9",
+      "Pillar / Principle Violated": "SEO-05 Robots Parity · WCAG Contrast · Error Prevention · Peak-End Rule",
+      "Tribunal Guardrails": "CONF-04 (SEO-05): Parameterize page(..., opts?: { canonicalPath?: string }) defaulting to \"/download\" so /download?platform=picker test passes while /checkout/* emits its own canonical + X-Robots-Tag: noindex, nofollow; never apply noindex to /trust.",
+      "Exact Implementation Fix": "Darken Recommended badge to #073825 (13.4:1); swap page() <p> wrapper to <div class=\"page-body\">; check if (!res.ok) throw in __bindDlEmail; add /dashboard + /support CTAs on /checkout/success and retry/support CTAs on /checkout/cancel & /checkout/portal-return; align order.html:9 to noindex, nofollow."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-14",
+    "title": "Add /trust to sitemap.xml (101->102) & Remap 4 Orphaned CUSTOM_GSC_TITLES Keys",
+    "effort": "Low (30m)",
+    "impact": "High Organic Authority & CTR",
+    "fields": {
+      "Target Page(s)": "trust, feeds-and-manifests, clean-item-guide",
+      "Exact File(s) & Line(s)": "server/public/sitemap.xml; server/src/app.ts:1143-1173; server/src/pseo.ts:254,262,263,272; server/src/seo/product-advisor.ts:1055,1057; 6 test suites",
+      "Pillar / Principle Violated": "SEO-01 Sitemap Authority · SEO-03 CTR Titles · Information Scent",
+      "Tribunal Guardrails": "CONF-01 (SEO-01): Add /trust (101->102) AND atomically update all 6 test suites (e2e-seo-hygiene, editorial-redesign-audit, challenger-m1, challenger-m6-1, challenger-m6-3, e2e-p0-verification:2742) without dropping any of the 69 guides. CONF-02 (SEO-03): Remap the 4 dead keys to live slugs without touching the 14 locked CTR titles.",
+      "Exact Implementation Fix": "Insert /trust into sitemap.xml (UTF-8 no-BOM) and update 6 test assertions to 102; remap adobe-media-cache, pip-cache, delivery-optimization, chrome-gpu-shader-cache in pseo.ts & product-advisor.ts."
+    }
+  },
+  {
+    "pri": "P0",
+    "id": "P0-15",
+    "title": "Fix /giveaway nofollow & Contrast, /login Contrast & ?next= Redirect, & Email Contrast Fails",
+    "effort": "Low (30m)",
+    "impact": "High Compliance & Accessibility",
+    "fields": {
+      "Target Page(s)": "giveaway, login, email-a3-download-recovery, email-giveaway-lifecycle",
+      "Exact File(s) & Line(s)": "server/src/giveaway.ts:428,466,504,579,830,858; server/public/login.html:334; server/src/download-recovery.ts:163,165",
+      "Pillar / Principle Violated": "SEO-04 nofollow · WCAG 2.2 AA Contrast · Enterprise Handoff",
+      "Tribunal Guardrails": "CONF-03 (SEO-04): Add rel=\"nofollow\" on #gotdUpgradeLink (/order) and any new /login links.",
+      "Exact Implementation Fix": "Change #059669 buttons to #0d6847 (6.80:1) across giveaway.ts & download-recovery.ts; fix #94a3b8 footers to #475569 and login.html #haveCodeBtn text-green-700; remove duplicate GOTD-2026-SWEEPR label and disable closed giveaway form; honor ?next= in login.html:334."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-01",
+    "title": "Enforce >=44x44px Mobile Tap Targets & >=12px Minimum Text Across All 56 Rendered Routes",
+    "effort": "Medium (2h)",
+    "impact": "High Mobile Usability",
+    "fields": {
+      "Target Page(s)": "home (73), state-of-windows-storage (60), clean-directory (48), safe-to-delete (41), about (39), trust (36), pc-cache-calculator (33), 20 switchers (24-32), support (26), pricing (25), order (23), download (5-15)",
+      "Exact File(s) & Line(s)": "server/public/sweepr-editorial.css; server/public/index.html:337,359,798,986; server/public/pricing.html:557-766; server/public/order.html:771-973; server/src/app.ts:1592-2348",
+      "Pillar / Principle Violated": "Fitts's Law (#1 Most Violated UX Law: 56 Pages) · WCAG 2.5.8",
+      "Tribunal Guardrails": "SEO-07: Preserve Editorial Shell CSS structure and visual tokens.",
+      "Exact Implementation Fix": "Set min-height:44px; min-width:44px on .ed-filter-pill, .brand-link, .header-cta, .ed-crumb a, .ed-meta-row a, inline footer links, and form checkboxes (via label padding); raise .ed-kpi-label, .ed-verdict-label, .trust-point, and .plan-switch-sub to >=12px."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-02",
+    "title": "Condense 190-Word Quick Verdicts, Trim Hero .ed-actions (4->2 Buttons) & Deduplicate Caveats Across 20 Switchers",
+    "effort": "High (4h)",
+    "impact": "High BoFu Switcher Conversion",
+    "fields": {
+      "Target Page(s)": "All 10 /vs/* and 10 /alternatives/* pages (Batch 3)",
+      "Exact File(s) & Line(s)": "server/public/vs/*.html:110-125,165-224; server/public/alternatives/*.html:110-182",
+      "Pillar / Principle Violated": "Write for Scannability · Choice Overload · Hick's Law · Progressive Disclosure",
+      "Tribunal Guardrails": "CONF-03 (keep >=4 inbound links to all 69 guides + rel=\"nofollow\" rules), CONF-08 (keep 5 <h3 class=\"ed-h3\"> matching ItemList on /alternatives/*), CONF-09 (preserve every required SEO-09 Mac token in body/<details> with zero forbidden strings).",
+      "Exact Implementation Fix": "Convert Quick Verdicts to 2 scannable bullets (<=70 words) and Card #1 prose to ~55 words; trim hero .ed-actions to 1 primary (/download) + 1 secondary (/pricing or /order rel=\"nofollow\") above 844px fold; state Quarantine budget once in Safety row; tuck SHA-256 & CLI strings in <details>."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-03",
+    "title": "Rewrite / Hero for Competitor Swap Test, Strip Rust Symbols from Consumer Copy & Cut Duplicate Grids",
+    "effort": "Medium (2h)",
+    "impact": "High Homepage Conversion",
+    "fields": {
+      "Target Page(s)": "home, home-de, home-fr, home-es",
+      "Exact File(s) & Line(s)": "server/public/index.html:1128-1178,1234-1248,1368-1600",
+      "Pillar / Principle Violated": "Competitor Swap Test · Plain Language · Law of Pragnanz · Paradox of Active User",
+      "Tribunal Guardrails": "SEO-04 (keep rel=\"nofollow\" on /order CTA), SEO-08 (preserve Organization & SoftwareApplication schema).",
+      "Exact Implementation Fix": "Apply signed-off A-grade Hero H1/lead/trust chips; strip scanner.rs/vault.rs/access_mode(0) symbols from consumer tabs; cut duplicate second .semantic-grid and trim 10-card screenshot wall to 3 annotated captures; add Smart Scan preview above fold."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-04",
+    "title": "Replace External cdn.tailwindcss.com on /pair & /delete-account and Fix OTP/Key Label Confusion",
+    "effort": "Low (45m)",
+    "impact": "Medium Security & UX",
+    "fields": {
+      "Target Page(s)": "pair, delete-account",
+      "Exact File(s) & Line(s)": "server/src/app.ts:5866-5950,7152-7390",
+      "Pillar / Principle Violated": "Uniform Connectedness · Postel's Law · Doherty Threshold · SEO-05",
+      "Tribunal Guardrails": "CONF-04 (SEO-05): Add X-Robots-Tag + meta noindex, nofollow on /delete-account; preserve Google Play/App Store account-deletion flow.",
+      "Exact Implementation Fix": "Replace https://cdn.tailwindcss.com with /vendor/tailwind.min.css; fix 2.36:1 divider contrast; separate 6-digit OTP input from \"(or Subscription Key)\" on /delete-account (5901); add /login & /dashboard fallback when /pair opens without ?token=."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-05",
+    "title": "Fix Interactive Tool Proximity, Silent catch {} Errors, BreadcrumbList Parity & Mobile Folds",
+    "effort": "Medium (2h)",
+    "impact": "High Tool Engagement",
+    "fields": {
+      "Target Page(s)": "safe-to-delete, pc-cache-calculator, state-of-windows-storage, clean-directory, clean-item-guide",
+      "Exact File(s) & Line(s)": "server/src/safe-to-delete.ts:1697,1829-1906,2049; server/src/pseo.ts:974-1045,1447-1474,1816-1829; server/src/seo/telemetry-truth.ts",
+      "Pillar / Principle Violated": "Law of Proximity · Visibility of System Status · SEO-08",
+      "Tribunal Guardrails": "CONF-08 (SEO-08): Change /safe-to-delete BreadcrumbList pos 1 to \"Home\" while keeping pos 2 { name:\"Tools\", item:\"https://sweeprcleaner.com/tools\" }.",
+      "Exact Implementation Fix": "Move #resultsContainer directly beneath #kpiSummary on /safe-to-delete; dock totals beside/above presets on /pc-cache-calculator; replace empty catch (e) {} with explicit error alerts in runAudit() & inline checker; add top jump/CTA strip on /state-of-windows-storage."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-06",
+    "title": "Surface SCAN5GB20 in email-a10 Body, Add ?ref= Banner on /order & Unify Add-On Naming",
+    "effort": "Medium (1.5h)",
+    "impact": "High Recovery & Consistency",
+    "fields": {
+      "Target Page(s)": "order, dashboard, email-a10-scan-abandonment, email-renewal-reminder, email-download-backup-welcome, email-support-notification",
+      "Exact File(s) & Line(s)": "server/src/download-recovery.ts:1076-1119; server/public/order.html:493,515,2303; server/public/dashboard.html:114,142; server/src/email.ts:433,446,451,485-535",
+      "Pillar / Principle Violated": "Information Scent · Voice Consistency · Self-Serve Support Handoff",
+      "Tribunal Guardrails": "CRM-01, CRM-06, CRM-07: Keep coupon redemption & emailTestHook paths intact.",
+      "Exact Implementation Fix": "Put SCAN5GB20 (20% Off) + legal footer in email-a10; render \"+30 Days Free Pro\" confirmation banner on /order?ref=; standardize add-on names in dashboard.html; route email-renewal-reminder to /login?email=...; delegate sendSupportNotificationEmail to dispatchEmail()."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-07",
+    "title": "Complete DE/FR/ES Localized Metadata, EUR Currency Defaults & Missing Dictionary Translations",
+    "effort": "High (3h)",
+    "impact": "High International Conversion",
+    "fields": {
+      "Target Page(s)": "home-de, home-fr, home-es, pricing-de, pricing-fr, pricing-es, order-de, order-fr, order-es",
+      "Exact File(s) & Line(s)": "server/src/app.ts:863-953; server/public/i18n-dict.js; server/public/index.html:1942-2128; server/public/pricing.html:1119-1378; server/public/order.html:1036-1135",
+      "Pillar / Principle Violated": "Conversational Voice · Localization Parity · Currency Consistency",
+      "Tribunal Guardrails": "SEO-05 (preserve noindex, follow on /de|/fr|/es and noindex, nofollow on /*/order).",
+      "Exact Implementation Fix": "Add localized titles/H1s/meta for /de|fr|es/order in LOCALIZED_META; default /de|/fr|/es currency to EUR when no geo/query override exists; translate \"Apply WELCOME20\", \"Annual · Save 58%\", \"FIRST-TIME TRIAL\", and fix French/Spanish Oxford commas."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-08",
+    "title": "Populate whenNotToDelete / warning on 42 Indexed Guides & Enrich 33 Thin (<75w) Indexed Guides",
+    "effort": "High (4h)",
+    "impact": "High Organic Rankings & Safety Trust",
+    "fields": {
+      "Target Page(s)": "clean-item-guide (69 indexed / 380 total)",
+      "Exact File(s) & Line(s)": "server/src/data/clean-items.json; server/src/pseo.ts:1884-1888",
+      "Pillar / Principle Violated": "Proof of Work · Helpful Microcopy · SEO Content Depth",
+      "Tribunal Guardrails": "SEO-02 (69 indexed guides), SEO-03 (preserve 14 locked CTR titles/substrings), SEO-08 (no HowTo/FAQPage JSON-LD), SEO-10 (never claim Windows captures on Mac/iOS/Android guides).",
+      "Exact Implementation Fix": "Author genuine whenNotToDelete/warning caveats for all 42 missing indexed guides and expand the 33 thin indexed guides above 75 words."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-09",
+    "title": "Fix Self-Link on /vs/ccleaner, Broken product-advisor.ts / bloat-watch.ts Links & Patch transactional-tools.ts In-Place",
+    "effort": "Low (30m)",
+    "impact": "Medium SEO & Build Stability",
+    "fields": {
+      "Target Page(s)": "vs-ccleaner, tools-slug-retired, bloat-watch-retired, crm-weekly-mockups",
+      "Exact File(s) & Line(s)": "server/public/vs/ccleaner.html:257; server/src/transactional-tools.ts:33-653; server/src/seo/product-advisor.ts:1424; server/src/seo/bloat-watch.ts:157,913",
+      "Pillar / Principle Violated": "Information Scent · SEO-07 · CONF-10 (In-Place Hygiene)",
+      "Tribunal Guardrails": "CONF-10 (REJECT deleting TRANSACTIONAL_TOOLS / renderTransactionalToolPage because app.ts:757, keywords.ts:12,940,2141, and e2e-p2-p3-acceptance.test.ts depend on them).",
+      "Exact Implementation Fix": "Replace /vs/ccleaner self-link (257) with /vs/wise-disk-cleaner; patch 4 stale targetCleanSlugs + 14-day copy + strip emojis in transactional-tools.ts in-place; fix /clean/app/winsxs -> /clean/folder/winsxs in product-advisor.ts:1424 and retired /bloat-watch/ links."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-10",
+    "title": "Update /crm Specs, Add solo_annual/team_* Modals, Fix Contrast & Replace alert()/confirm()",
+    "effort": "Medium (2h)",
+    "impact": "Medium Internal Ops Reliability",
+    "fields": {
+      "Target Page(s)": "crm-dashboard, crm-audit-report, crm-weekly-mockups",
+      "Exact File(s) & Line(s)": "server/public/crm/index.html:171,210,345,403-405,1162-1321,4090-4397; server/public/crm/sweepr-audit-report.html:54,110,163,316",
+      "Pillar / Principle Violated": "Operational Truth · WCAG Contrast · Flow",
+      "Tribunal Guardrails": "CRM-07 (preserve adminBasicAuth and /api/crm/* endpoints).",
+      "Exact Implementation Fix": "Add solo_annual & team_* to Grant/Create modals; update Node 22->24, Stripe v17->v23, unify grace-day note, reconcile USD/GBP MRR/ROAS labels; replace text-slate-500 with text-slate-400; add type=\"button\" & aria-label; replace alert()/confirm() with showToast()/inline modal."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-11",
+    "title": "Fix /enterprise Placeholder Mismatch, Add Destructive Confirms & Improve /support & /refund Handoffs",
+    "effort": "Medium (1.5h)",
+    "impact": "Medium Trust & B2B UX",
+    "fields": {
+      "Target Page(s)": "enterprise, support, refund, terms, about, trust",
+      "Exact File(s) & Line(s)": "server/public/enterprise.html:529; server/src/enterprise.ts:770; server/public/support.html:188,228,298; server/public/refund.html:194-198",
+      "Pillar / Principle Violated": "Self-Serve Support Handoffs · Error Prevention · Goal-Gradient",
+      "Tribunal Guardrails": "SEO-04 (add rel=\"nofollow\" on /login link added to /refund), SEO-07 (keep <!--email_off--> on /support & wrap any new mailto instances).",
+      "Exact Implementation Fix": "Align ptk_org_REPLACE vs ptk_REPLACE and add confirmation modals before seat/token revocation in enterprise.html; add quick topic chips + mailto fallback on /support error + fix \"Frequently Answered Questions\" typo; add 2-step refund guide on /refund."
+    }
+  },
+  {
+    "pri": "P1",
+    "id": "P1-12",
+    "title": "Reconcile MSIX Publisher GUID, pad.xml Specs, Mac DMG Hash, Homebrew Tab Parity & .agents/ Docs",
+    "effort": "Medium (1.5h)",
+    "impact": "Medium Store & Directory Credibility",
+    "fields": {
+      "Target Page(s)": "download, feeds-and-manifests (pad.xml), docs & .agents/ baseline",
+      "Exact File(s) & Line(s)": "packaging/msix/AppxManifest.xml:19; server/public/pad.xml:30-51; server/src/app.ts:2024,2095; docs/trust-verification.md:62; docs/store-submissions.md:97; .agents/*.md",
+      "Pillar / Principle Violated": "Store Parity (DISC-03, DISC-04, DISC-06, DISC-07)",
+      "Tribunal Guardrails": "SEO-09 (preserve brew install --cask sweepr-cleaner and zero live MAS/Setapp claims).",
+      "Exact Implementation Fix": "Replace CN=00000000... placeholder on MSIX submission; update pad.xml RAM (<40 MB), OS list, 5-SKU pricing, and remove 3-Pass Shredder claim; align DMG release checksum (7,420,734 B); swap winget -> brew install --cask sweepr-cleaner on Mac tab; purge stale 12MB/DoD 5220.22-M claims in .agents/."
+    }
+  },
+  {
+    "pri": "P2",
+    "id": "P2-01",
+    "title": "Constrain Desktop Prose Line Length to <=68ch Across Editorial, Checkout, Pricing & Giveaway",
+    "effort": "Low (30m)",
+    "impact": "Medium Readability",
+    "fields": {
+      "Target Page(s)": "order (171ch), pricing (110ch), safe-to-delete (101ch), giveaway (100ch), vs/* & alternatives/* & clean (97ch), support & state-of-windows-storage (95ch), share-win (91ch), pc-cache-calculator (89ch)",
+      "Exact File(s) & Line(s)": "server/public/sweepr-editorial.css:329-334; server/public/order.html:1029; server/public/pricing.html:914; server/src/giveaway.ts",
+      "Pillar / Principle Violated": "Typography & Reading Measure (55-75ch)",
+      "Tribunal Guardrails": "None — purely CSS measure constraint.",
+      "Exact Implementation Fix": "Add max-width: 68ch to .ed-prose p, .ed-prose li, .ed-card p in sweepr-editorial.css and wrap footer/intro paragraphs in pricing.html, order.html, and giveaway.ts."
+    }
+  },
+  {
+    "pri": "P2",
+    "id": "P2-02",
+    "title": "Unify 4 Visual UI Systems & Delete Decorative AI Tells (greenPulse, blur-3xl Orbs, Dark Banner, SVG Sparkles)",
+    "effort": "Medium (2h)",
+    "impact": "Medium Visual Craft",
+    "fields": {
+      "Target Page(s)": "home, pricing, order, privacy, download, dashboard, ios-app",
+      "Exact File(s) & Line(s)": "server/public/order.html:196-203,1039-1059; server/public/pricing.html:773-787; server/public/index.html:352,1045; server/public/privacy.html:78; server/src/app.ts:1540; server/public/dashboard.html:235-254",
+      "Pillar / Principle Violated": "Data-Ink Ratio · Aesthetic-Usability · Selective Attention",
+      "Tribunal Guardrails": "CONF-13 (keep #discountModal ID & Monthly 14-day test match intact).",
+      "Exact Implementation Fix": "Delete @keyframes greenPulse, blur-3xl orbs, bg-clip-text gradient text, decorative 4-point SVG sparkles, .pulse-dot, and dead .header-controls-inner-unused; restyle #discountModal and #0f172a Security Suite banner to light #efece4/#f7f5f0 editorial surfaces."
+    }
+  },
+  {
+    "pri": "P2",
+    "id": "P2-03",
+    "title": "Embed Annotated Screenshots on All 20 Switchers, Add Free Offer JSON-LD & Fix 410 Canonical",
+    "effort": "Medium (2h)",
+    "impact": "Medium BoFu Trust & SEO",
+    "fields": {
+      "Target Page(s)": "All 10 /vs/*, 10 /alternatives/*, clean-item-gone",
+      "Exact File(s) & Line(s)": "server/public/vs/*.html:29; server/public/alternatives/*.html:29; server/src/pseo.ts:193",
+      "Pillar / Principle Violated": "Visual Proof of Work · SEO-08 Schema Hygiene",
+      "Tribunal Guardrails": "CONF-08 (SEO-08): SoftwareApplication JSON-LD must include ONLY Free tier Offer (price:\"0\", zero ReturnByMail/OfferShippingDetails); omit <link rel=\"canonical\"> on HTTP 410 Gone while preserving status 410 + noindex, nofollow.",
+      "Exact Implementation Fix": "Embed /screenshot.png or /img/desktop-smart-scan.webp (explicit width/height, loading=\"lazy\") on switcher pages; add Free $0/£0 Offer to SoftwareApplication JSON-LD; omit canonical in renderPseoGonePage()."
+    }
+  },
+  {
+    "pri": "P2",
+    "id": "P2-04",
+    "title": "Convert Email Flex Layouts to Email-Safe Tables, Add Mac DMG SHA-256 & Strip Remaining Emojis",
+    "effort": "Low (45m)",
+    "impact": "Medium Email & Post-Purchase Polish",
+    "fields": {
+      "Target Page(s)": "email-activated, email-a13-churn-winback, email-a14-aha-milestone, email-download-backup-welcome, checkout-success",
+      "Exact File(s) & Line(s)": "server/src/email.ts:361; server/src/download-recovery.ts:1349,1499,1515; server/src/app.ts:9146-9157,9881,9887",
+      "Pillar / Principle Violated": "Email Client Compatibility · SEO-07 Hygiene · Cross-OS Parity",
+      "Tribunal Guardrails": "CONF-06 (SEO-07 zero emojis on Editorial/checkout-success).",
+      "Exact Implementation Fix": "Replace display:flex in email.ts:361 and download-recovery.ts:1349 with <table> layout; add getInstallerMeta(\"mac\").sha256 and legal/support footer to email-download-backup-welcome; strip remaining celebration emojis."
+    }
+  },
+  {
+    "pri": "P2",
+    "id": "P2-05",
+    "title": "Self-Host Fonts/Icons, Replace 411 KB Tailwind Play JS in /crm & Remove Deprecated Permissions-Policy",
+    "effort": "Medium (2h)",
+    "impact": "Low-Medium CWV & Hygiene",
+    "fields": {
+      "Target Page(s)": "Sitewide (56/56 routes), crm-dashboard, crm-audit-report, order",
+      "Exact File(s) & Line(s)": "server/src/security.ts:371; server/public/index.html:167; server/public/order.html:2186-3556; server/public/crm/index.html:12-13; server/public/crm/sweepr-audit-report.html",
+      "Pillar / Principle Violated": "Performance as Credibility · Zero Console Warnings · Code Hygiene",
+      "Tribunal Guardrails": "SECURITY_AUDIT_LOG: Keep strict CSP directives intact.",
+      "Exact Implementation Fix": "Remove deprecated shared-autofill from Permissions-Policy (security.ts:371) to clear console warnings on all 56 routes; delete 7 dead #billingAddress lookups in order.html; switch crm/index.html & crm/sweepr-audit-report.html to precompiled /vendor/tailwind.min.css + local Lucide."
+    }
+  },
+  {
+    "pri": "P2",
+    "id": "P2-06",
+    "title": "Clean 534 Em-Dashes & \"seamlessly\" in clean-items.json & Attach/Archive Orphaned Proof Asset",
+    "effort": "Medium (1.5h)",
+    "impact": "Low-Medium Editorial Polish",
+    "fields": {
+      "Target Page(s)": "clean-item-guide (380 items)",
+      "Exact File(s) & Line(s)": "server/src/data/clean-items.json; server/public/img/proof/cargo-registry-cache-proof.webp; server/src/pseo.ts:1602,1625,1970,2088",
+      "Pillar / Principle Violated": "Anti-AI Polish · Asset Hygiene",
+      "Tribunal Guardrails": "SEO-02, SEO-03: Do not modify locked CTR titles or description substrings.",
+      "Exact Implementation Fix": "Replace \"seamlessly\" in unity-editor-package-manager-cache FAQ; normalize 534 em-dashes in clean-items.json and template lines 1602/2088; attach cargo-registry-cache-proof.webp or archive unused proof image."
+    }
+  }
+]

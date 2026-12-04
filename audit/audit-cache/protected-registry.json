@@ -1,0 +1,495 @@
+{
+  "metadata": {
+    "generatedAt": "2026-12-02T21:03:00Z",
+    "projectRoot": "c:\\Users\\Benjamin\\Downloads\\desktop_cleaner",
+    "gitHead": "9ce200b (parent bb2be5c)",
+    "legalOperator": "Benjamin Cook t/a SWEEPR Cleaner (UK sole trader, 87 Upper Brighton Road, Worthing, West Sussex)"
+  },
+  "sources": {
+    "changelogsAndAuditLogs": [
+      {
+        "path": "SEO_CHANGELOG.md",
+        "scope": "Multi-project SEO ledger (2026-10-22 to 2026-11-20); lines 1-694"
+      },
+      {
+        "path": "server/SEO_CHANGELOG.md",
+        "scope": "Server-scoped mirror of SEO_CHANGELOG.md (omits 2026-11-10 VPN entry); lines 1-546"
+      },
+      {
+        "path": "TECHNICAL_SEO_AUDIT_LOG.md",
+        "scope": "Daily technical SEO audits (2026-10-22 to 2026-11-09); lines 1-1793"
+      },
+      {
+        "path": "SECURITY_AUDIT_LOG.md",
+        "scope": "White-hat security & CRM fixes (2026-10-21 to 2026-10-31); lines 1-73"
+      },
+      {
+        "path": "server/src/seo/router.ts",
+        "scope": "Live SEO Changelog REST API (lines 1590-1690)"
+      },
+      {
+        "path": "server/src/seo/store.ts",
+        "scope": "SQLite table seo_changelog & persistence (lines 695-733, 3051-3159)"
+      }
+    ],
+    "strategyMarketingAndDistributionDocs": [
+      "SWEEPR_24_POINT_ACTION_PLAN.md",
+      "SWEEPR_VS_TOTAL_CLEANER_PRICING_REVIEW.md",
+      "WEEKLY_PRODUCT_CONTENT_ADVISORY.md",
+      "README.md",
+      "docs/trust-verification.md",
+      "docs/ci-signing-checklist.md",
+      "docs/store-submissions.md",
+      "docs/ios-release-checklist.md",
+      "docs/mdm-deployment.md",
+      "docs/cross-os-verification.md",
+      "docs/hardware-uac-verification.md",
+      "docs/POSTMORTEM_TEMPLATE.md",
+      "docs/ZERO_CAC_LAUNCH_PLAYBOOK.md",
+      "docs/public-rules-catalog.json",
+      "docs/distribution/community-launch-ready-kit.md",
+      "docs/distribution/gsc-reindexing-plan.md",
+      "docs/distribution/switcher-directory-profiles.md",
+      "docs/distribution/tier1-download-portals.md",
+      "docs/distribution/community/r-pcmasterrace-breakdown.md",
+      "docs/distribution/community/r-windows11-breakdown.md",
+      ".agents/analytics-setup-guide.md",
+      ".agents/directory-submission-kit.md",
+      ".agents/google-ads-campaign-kit.md",
+      ".agents/marketing-plan.md",
+      ".agents/product-marketing.md",
+      ".agents/rules/sweepr.md"
+    ],
+    "lockedRegressionTestSuites": [
+      "server/test/seo.test.ts",
+      "server/test/e2e-seo-hygiene.test.ts",
+      "server/test/editorial-redesign-audit.test.ts",
+      "server/test/m1-pricing-skus.test.ts",
+      "server/test/e2e-competitive-remediation.test.ts",
+      "server/test/e2e-p2-p3-acceptance.test.ts",
+      "server/test/e2e-crm-changelog.test.ts",
+      "server/test/adversarial-crm-changelog.test.ts",
+      "server/test/crm.test.ts",
+      "server/test/crm-reconciliation.test.ts"
+    ],
+    "legalTelemetryAndMachineSpecs": [
+      "server/public/privacy.html",
+      "server/public/terms.html",
+      "server/public/refund.html",
+      "server/public/trust.html",
+      "server/public/about.html",
+      "server/public/support.html",
+      "server/public/enterprise.html",
+      "server/public/robots.txt",
+      "server/public/llms.txt",
+      "server/public/pad.xml",
+      "server/public/release-manifest.json",
+      "mobile/ios/Sources/PrivacyInfo.xcprivacy",
+      "mobile/android/store_listing/DATA_SAFETY.md",
+      "packaging/msix/AppxManifest.xml"
+    ]
+  },
+  "seoOptimizations": [
+    {
+      "id": "SEO-01",
+      "category": "Sitemap Split & 101-URL Cap",
+      "protectedBehavior": "Static server/public/sitemap.xml & GET /sitemap.xml MUST contain exact 101 URLs (0 overlap with >=1,360 URLs in /sitemap-cleanup.xml, which includes /download; zero /de, /fr, /es, zero /download, zero 301 -> noindex chains; must include /about & /trust).",
+      "exactReferences": [
+        "server/src/app.ts:1143-1173",
+        "server/public/sitemap.xml",
+        "server/public/sitemap-cleanup.xml"
+      ],
+      "testAndChangelogCitations": [
+        "SEO_CHANGELOG.md",
+        "TECHNICAL_SEO_AUDIT_LOG.md",
+        "server/test/e2e-seo-hygiene.test.ts:76-82",
+        "server/test/editorial-redesign-audit.test.ts:143-164",
+        "server/test/e2e-p2-p3-acceptance.test.ts:1741"
+      ],
+      "protectionRationale": "Prevents crawl budget dilution and re-indexing of pruned/noindexed Cartesian pSEO slugs."
+    },
+    {
+      "id": "SEO-02",
+      "category": "Curated Indexable Guide Set (69)",
+      "protectedBehavior": "Exactly 69 curated indexable /clean/:cat/:slug guides (!isPseoSlugNoindexed(slug) && !noindex && !mergedIntoSlug); every one of the 69 guides MUST receive >= 4 inbound internal links; zero noindex internal links in the 101-URL graph.",
+      "exactReferences": [
+        "server/src/pseo.ts",
+        "server/src/seo/keywords.ts:64-86",
+        "server/src/data/clean-items.json"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/editorial-redesign-audit.test.ts:166-216",
+        "server/test/editorial-redesign-audit.test.ts:218-320"
+      ],
+      "protectionRationale": "Protects topical authority, PageRank flow, and zero-orphan-page health."
+    },
+    {
+      "id": "SEO-03",
+      "category": "Locked CTR <title> & Meta Substrings",
+      "protectedBehavior": "Exact <title> strings for 14 CTR targets; exact description substrings ('Zero save files or active logins lost' + '6.76 MB Sweepr scan' on 3 app targets; excluded on 4 OS folder targets); RETIRED_CARTESIAN_SUFFIXES blocklist.",
+      "exactReferences": [
+        "server/src/pseo.ts:244",
+        "server/src/pseo.ts:290-306",
+        "server/src/seo/keywords.ts:64-86"
+      ],
+      "testAndChangelogCitations": [
+        "TECHNICAL_SEO_AUDIT_LOG.md",
+        "server/test/e2e-seo-hygiene.test.ts:378",
+        "server/test/e2e-seo-hygiene.test.ts:403-521"
+      ],
+      "protectionRationale": "Preserves GSC striking-distance CTR test targets and blocks low-value Cartesian page bloat."
+    },
+    {
+      "id": "SEO-04",
+      "category": "rel=\"nofollow\" Discipline",
+      "protectedBehavior": "Every /order link and /download?... parameterized link MUST include rel=\"nofollow\"; clean /download links MUST NOT have rel=\"nofollow\".",
+      "exactReferences": [
+        "server/public/index.html:1342",
+        "server/src/ui-shell.ts",
+        "server/src/pseo.ts",
+        "server/public/vs/*.html",
+        "server/public/alternatives/*.html"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/editorial-redesign-audit.test.ts:218-320"
+      ],
+      "protectionRationale": "Prevents PageRank leak into noindex checkout/download-picker funnels while preserving link equity to canonical /download."
+    },
+    {
+      "id": "SEO-05",
+      "category": "X-Robots-Tag & Meta robots",
+      "protectedBehavior": "/order and /download?platform=picker carry noindex, nofollow; /de, /fr, /es carry noindex, follow; /login and /dashboard carry noindex, nofollow; /trust MUST remain indexable (zero noindex).",
+      "exactReferences": [
+        "server/src/app.ts:960-978",
+        "server/src/app.ts:1276",
+        "server/public/order.html:9",
+        "server/public/login.html:9",
+        "server/public/dashboard.html:9"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/seo.test.ts:593-728",
+        "server/test/e2e-competitive-remediation.test.ts:1447 (TC-M3-T2-01)"
+      ],
+      "protectionRationale": "Keeps non-EN duplicates and checkout/auth endpoints out of SERPs while ensuring /trust ranks."
+    },
+    {
+      "id": "SEO-06",
+      "category": "301 Canonical & Legacy Redirects",
+      "protectedBehavior": "301 redirects on .html extensions (/index.html->/, /pricing.html->/pricing, /trust.html->/trust, /enterprise.html->/enterprise, /about.html->/about, /support.html->/support, /terms.html->/terms, /privacy.html->/privacy, /refund.html->/refund), /month|/mo|/year|/yr->/pricing, /bloat-watch->/state-of-windows-storage, /cdn-cgi/l/email-protection->/support, and localized trailing slashes.",
+      "exactReferences": [
+        "server/src/app.ts:845",
+        "server/src/app.ts:957-1023",
+        "server/src/app.ts:1141"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/seo.test.ts:593-728",
+        "TECHNICAL_SEO_AUDIT_LOG.md"
+      ],
+      "protectionRationale": "Preserves external backlink equity and prevents duplicate-content splits."
+    },
+    {
+      "id": "SEO-07",
+      "category": "Editorial CSS Shell & Content Hygiene",
+      "protectedBehavior": "Redesigned pages/SSR routes MUST use .site-header and /sweepr-editorial.css; forbidden legacy tokens/elements: glass-nav, btn hidden, /cdn-cgi/l/email-protection, forbidden emojis on editorial pages, k-anonymity < 30 sample leaks, /support <!--email_off-->support@sweeprcleaner.com<!--/email_off-->.",
+      "exactReferences": [
+        "server/src/ui-shell.ts",
+        "server/public/support.html",
+        "server/public/about.html",
+        "server/public/trust.html",
+        "server/public/vs/*.html",
+        "server/public/alternatives/*.html"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/editorial-redesign-audit.test.ts:166-216"
+      ],
+      "protectionRationale": "Guarantees visual shell consistency and prevents Cloudflare email obfuscation or k-anonymity regressions."
+    },
+    {
+      "id": "SEO-08",
+      "category": "JSON-LD, OG & GEO Schema Contracts",
+      "protectedBehavior": "Clean Article.headline (zero HTML/entities); Organization (legalName: 'Benjamin Cook t/a SWEEPR Cleaner', icon-512.png logo, >=3 sameAs); SoftwareApplication includes Free $0/£0 Offer; zero ReturnByMail/OfferShippingDetails on SaaS; /safe-to-delete BreadcrumbList matches HTML; no HowTo/FAQPage on pSEO guides; /pricing og:image uses og-image.png; /llms.txt & /state-of-windows-storage Top-10 GB list sorted monotonically descending (46 GB Docker > 4.6 GB Elgato). Note: e2e-p2-p3-acceptance.test.ts:1431 checks /llms.txt for '14-day /refund', so phrasing as '30-Day Money-Back Guarantee (14-Day Monthly)' / '14-day monthly / 30-day annual /refund' preserves the check while correcting M1.",
+      "exactReferences": [
+        "server/public/index.html:32-100",
+        "server/public/pricing.html:31-100",
+        "server/public/order.html:27-95",
+        "server/src/pseo.ts",
+        "server/src/seo/llms-index.ts:181-280",
+        "server/src/seo/telemetry-truth.ts",
+        "server/src/ui-shell.ts"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/e2e-seo-hygiene.test.ts:403-521",
+        "server/test/e2e-p2-p3-acceptance.test.ts:1221-1431",
+        "server/test/e2e-p2-p3-acceptance.test.ts:1635-1786",
+        "server/test/e2e-p2-p3-acceptance.test.ts:1825"
+      ],
+      "protectionRationale": "Protects rich snippets, Merchant/SaaS schema validity, and AI citation accuracy (/llms.txt, /llms-full.txt)."
+    },
+    {
+      "id": "SEO-09",
+      "category": "Mac Comparison & Switcher Page Locks",
+      "protectedBehavior": "All 10 /vs/:competitor & /alternatives/:competitor pages (8 Mac comparisons specifically tested): /sweepr-editorial.css, 'Benjamin Cook t/a SWEEPR Cleaner', 'When to keep', #switcher-interactive-audit-cta linking ~/Library/Caches & /clean/mac/system-data-huge, 'Safari web companion / TestFlight beta' (not 'iOS web/TestFlight beta'), Contract 1 & 2, 1800DBEA6FE847D384E549D02CA372C3D45D8B81, CLI verify commands, 'brew install --cask sweepr-cleaner', mdutil/lsregister/dscacheutil, no live MAS/Setapp claims, 5-item ItemList matching 5 <h3 class=\"ed-h3\"> on /alternatives/*, no swapped anchor text, forbidden stale strings ('SWEEPR Cleaner Inc.', '4.9 / 5.0', 'CleanMyMac X', '500 MB', '<50 MB', '300 rolling', '6.52 MB', '~190 MB', 'DaisyDisk & OnyX', etc.).",
+      "exactReferences": [
+        "server/public/vs/*.html",
+        "server/public/alternatives/*.html",
+        "server/src/app.ts:1047-1088"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/editorial-redesign-audit.test.ts:218-320",
+        "server/test/editorial-redesign-audit.test.ts:404-502",
+        "server/test/e2e-p2-p3-acceptance.test.ts:1539-1634"
+      ],
+      "protectionRationale": "Prevents accidental removal of high-intent switcher differentiators or re-introduction of legacy inaccuracies."
+    },
+    {
+      "id": "SEO-10",
+      "category": "Transactional Tools & Path Checker Contracts",
+      "protectedBehavior": "/tools, /tools/:slug, /safe-to-delete, /benchmark (#subfolders-breakdown-table, POST /api/safe-to-delete/check), /state-of-windows-storage, /bloat-watch/:slug. Never claim Windows captures/24H2 on Mac/iOS/Android guides or NVMe on N5095 SATA test rig.",
+      "exactReferences": [
+        "server/src/app.ts:1089-1188",
+        "server/src/transactional-tools.ts",
+        "server/src/safe-to-delete.ts",
+        "server/src/seo/bloat-watch.ts",
+        "server/src/seo/telemetry-truth.ts"
+      ],
+      "testAndChangelogCitations": [
+        "server/test/seo.test.ts:593-728",
+        "server/test/e2e-p2-p3-acceptance.test.ts:755-915"
+      ],
+      "protectionRationale": "Preserves interactive SEO tool hubs and empirical benchmark integrity."
+    }
+  ],
+  "crmHooks": [
+    {
+      "id": "CRM-01",
+      "category": "Attribution Capture & ?ref= Propagation",
+      "mechanism": "attribution.js captures utm_*, gclid, gbraid, wbraid, fbclid, msclkid, ttclid, irclickid, ref/aff/referral, referrer, ai_source, text_fragment (#:~:text=), landing_page; writes sweepr_attr_id, sweepr_first_touch, sweepr_last_touch (90-day cookies + localStorage); fires POST /api/affiliate/click when ref present; appends ?ref= to /order links; /r/:code redirects with referral attribution.",
+      "exactReferences": [
+        "server/public/attribution.js:8-66",
+        "server/public/attribution.js:69-158",
+        "server/public/attribution.js:205-218",
+        "server/src/app.ts:2890",
+        "server/src/app.ts:9387-9399"
+      ],
+      "testAndDocCitations": [
+        "Loaded across 29+ pages (index.html, pricing.html, order.html, legal, /vs/*, /alternatives/*, ui-shell.ts, transactional-tools.ts)"
+      ],
+      "protectionRationale": "Core multi-touch ad & affiliate attribution pipeline (requires GDPR pre-consent cookie review without breaking attribution flow)."
+    },
+    {
+      "id": "CRM-02",
+      "category": "Analytics & Consent Mode v2",
+      "mechanism": "analytics.js fetches GET /api/analytics-config (gaMeasurementId default G-CM9FPJV4C2, metaPixelId, clarityProjectId), initializes Google Consent Mode v2 (sweepr_cookie_consent, denied default only in UK/EEA timezones Europe/* and Atlantic/{Reykjavik,Faroe,Canary,Madeira,Azores}; granted elsewhere), conditionally injects Meta Pixel & Clarity, exposes window.sweeprTrack(...), tracks view_pricing, begin_checkout/initiate_checkout, scroll_depth (25/50/75/90), dwell_time (30/60/120s), download_click/file_download, checkout_cta_click, view_pricing_click, discount_modal_claimed, generate_lead/lead, ai_overview_fragment, and SmartScreen recovery banner.",
+      "exactReferences": [
+        "server/public/analytics.js:12-56",
+        "server/public/analytics.js:115-238",
+        "server/public/analytics.js:240-383",
+        "server/public/analytics.js:406-856",
+        "server/src/app.ts:4254-4260"
+      ],
+      "testAndDocCitations": [
+        ".agents/analytics-setup-guide.md",
+        ".agents/google-ads-campaign-kit.md:38-47"
+      ],
+      "protectionRationale": "Powers GA4/Meta/Clarity conversion reporting and post-download activation recovery."
+    },
+    {
+      "id": "CRM-03",
+      "category": "Purchase Event & Draft Redirect",
+      "mechanism": "/checkout/success validates payment/ownership (REGRESSION #1 cross-account hijack protection), deletes sweepr_order_draft cookie & localStorage, injects window.SWEEPR_PURCHASE_EVENT, fires GA4 purchase + Meta Purchase deduped via sessionStorage['sweepr_ga4_purchased_' + txId]. ORDER_DRAFT_REDIRECT_PATHS middleware redirects sweepr_order_draft=1 users back to /order (302) on /, /pricing, /vs/*, /alternatives/*, /clean/* (never bots or legal/support/login).",
+      "exactReferences": [
+        "server/src/app.ts:850-860",
+        "server/src/app.ts:9552-9888",
+        "server/public/analytics.js:406-460"
+      ],
+      "testAndDocCitations": [
+        "server/test/seo.test.ts:593-728",
+        "server/test/m1-pricing-skus.test.ts:501"
+      ],
+      "protectionRationale": "Guarantees accurate revenue conversion tracking & cart-abandonment recovery without breaking bots/legal routes."
+    },
+    {
+      "id": "CRM-04",
+      "category": "Early Lead Capture (/api/lead)",
+      "mechanism": "order.html triggers captureOrderLead() (POST /api/lead) on #email blur/change and form submit; creates/updates acc_lead_* account with country and lead_device, links sweepr_attr_id to recovery session, syncs to central CRM /v1/leads/capture.",
+      "exactReferences": [
+        "server/public/order.html:3570-3597",
+        "server/src/app.ts:3691-3765"
+      ],
+      "testAndDocCitations": [
+        "server/test/crm.test.ts",
+        "server/src/download-recovery.ts"
+      ],
+      "protectionRationale": "Feeds high-intent checkout recovery (A10)."
+    },
+    {
+      "id": "CRM-05",
+      "category": "Multi-SKU Checkout & Billing API",
+      "mechanism": "8 PlanIds (monthly, six_month, annual, solo_annual, lifetime, team_10, team_25, team_100) across 30 currencies (PRICING_BY_CURRENCY defaulting GB/gbp). /api/pricing, /api/checkout-config, /api/web-checkout, /api/create-subscription, /api/confirm-subscription, /v1/checkout, /v1/billing/google-play/verify. Preserves #email, #cardName, #termsConsent, #legalConsent, ?plan=, ?offer=intro, ?coupon=, Google Pay/Apple Pay/PayPal/SEPA/Card Stripe Elements (allow=\"payment *; shared-autofill *\").",
+      "exactReferences": [
+        "server/src/pricing.ts:5-13",
+        "server/src/pricing.ts:176-1050",
+        "server/src/app.ts:3767-5370",
+        "server/src/app.ts:8016-8620",
+        "server/public/order.html:2245-3598",
+        "server/public/pricing.html:1020-1390"
+      ],
+      "testAndDocCitations": [
+        "server/test/m1-pricing-skus.test.ts:212-928",
+        "server/test/e2e-competitive-remediation.test.ts:689-810",
+        "server/test/e2e-competitive-remediation.test.ts:1128-1348",
+        "server/test/e2e-competitive-remediation.test.ts:1765-1779"
+      ],
+      "protectionRationale": "Revenue-critical multi-currency checkout, one-time Lifetime (mode: 'payment'), 1-device Solo, and Team seat billing."
+    },
+    {
+      "id": "CRM-06",
+      "category": "Telemetry, SmartScreen & Lifecycle Loops",
+      "mechanism": "POST /v1/telemetry/event (installer_downloaded, app_installed, first_launch, scan_started, scan_completed, clean_completed, smartscreen_recovery_*, experiment_*); POST /v1/telemetry/crash (15-min throttled email alert); POST /api/download-recovery/bind-email; GET /api/telemetry/recovery-status; A/B GET/POST /api/experiments/assign & /api/crm/experiments/*; A14 >=5 GB post-clean referral loop; Win-back /api/portal/claim-winback & retention /api/portal/claim-retention-discount.",
+      "exactReferences": [
+        "server/src/app.ts:6251",
+        "server/src/app.ts:8623",
+        "server/src/app.ts:8804-9375",
+        "server/src/download-recovery.ts:1060-1525",
+        "server/src/experiments.ts"
+      ],
+      "testAndDocCitations": [
+        "server/test/e2e-crm-changelog.test.ts",
+        "server/test/adversarial-crm-changelog.test.ts",
+        "server/test/m1-pricing-skus.test.ts:684"
+      ],
+      "protectionRationale": "Protects download-to-install recovery, A/B testing, crash alerts, and retention/referral automation."
+    },
+    {
+      "id": "CRM-07",
+      "category": "Webhooks, Central CRM Sync & Enterprise",
+      "mechanism": "Stripe webhooks (/webhooks/stripe + 4 aliases), RevenueCat webhook (/webhooks/revenuecat w/ constant-time Bearer/raw check & rc_<eventId> idempotency), central CRM sync (crm-sync.ts HTTPS-enforced in prod), /v1/entitlement (Ed25519 JWS), Enterprise console & /v1/org/* / /api/enterprise/*, portal OTP /login & /dashboard, POST /api/support-ticket / /v1/support, /giveaway + /api/giveaway/redeem.",
+      "exactReferences": [
+        "server/src/app.ts:5377-7960",
+        "server/src/app.ts:9440-9513",
+        "server/src/stripe.ts",
+        "server/src/revenuecat.ts",
+        "server/src/crm-sync.ts",
+        "server/src/enterprise.ts",
+        "server/src/giveaway.ts"
+      ],
+      "testAndDocCitations": [
+        "SECURITY_AUDIT_LOG.md",
+        "server/test/m1-pricing-skus.test.ts:553-928",
+        "server/test/e2e-competitive-remediation.test.ts:1152-1198",
+        "server/test/e2e-competitive-remediation.test.ts:1627-1763"
+      ],
+      "protectionRationale": "Protects entitlement provisioning, Lifetime webhook non-overwrite, Enterprise RBAC/IDOR guards, and CRM state sync."
+    }
+  ],
+  "baselineDiscrepancies": [
+    {
+      "id": "DISC-01",
+      "topic": "30-Day vs 14-Day Refund Window",
+      "canonicalGroundTruth": "30-day money-back guarantee on Annual, Solo Annual, 6-Month, Lifetime v1.x, and Team plans; 14-day guarantee on Monthly (pricing.ts, pricing.html, order.html, refund.html, terms.html, about.html:279, trust.html:225, vs/bleachbit.html:125, alternatives/bleachbit.html:125).",
+      "conflictingLocations": [
+        "server/public/index.html:1351, 1594, 1597, 1645",
+        "server/public/support.html:174, 220, 252, 254",
+        "server/public/vs/{avast-cleanup,ccleaner,cleanmymac,cleanmypc,daisydisk,glary-utilities,onyx,pearcleaner,wise-disk-cleaner}.html:124-125",
+        "server/public/alternatives/{avast-cleanup,ccleaner,cleanmymac,cleanmypc,daisydisk,glary-utilities,onyx,pearcleaner,wise-disk-cleaner}.html:124-125",
+        "server/src/seo/llms-index.ts:224, 271 & server/public/llms.txt:43",
+        "server/src/seo/telemetry-truth.ts:1029",
+        "server/src/transactional-tools.ts:422, 636, 954",
+        "server/src/pseo.ts:1192",
+        "server/src/experiments.ts:25, 33",
+        "server/src/download-recovery.ts:1088, 1117"
+      ]
+    },
+    {
+      "id": "DISC-02",
+      "topic": "Missing Solo Annual & Lifetime SKUs in Comparison Tables & Index Copy",
+      "canonicalGroundTruth": "pricing.ts, pricing.html, and order.html expose 5 consumer plans (Solo £29.99/yr, Lifetime £79.99 / $99.99, Annual £49.99/yr, 6-Mo £38.99, Monthly £9.99).",
+      "conflictingLocations": [
+        "server/public/index.html:1593, 1645 ('Monthly, 6-Month & Yearly Plans', 'All three plans...')",
+        "server/public/vs/*.html & server/public/alternatives/*.html pricing cells omit Solo/Lifetime",
+        "server/src/seo/llms-index.ts:224, 271 & server/public/llms.txt:43 omit Solo Annual, Lifetime v1.x & Team SKUs",
+        "server/public/crm/index.html:1178, 1261 shows 'Lifetime VIP ($199.00)' vs live $99.99 (pricing.ts:266)",
+        "server/src/roas.ts:107 estimates lifetime LTV at 47.99"
+      ]
+    },
+    {
+      "id": "DISC-03",
+      "topic": "macOS DMG Size / Hash Split",
+      "canonicalGroundTruth": "server/public/SWEEPRCleaner.dmg & server/public/release-manifest.json record 7,420,734 bytes (SHA-256 88F3DF54...).",
+      "conflictingLocations": [
+        "docs/trust-verification.md:62 & docs/store-submissions.md:97 document GitHub Release v0.1.0 DMG as 7,784,064 bytes (e2e9a57e...) — pending v0.1.0 tag asset re-upload"
+      ]
+    },
+    {
+      "id": "DISC-04",
+      "topic": "MSIX Publisher Placeholder",
+      "canonicalGroundTruth": "Microsoft Partner Center Publisher GUID required for Microsoft Store MSIX submission.",
+      "conflictingLocations": [
+        "packaging/msix/AppxManifest.xml:19 retains Publisher=\"CN=00000000-0000-0000-0000-000000000000\""
+      ]
+    },
+    {
+      "id": "DISC-05",
+      "topic": "Privacy Policy vs Actual Pixel/Analytics Code",
+      "canonicalGroundTruth": "analytics.js loads GA4 (G-CM9FPJV4C2) + optional Meta + optional Clarity; attribution.js sets 3 persistent cookies pre-consent.",
+      "conflictingLocations": [
+        "server/public/privacy.html:170 omits Microsoft Clarity while naming Bing (bat.bing.com), Reddit, and OpenAI website tags absent from analytics.js & CSP (security.ts:374)",
+        "server/public/privacy.html & server/public/analytics.js:293 claim cookieless UK/EEA defaults while server/public/attribution.js:135-158 sets 3 persistent 90-day cookies pre-consent"
+      ]
+    },
+    {
+      "id": "DISC-06",
+      "topic": "Legacy .agents/ Marketing & Submission Docs vs Live Product",
+      "canonicalGroundTruth": "6.76 MB EXE (7,085,912 B), 5 devices (Solo 1), 69 indexable / 380 total guides, 71 rules, no DoD 5220.22-M shredder.",
+      "conflictingLocations": [
+        ".agents/directory-submission-kit.md:31-38, .agents/marketing-plan.md, .agents/product-marketing.md, .agents/rules/sweepr.md contain <15 MB/~12 MB/6.51 MB, <40 MB RAM, DoD 5220.22-M, 3 PCs + 2 Mobile, 1,228 guides, 4.8★/12,400, sweepr.app"
+      ]
+    },
+    {
+      "id": "DISC-07",
+      "topic": "pad.xml Cost & Requirements Snapshot",
+      "canonicalGroundTruth": "PRICING_BY_CURRENCY.usd.monthlyAmount = 1199 ($11.99) alongside Solo/Annual/6-Mo/Lifetime/Team SKUs.",
+      "conflictingLocations": [
+        "server/public/pad.xml:30-51 lists Program_Cost_Dollars = 11.99 (only Monthly USD), Program_System_Requirements = 50 MB RAM, 20 MB free disk space, Program_Release_Day/Month = 19/11/2026"
+      ]
+    }
+  ],
+  "privacyTelemetryBaseline": {
+    "legalEntityAlignment": {
+      "verifiedOperator": "Benjamin Cook t/a SWEEPR Cleaner",
+      "jurisdiction": "United Kingdom (sole trader)",
+      "address": "87 Upper Brighton Road, Worthing, West Sussex",
+      "codeSigningCert": "SSL.com IV cert CN=Benjamin Cook, O=Benjamin Cook, L=Worthing, C=GB (thumbprint 1800DBEA6FE847D384E549D02CA372C3D45D8B81)",
+      "sweeprGlobalLimitedReferences": 0
+    },
+    "ukGdprPecrGaps": [
+      {
+        "finding": "Unconditional pre-consent cookies in attribution.js",
+        "details": "attribution.js:8-66, 135-158 runs on 29+ pages with zero consent check and writes 3 persistent 90-day cookies (sweepr_attr_id, sweepr_first_touch, sweepr_last_touch) + localStorage for UK/EEA visitors before consent, conflicting with UK PECR/GDPR and analytics.js:293."
+      },
+      {
+        "finding": "Unconditional gtag.js injection (Consent Mode v2)",
+        "details": "analytics.js:12-56, 342-383 always injects googletagmanager.com/gtag/js?id=... for non-bot visitors, defaulting to denied only when Intl.DateTimeFormat timezone matches Europe/* or Atlantic/{Reykjavik,Faroe,Canary,Madeira,Azores}."
+      },
+      {
+        "finding": "Privacy Policy vs live tracker mismatch",
+        "details": "privacy.html:170 omits Microsoft Clarity (supported in analytics.js:3, 227-238, config.ts, app.ts:4258, security.ts:374) while listing inactive Bing Ads, Reddit, and OpenAI tags."
+      },
+      {
+        "finding": "Pre-submit email capture on /order",
+        "details": "order.html:3588 triggers POST /api/lead on #email blur/change before form submission or #termsConsent/#legalConsent confirmation."
+      }
+    ],
+    "desktopAndMobileAsymmetry": {
+      "desktopRust": "telemetry_enabled = false by default (Zero-Telemetry / Offline Mode in app/src-tauri/src/commands.rs:2298 and rules.rs:426-458).",
+      "iosApp": "mobile/ios/Sources/PrivacyInfo.xcprivacy declares NSPrivacyTracking = false, zero third-party tracking.",
+      "androidApp": "mobile/android/store_listing/DATA_SAFETY.md:62 declares automatic collection of Redacted Crash Logs via POST /v1/telemetry/crash."
+    },
+    "microsoftStoreMsixAlignment": {
+      "manifestPath": "packaging/msix/AppxManifest.xml:17-21",
+      "publisherPlaceholder": "CN=00000000-0000-0000-0000-000000000000 (must be replaced via Partner Center Publisher GUID or scripts/build-msix.ps1)",
+      "capability": "runFullTrust (full-trust Win32/Tauri capability)",
+      "masAndSetappStatus": "Mac App Store deferred/incompatible due to App Sandbox; Setapp not live (forbidden to claim live per SEO-09)."
+    }
+  }
+}

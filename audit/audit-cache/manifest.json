@@ -1,0 +1,2339 @@
+{
+  "metadata": {
+    "generatedAt": "2026-12-02T21:03:00Z",
+    "projectRoot": "c:\\Users\\Benjamin\\Downloads\\desktop_cleaner",
+    "gitHead": "9ce200b (parent bb2be5c)",
+    "techStack": {
+      "runtime": "Node.js >=24.0.0",
+      "framework": "Hono ^4.6.0 + @hono/node-server",
+      "language": "TypeScript 5.6.0 (tsx runtime, zero frontend bundler for server/public)",
+      "database": "node:sqlite (SQLite)",
+      "payments": "Stripe ^23.0.1 + RevenueCat webhook + Google Play Billing",
+      "emailDelivery": "Nodemailer ^10.5.0 (Resend HTTPS -> SendGrid HTTPS -> Gmail SMTP fallback)",
+      "desktopCompanion": "Tauri v2 + Rust 1.77+ + Svelte 5 (app/)",
+      "mobileCompanions": "Android Kotlin/Jetpack Compose (mobile/android/) & iOS SwiftUI (mobile/ios/)"
+    },
+    "devServerInfo": {
+      "defaultPort": 8787,
+      "portConflictNote": "Local 127.0.0.1:8787 is currently occupied by PID 7484 (node.exe serving an unrelated SWEEPR VPN HTML audit dashboard; GET /health returns 404). Furthermore, server/src/config.ts:6 loads server/.env via process.loadEnvFile() when NODE_ENV !== 'production', which overwrites PORT with 8787.",
+      "recommendedBootCommand": "NODE_ENV=production PORT=8799 SESSION_SECRET=audit-probe-secret DATABASE_PATH=:memory: ./node_modules/.bin/tsx src/index.ts (run from server/; boots in ~5.3s and serves GET http://127.0.0.1:8799/health -> 200)",
+      "browserInspection": "chrome_devtools MCP connected and usable; Chrome & Edge binaries present; Playwright/Puppeteer not installed.",
+      "emptyLocalEnvKeys": [
+        "STRIPE_WEBHOOK_SECRET",
+        "META_PIXEL_ID",
+        "CLARITY_PROJECT_ID",
+        "SESSION_SECRET (fatal if NODE_ENV=production and unset)",
+        "RESEND_API_KEY",
+        "SENDGRID_API_KEY",
+        "REVENUECAT_WEBHOOK_SECRET",
+        "HIBP_API_KEY",
+        "OPEN_PAGERANK_API_KEY"
+      ]
+    },
+    "uiSystems": [
+      {
+        "id": "editorial-shell",
+        "name": "Editorial Design System (Editorial Shell)",
+        "files": [
+          "server/src/ui-shell.ts",
+          "server/public/sweepr-editorial.css"
+        ],
+        "tokens": "#f7f5f0 cream background, #0d6847 emerald, Plus Jakarta Sans / Instrument Serif / JetBrains Mono",
+        "usedBy": [
+          "/clean",
+          "/clean/:category/:slug",
+          "/tools",
+          "/tools/pc-cache-calculator",
+          "/safe-to-delete",
+          "/state-of-windows-storage",
+          "/about",
+          "/trust",
+          "/support",
+          "/privacy",
+          "/terms",
+          "/refund",
+          "/vs/*",
+          "/alternatives/*"
+        ]
+      },
+      {
+        "id": "legacy-glass-nav-tailwind",
+        "name": "Legacy Marketing & Portal System (Glass-Nav / Tailwind)",
+        "files": [
+          "server/public/index.html",
+          "server/public/pricing.html",
+          "server/public/order.html",
+          "server/public/login.html",
+          "server/public/dashboard.html",
+          "server/public/enterprise.html",
+          "server/public/style.css",
+          "server/public/vendor/tailwind.min.css",
+          "server/public/nav.js"
+        ],
+        "tokens": ".glass-nav inline CSS on index/pricing; stone-sage #f4f5f3 + precompiled Tailwind on order/login/dashboard/enterprise",
+        "usedBy": [
+          "/",
+          "/de",
+          "/fr",
+          "/es",
+          "/pricing",
+          "/de/pricing",
+          "/fr/pricing",
+          "/es/pricing",
+          "/order",
+          "/de/order",
+          "/fr/order",
+          "/es/order",
+          "/login",
+          "/dashboard",
+          "/enterprise"
+        ]
+      },
+      {
+        "id": "standalone-inline-ssr",
+        "name": "Standalone Inline SSR Pages",
+        "files": [
+          "server/src/app.ts",
+          "server/src/giveaway.ts"
+        ],
+        "tokens": "Custom inline HTML/CSS in TS (plus external https://cdn.tailwindcss.com dark-slate UI on /pair and /delete-account)",
+        "usedBy": [
+          "/download",
+          "/ios-app",
+          "/giveaway",
+          "/giveaway/readme.txt",
+          "/share/win",
+          "/share/win.svg",
+          "/checkout/success",
+          "/checkout/cancel",
+          "/checkout/portal-return",
+          "/pair",
+          "/delete-account"
+        ]
+      },
+      {
+        "id": "admin-crm-surface",
+        "name": "Admin / CRM Surfaces",
+        "files": [
+          "server/public/crm/index.html",
+          "server/public/crm/sweepr-audit-report.html",
+          "server/public/crm/weekly-product-mockups.html",
+          "server/src/seo/product-advisor.ts"
+        ],
+        "tokens": "HTTP Basic Auth gated; /vendor/tailwindcss-3.4.5.js + lucide@0.453.0 CDN (crm/index.html), cdn.tailwindcss.com (crm-audit-report), inline CSS (weekly-product-mockups)",
+        "usedBy": [
+          "/crm",
+          "/crm/sweepr-audit-report.html",
+          "/crm/weekly-product-mockups.html"
+        ]
+      }
+    ],
+    "routeBatchCounts": {
+      "1-marketing-legal-localized": 16,
+      "2-checkout-portals-download": 19,
+      "3-competitor-pages": 20,
+      "4-tools-pseo-crm-emails": 25,
+      "totalRoutes": 80
+    }
+  },
+  "routes": [
+    {
+      "slug": "home",
+      "url": "/",
+      "category": "Core Marketing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/index.html",
+      "lineRange": "1-2308 (served at server/src/app.ts:955-957)",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS",
+      "dynamicData": [
+        "/api/pricing",
+        "/api/analytics-config",
+        "/api/experiments/assign"
+      ],
+      "notes": "Canonical English homepage; loads nav.js, i18n.js, attribution.js, analytics.js; /index.html 301-redirects to /."
+    },
+    {
+      "slug": "home-de",
+      "url": "/de",
+      "category": "Localized Marketing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/index.html",
+      "lineRange": "server/src/app.ts:868-908, 959-961",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.de.home",
+        "i18n-dict.js",
+        "/api/pricing",
+        "/api/analytics-config"
+      ],
+      "notes": "Localized DE homepage served via renderHtmlFileWithLocale(..., 'de') with meta robots noindex, follow; /de/ 301-redirects to /de."
+    },
+    {
+      "slug": "home-fr",
+      "url": "/fr",
+      "category": "Localized Marketing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/index.html",
+      "lineRange": "server/src/app.ts:882-908, 959-961",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.fr.home",
+        "i18n-dict.js",
+        "/api/pricing",
+        "/api/analytics-config"
+      ],
+      "notes": "Localized FR homepage served via renderHtmlFileWithLocale(..., 'fr') with meta robots noindex, follow; /fr/ 301-redirects to /fr."
+    },
+    {
+      "slug": "home-es",
+      "url": "/es",
+      "category": "Localized Marketing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/index.html",
+      "lineRange": "server/src/app.ts:896-908, 959-961",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.es.home",
+        "i18n-dict.js",
+        "/api/pricing",
+        "/api/analytics-config"
+      ],
+      "notes": "Localized ES homepage served via renderHtmlFileWithLocale(..., 'es') with meta robots noindex, follow; /es/ 301-redirects to /es."
+    },
+    {
+      "slug": "pricing",
+      "url": "/pricing",
+      "category": "Core Marketing / Pricing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/pricing.html",
+      "lineRange": "1-1415 (served at server/src/app.ts:979-983)",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS",
+      "dynamicData": [
+        "/api/pricing",
+        "/api/analytics-config",
+        "server/src/pricing.ts"
+      ],
+      "notes": "5 consumer SKUs + Team plans across 30 currencies; /pricing.html, /month, /mo, /year, /yr 301-redirect to /pricing."
+    },
+    {
+      "slug": "pricing-de",
+      "url": "/de/pricing",
+      "category": "Localized Pricing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/pricing.html",
+      "lineRange": "server/src/app.ts:874-908, 962-963",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.de.pricing",
+        "i18n-dict.js",
+        "/api/pricing"
+      ],
+      "notes": "Localized DE pricing route with meta robots noindex, follow; /de/pricing/ 301-redirects to /de/pricing."
+    },
+    {
+      "slug": "pricing-fr",
+      "url": "/fr/pricing",
+      "category": "Localized Pricing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/pricing.html",
+      "lineRange": "server/src/app.ts:888-908, 962-963",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.fr.pricing",
+        "i18n-dict.js",
+        "/api/pricing"
+      ],
+      "notes": "Localized FR pricing route with meta robots noindex, follow; /fr/pricing/ 301-redirects to /fr/pricing."
+    },
+    {
+      "slug": "pricing-es",
+      "url": "/es/pricing",
+      "category": "Localized Pricing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/pricing.html",
+      "lineRange": "server/src/app.ts:902-908, 962-963",
+      "layoutSystem": "Legacy Glass-Nav + Inline CSS + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.es.pricing",
+        "i18n-dict.js",
+        "/api/pricing"
+      ],
+      "notes": "Localized ES pricing route with meta robots noindex, follow; /es/pricing/ 301-redirects to /es/pricing."
+    },
+    {
+      "slug": "about",
+      "url": "/about",
+      "category": "Company / E-E-A-T",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/about.html",
+      "lineRange": "1-319 (served at server/src/app.ts:1014-1018)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "Static HTML + JSON-LD Person/Organization"
+      ],
+      "notes": "Uses sweepr-editorial.css, attribution.js, analytics.js; included in sitemap.xml (SEO-01)."
+    },
+    {
+      "slug": "trust",
+      "url": "/trust",
+      "category": "Security / Verification",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/trust.html",
+      "lineRange": "1-265 (served at server/src/app.ts:1019-1023)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "Static HTML (SSL.com IV thumbprint, SHA-256, VirusTotal links)"
+      ],
+      "notes": "Must remain indexable (SEO-05); currently missing from server/public/sitemap.xml while expected by SEO-01."
+    },
+    {
+      "slug": "support",
+      "url": "/support",
+      "category": "Help / Support",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/support.html",
+      "lineRange": "1-336 (served at server/src/app.ts:999-1004)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "POST /api/support-ticket"
+      ],
+      "notes": "Contains protected <!--email_off-->support@sweeprcleaner.com<!--/email_off--> (SEO-07); /cdn-cgi/l/email-protection 301-redirects here; has stale 14-day refund copy."
+    },
+    {
+      "slug": "privacy",
+      "url": "/privacy",
+      "category": "Legal",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/privacy.html",
+      "lineRange": "1-229 (served at server/src/app.ts:994-998)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "Static HTML"
+      ],
+      "notes": "Line 170 lists Bing/Reddit/OpenAI tags absent from code/CSP and omits active Microsoft Clarity tag; claims cookieless UK/EEA defaults while attribution.js writes pre-consent cookies."
+    },
+    {
+      "slug": "terms",
+      "url": "/terms",
+      "category": "Legal / EULA",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/terms.html",
+      "lineRange": "1-206 (served at server/src/app.ts:989-993)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "Static HTML"
+      ],
+      "notes": "Reflects Benjamin Cook t/a SWEEPR Cleaner (UK sole trader) and 30-day/14-day refund rules."
+    },
+    {
+      "slug": "refund",
+      "url": "/refund",
+      "category": "Legal / Billing",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/public/refund.html",
+      "lineRange": "1-229 (served at server/src/app.ts:1009-1013)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "Static HTML"
+      ],
+      "notes": "Canonical 30-day (Annual/Solo/6-Mo/Lifetime/Team) vs 14-day (Monthly) refund policy."
+    },
+    {
+      "slug": "404-not-found",
+      "url": "/* (unmatched routes)",
+      "category": "Error State",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "1-9926 (no app.notFound handler defined)",
+      "layoutSystem": "Hono Default Plain-Text 404",
+      "dynamicData": [
+        "None"
+      ],
+      "notes": "No custom HTML 404 page exists; unmatched routes return plain-text '404 Not Found' with zero navigation or recovery links."
+    },
+    {
+      "slug": "feeds-and-manifests",
+      "url": "/robots.txt, /sitemap.xml, /sitemap-cleanup.xml, /llms.txt, /llms-full.txt, /pad.xml, /release-manifest.json, /manifest.webmanifest, /.well-known/*",
+      "category": "Machine Feeds & Verification",
+      "batch": "1-marketing-legal-localized",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "562-590, 1024-1034, 1143-1173; server/src/seo/llms-index.ts:1-418",
+      "layoutSystem": "Plain Text / XML / JSON Machine Feeds",
+      "dynamicData": [
+        "seoStore",
+        "server/src/data/clean-items.json",
+        "server/public/sitemap.xml",
+        "server/public/pad.xml",
+        "server/public/release-manifest.json"
+      ],
+      "notes": "Includes 101-URL filtered sitemap.xml, 1,411-URL noindexed sitemap-cleanup.xml, llms.txt & llms-full.txt, pad.xml, Apple Pay/Android assetlinks, IndexNow verification keys."
+    },
+    {
+      "slug": "order",
+      "url": "/order",
+      "category": "Checkout Funnel",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/public/order.html",
+      "lineRange": "1-3605 (served at server/src/app.ts:971-978)",
+      "layoutSystem": "Tailwind + Legacy style.css",
+      "dynamicData": [
+        "/api/checkout-config",
+        "/api/pricing",
+        "/api/create-subscription",
+        "/api/confirm-subscription",
+        "/api/lead"
+      ],
+      "notes": "Aliases /order.html, /checkout; X-Robots-Tag: noindex, nofollow; loads Stripe.js v3 & Google Pay; fires /api/lead on #email blur."
+    },
+    {
+      "slug": "order-de",
+      "url": "/de/order",
+      "category": "Localized Checkout",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/public/order.html",
+      "lineRange": "server/src/app.ts:964-969",
+      "layoutSystem": "Tailwind + Legacy style.css + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.de",
+        "i18n-dict.js",
+        "/api/checkout-config",
+        "/api/pricing"
+      ],
+      "notes": "Localized DE checkout with X-Robots-Tag: noindex, nofollow; /de/order/ 301-redirects to /de/order."
+    },
+    {
+      "slug": "order-fr",
+      "url": "/fr/order",
+      "category": "Localized Checkout",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/public/order.html",
+      "lineRange": "server/src/app.ts:964-969",
+      "layoutSystem": "Tailwind + Legacy style.css + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.fr",
+        "i18n-dict.js",
+        "/api/checkout-config",
+        "/api/pricing"
+      ],
+      "notes": "Localized FR checkout with X-Robots-Tag: noindex, nofollow; /fr/order/ 301-redirects to /fr/order."
+    },
+    {
+      "slug": "order-es",
+      "url": "/es/order",
+      "category": "Localized Checkout",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/public/order.html",
+      "lineRange": "server/src/app.ts:964-969",
+      "layoutSystem": "Tailwind + Legacy style.css + SSR Localized Meta",
+      "dynamicData": [
+        "LOCALIZED_META.es",
+        "i18n-dict.js",
+        "/api/checkout-config",
+        "/api/pricing"
+      ],
+      "notes": "Localized ES checkout with X-Robots-Tag: noindex, nofollow; /es/order/ 301-redirects to /es/order."
+    },
+    {
+      "slug": "checkout-success",
+      "url": "/checkout/success",
+      "category": "Post-Purchase Onboarding",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "9552-9888 (uses page() at 1259-1277)",
+      "layoutSystem": "Standalone Inline SSR (page helper)",
+      "dynamicData": [
+        "Stripe session/subscription/PI verification",
+        "repo",
+        "window.SWEEPR_PURCHASE_EVENT"
+      ],
+      "notes": "Clears sweepr_order_draft, fires deduped GA4/Meta purchase events, shows SmartScreen 2-step tip and /download link."
+    },
+    {
+      "slug": "checkout-cancel",
+      "url": "/checkout/cancel",
+      "category": "Checkout Cancel",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "9889 (uses page() at 1259-1277)",
+      "layoutSystem": "Standalone Inline SSR (page helper)",
+      "dynamicData": [
+        "Static HTML"
+      ],
+      "notes": "Minimal cancellation screen with no retry CTA or support link."
+    },
+    {
+      "slug": "checkout-portal-return",
+      "url": "/checkout/portal-return",
+      "category": "Billing Portal Return",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "9890 (uses page() at 1259-1277)",
+      "layoutSystem": "Standalone Inline SSR (page helper)",
+      "dynamicData": [
+        "Static HTML"
+      ],
+      "notes": "Static 'All Set' screen after Stripe billing portal return."
+    },
+    {
+      "slug": "login",
+      "url": "/login",
+      "category": "Customer Auth",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/public/login.html",
+      "lineRange": "1-355 (served at server/src/app.ts:984-988)",
+      "layoutSystem": "Tailwind + Legacy style.css",
+      "dynamicData": [
+        "POST /api/portal-login",
+        "POST /api/verify-otp",
+        "/api/device-link/challenge",
+        "/api/device-link/poll"
+      ],
+      "notes": "OTP email login & QR code desktop pairing login; meta robots noindex, nofollow; omits attribution.js."
+    },
+    {
+      "slug": "dashboard",
+      "url": "/dashboard",
+      "category": "Customer Portal",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/public/dashboard.html",
+      "lineRange": "1-611 (served at server/src/app.ts:5475-5479)",
+      "layoutSystem": "Tailwind + Legacy style.css",
+      "dynamicData": [
+        "GET /api/dashboard-data",
+        "/api/portal/*",
+        "/api/billing-portal",
+        "/api/device-link/create-token"
+      ],
+      "notes": "Subscription, device slot management, win-back/retention modals, profile & deletion controls; omits analytics.js & attribution.js."
+    },
+    {
+      "slug": "enterprise",
+      "url": "/enterprise",
+      "category": "Enterprise B2B Portal",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/public/enterprise.html",
+      "lineRange": "1-606 (served at server/src/app.ts:838-846)",
+      "layoutSystem": "Tailwind + Legacy style.css",
+      "dynamicData": [
+        "/v1/org/*",
+        "/api/enterprise/*",
+        "server/src/enterprise.ts"
+      ],
+      "notes": "B2B admin seat console, MDM token & ADMX/mobileconfig export; omits i18n.js & analytics.js."
+    },
+    {
+      "slug": "pair",
+      "url": "/pair",
+      "category": "Mobile QR Pairing",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "7152-7390",
+      "layoutSystem": "Inline SSR + External Tailwind CDN (dark slate)",
+      "dynamicData": [
+        "qr_pairing_challenges",
+        "/api/device-link/*",
+        "/v1/account/send-otp"
+      ],
+      "notes": "Loads external https://cdn.tailwindcss.com; pairs mobile QR scan with desktop session; noindex, nofollow."
+    },
+    {
+      "slug": "delete-account",
+      "url": "/delete-account",
+      "category": "Account / Data Deletion",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "5866-5950",
+      "layoutSystem": "Inline SSR + External Tailwind CDN (dark slate)",
+      "dynamicData": [
+        "POST /v1/account/send-otp",
+        "POST /api/portal/delete-account"
+      ],
+      "notes": "Loads external https://cdn.tailwindcss.com; required for Google Play/App Store account deletion compliance; Cache-Control: private, no-store."
+    },
+    {
+      "slug": "download",
+      "url": "/download",
+      "category": "Smart OS Download & Onboarding",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "1414-2369, 2656-2887",
+      "layoutSystem": "4 Standalone Inline SSR Templates",
+      "dynamicData": [
+        "release-manifest.json",
+        "UA/Client-Hints",
+        "SWEEPRCleaner.apk SHA-256",
+        "POST /api/download-recovery/bind-email"
+      ],
+      "notes": "Renders 4 variants: Windows/Mac post-download SmartScreen/Gatekeeper walkthrough + WELCOME20 email capture, Android/iOS mobile landing, Linux landing (.deb/.rpm/.AppImage), and picker fallback (noindex, nofollow)."
+    },
+    {
+      "slug": "ios-app",
+      "url": "/ios-app",
+      "category": "iOS Safari Web Companion PWA",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "2370-2652",
+      "layoutSystem": "Standalone Mobile PWA SSR (light/dark + 3-tab bottom nav)",
+      "dynamicData": [
+        "StorageManager/Cache/IDB",
+        "client-side SHA-256 photo dedup",
+        "/v1/support",
+        "/v1/account/send-otp",
+        "/api/device-link/redeem"
+      ],
+      "notes": "iOS Safari companion & TestFlight beta landing; X-Robots-Tag: noindex, nofollow."
+    },
+    {
+      "slug": "giveaway",
+      "url": "/giveaway",
+      "category": "Partner Giveaway Redemption",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/giveaway.ts",
+      "lineRange": "638-926 (mounted at server/src/app.ts:3391-3392)",
+      "layoutSystem": "Standalone Inline SSR Light-Emerald Card",
+      "dynamicData": [
+        "getGiveawayConfig(repo)",
+        "POST /api/giveaway/redeem"
+      ],
+      "notes": "Aliases /redeem/gotd; partner giveaway activation & Deepblock/VPN cross-sell; noindex, follow."
+    },
+    {
+      "slug": "giveaway-readme",
+      "url": "/giveaway/readme.txt",
+      "category": "Partner Giveaway Readme",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/giveaway.ts",
+      "lineRange": "597-636 (mounted at server/src/app.ts:3394-3399)",
+      "layoutSystem": "Plain Text",
+      "dynamicData": [
+        "getGiveawayConfig(repo)",
+        "SWEEPRCleaner.exe SHA-256"
+      ],
+      "notes": "Giveaway distribution readme text file with checksum and activation instructions."
+    },
+    {
+      "slug": "share-win",
+      "url": "/share/win",
+      "category": "Viral Storage Win Card",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "2949-3042",
+      "layoutSystem": "Dark Emerald Inline SSR + HTML5 Canvas",
+      "dynamicData": [
+        "Query params: gb, culprit, ms, code/ref",
+        "/share/win.svg OG image"
+      ],
+      "notes": "Shareable post-clean storage win card with referral code link; noindex, nofollow."
+    },
+    {
+      "slug": "share-win-svg",
+      "url": "/share/win.svg",
+      "category": "Dynamic OG Image",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "2918-2947",
+      "layoutSystem": "Dynamic SVG (1200x630 image/svg+xml)",
+      "dynamicData": [
+        "Query params: gb, culprit, ms, code/ref"
+      ],
+      "notes": "Dynamically generated OpenGraph social preview image for /share/win."
+    },
+    {
+      "slug": "referral-redirect",
+      "url": "/r/:code",
+      "category": "Referral Shortlink",
+      "batch": "2-checkout-portals-download",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "2890-2894",
+      "layoutSystem": "HTTP 302 Redirect",
+      "dynamicData": [
+        "Route param: code"
+      ],
+      "notes": "Redirects /r/:code -> /order?ref=:code for A14 viral referral links."
+    },
+    {
+      "slug": "vs-ccleaner",
+      "url": "/vs/ccleaner",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/ccleaner.html",
+      "lineRange": "1-310 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-cleanmymac",
+      "url": "/vs/cleanmymac",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/cleanmymac.html",
+      "lineRange": "1-287 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; protected by SEO-09 Mac comparison locks; verify stale 14-day copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-bleachbit",
+      "url": "/vs/bleachbit",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/bleachbit.html",
+      "lineRange": "1-291 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; already updated to 30-day refund window; verify Solo/Lifetime table parity."
+    },
+    {
+      "slug": "vs-avast-cleanup",
+      "url": "/vs/avast-cleanup",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/avast-cleanup.html",
+      "lineRange": "1-291 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-cleanmypc",
+      "url": "/vs/cleanmypc",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/cleanmypc.html",
+      "lineRange": "1-304 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-daisydisk",
+      "url": "/vs/daisydisk",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/daisydisk.html",
+      "lineRange": "1-286 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; protected by SEO-09 Mac comparison locks; verify stale 14-day copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-glary-utilities",
+      "url": "/vs/glary-utilities",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/glary-utilities.html",
+      "lineRange": "1-299 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-onyx",
+      "url": "/vs/onyx",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/onyx.html",
+      "lineRange": "1-286 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; protected by SEO-09 Mac comparison locks; verify stale 14-day copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-pearcleaner",
+      "url": "/vs/pearcleaner",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/pearcleaner.html",
+      "lineRange": "1-292 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; protected by SEO-09 Mac comparison locks; verify stale 14-day copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "vs-wise-disk-cleaner",
+      "url": "/vs/wise-disk-cleaner",
+      "category": "Competitor Comparison",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/vs/wise-disk-cleaner.html",
+      "lineRange": "1-304 (served at server/src/app.ts:1047-1067)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell comparison page; verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "alternatives-ccleaner",
+      "url": "/alternatives/ccleaner",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/ccleaner.html",
+      "lineRange": "1-319 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "alternatives-cleanmymac",
+      "url": "/alternatives/cleanmymac",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/cleanmymac.html",
+      "lineRange": "1-303 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); protected by SEO-09 Mac comparison locks."
+    },
+    {
+      "slug": "alternatives-bleachbit",
+      "url": "/alternatives/bleachbit",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/bleachbit.html",
+      "lineRange": "1-319 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); already updated to 30-day refund window."
+    },
+    {
+      "slug": "alternatives-avast-cleanup",
+      "url": "/alternatives/avast-cleanup",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/avast-cleanup.html",
+      "lineRange": "1-324 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "alternatives-cleanmypc",
+      "url": "/alternatives/cleanmypc",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/cleanmypc.html",
+      "lineRange": "1-324 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "alternatives-daisydisk",
+      "url": "/alternatives/daisydisk",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/daisydisk.html",
+      "lineRange": "1-314 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); protected by SEO-09 Mac comparison locks."
+    },
+    {
+      "slug": "alternatives-glary-utilities",
+      "url": "/alternatives/glary-utilities",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/glary-utilities.html",
+      "lineRange": "1-324 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "alternatives-onyx",
+      "url": "/alternatives/onyx",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/onyx.html",
+      "lineRange": "1-314 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); protected by SEO-09 Mac comparison locks."
+    },
+    {
+      "slug": "alternatives-pearcleaner",
+      "url": "/alternatives/pearcleaner",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/pearcleaner.html",
+      "lineRange": "1-314 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); protected by SEO-09 Mac comparison locks."
+    },
+    {
+      "slug": "alternatives-wise-disk-cleaner",
+      "url": "/alternatives/wise-disk-cleaner",
+      "category": "Competitor Alternatives",
+      "batch": "3-competitor-pages",
+      "sourceFile": "server/public/alternatives/wise-disk-cleaner.html",
+      "lineRange": "1-324 (served at server/src/app.ts:1068-1088)",
+      "layoutSystem": "Editorial Shell",
+      "dynamicData": [
+        "resolvePricingForRequest()",
+        "normalizeCompetitorHtmlClaims()"
+      ],
+      "notes": "Editorial Shell alternatives roundup (5-item ItemList JSON-LD); verify stale 14-day refund copy and Solo/Lifetime parity."
+    },
+    {
+      "slug": "clean-directory",
+      "url": "/clean",
+      "category": "pSEO Hub Directory",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/pseo.ts",
+      "lineRange": "1201-1557 (served at server/src/app.ts:1089)",
+      "layoutSystem": "Editorial Shell (ui-shell.ts)",
+      "dynamicData": [
+        "server/src/data/clean-items.json (filtered to 69 non-noindexed items)"
+      ],
+      "notes": "Hub directory linking all 69 indexed cleanup guides with >=4 inbound link graph invariant (SEO-02)."
+    },
+    {
+      "slug": "clean-item-guide",
+      "url": "/clean/:category/:slug",
+      "category": "pSEO Guide Template (380-Item Dataset)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/pseo.ts",
+      "lineRange": "1559-2108 (served at server/src/app.ts:1189-1257); dataset: server/src/data/clean-items.json",
+      "layoutSystem": "Editorial Shell (ui-shell.ts)",
+      "dynamicData": [
+        "clean-items.json (380 items: 69 indexed, 311 noindex)",
+        "pseo-redirects.json (1,064 redirects)",
+        "seoStore telemetry truth & CTR overrides"
+      ],
+      "notes": "Template + full 380-item dataset audit; protected CTR titles/descriptions (SEO-03), no HowTo/FAQPage JSON-LD (SEO-08), OS claim guards (SEO-10), stale 14-day copy check."
+    },
+    {
+      "slug": "clean-item-gone",
+      "url": "/clean/:category/:slug (retired variants)",
+      "category": "HTTP 410 Gone Error Page",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/pseo.ts",
+      "lineRange": "185-215 (served at server/src/app.ts:1240-1243)",
+      "layoutSystem": "Editorial Shell (ui-shell.ts)",
+      "dynamicData": [
+        "RETIRED_VARIANT_SUFFIX_RE",
+        "pseo-redirects.json"
+      ],
+      "notes": "Returns HTTP 410 Gone with noindex, nofollow for pruned Cartesian pSEO variants."
+    },
+    {
+      "slug": "tools-hub",
+      "url": "/tools",
+      "category": "Interactive Tools Hub",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/transactional-tools.ts",
+      "lineRange": "750-965 (served at server/src/app.ts:1101)",
+      "layoutSystem": "Editorial Shell (ui-shell.ts)",
+      "dynamicData": [
+        "TRANSACTIONAL_TOOLS",
+        "server/src/data/clean-items.json"
+      ],
+      "notes": "Lists interactive utilities (/tools/pc-cache-calculator, /safe-to-delete, /state-of-windows-storage); check line 954 stale 14-day copy."
+    },
+    {
+      "slug": "pc-cache-calculator",
+      "url": "/tools/pc-cache-calculator",
+      "category": "Interactive Tool",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/pseo.ts",
+      "lineRange": "961-1199 (served at server/src/app.ts:1090-1091)",
+      "layoutSystem": "Editorial Shell (ui-shell.ts)",
+      "dynamicData": [
+        "renderGamingAndAiCacheBloatCalculatorWidget()",
+        "alias /benchmark"
+      ],
+      "notes": "Interactive Gaming & AI cache bloat estimator; check pseo.ts:1192 stale 14-day copy and SEO-10 #subfolders-breakdown-table contract."
+    },
+    {
+      "slug": "safe-to-delete",
+      "url": "/safe-to-delete",
+      "category": "Interactive Path Safety Checker",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/safe-to-delete.ts",
+      "lineRange": "1617-2056 (served at server/src/app.ts:1092-1100, 1125-1140)",
+      "layoutSystem": "Editorial Shell (ui-shell.ts)",
+      "dynamicData": [
+        "analyzeSafeToDeleteInput()",
+        "POST /api/safe-to-delete/check",
+        "checker_cta_copy_v1 experiment"
+      ],
+      "notes": "Interactive Windows/Mac path safety lookup; protected BreadcrumbList contract (SEO-08) and #subfolders-breakdown-table (SEO-10)."
+    },
+    {
+      "slug": "state-of-windows-storage",
+      "url": "/state-of-windows-storage",
+      "category": "Empirical Storage Research",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/seo/telemetry-truth.ts",
+      "lineRange": "703-1043 (served at server/src/app.ts:1142)",
+      "layoutSystem": "Editorial Shell (ui-shell.ts)",
+      "dynamicData": [
+        "computeStateOfWindowsStorageReport(seoStore)",
+        "clean-items.json"
+      ],
+      "notes": "Empirical benchmark report; protected Top-10 descending GB invariant (SEO-08) and k-anonymity >=30 guard (SEO-07); check line 1029 stale 14-day copy."
+    },
+    {
+      "slug": "tools-slug-retired",
+      "url": "/tools/:slug",
+      "category": "301 Redirects (Retired Tool Landers)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/transactional-tools.ts",
+      "lineRange": "396-749 (served at server/src/app.ts:1102-1124)",
+      "layoutSystem": "HTTP 301 Redirect (unreachable Editorial SSR fallback)",
+      "dynamicData": [
+        "RETIRED_TOOL_REDIRECTS (10 slugs)"
+      ],
+      "notes": "All 10 slugs currently 301-redirect to /clean/... guides; renderTransactionalToolPage() at lines 414-749 has stale 14-day strings at 422, 636."
+    },
+    {
+      "slug": "bloat-watch-retired",
+      "url": "/bloat-watch, /bloat-watch/:slug",
+      "category": "301 Redirects (Retired Blog)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/seo/bloat-watch.ts",
+      "lineRange": "server/src/app.ts:1037-1045, 1141, 1174-1188",
+      "layoutSystem": "HTTP 301 Redirect",
+      "dynamicData": [
+        "BLOAT_WATCH_SLUG_REDIRECTS (7+ slugs)",
+        "seoStore"
+      ],
+      "notes": "/bloat-watch 301-redirects to /state-of-windows-storage; /bloat-watch/:slug 301-redirects to canonical /clean/... guides."
+    },
+    {
+      "slug": "crm-dashboard",
+      "url": "/crm",
+      "category": "Internal CRM & SEO Studio",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/public/crm/index.html",
+      "lineRange": "1-4422 (served at server/src/app.ts:812-818)",
+      "layoutSystem": "Admin Tailwind Play JS (/vendor/tailwindcss-3.4.5.js) + Lucide CDN",
+      "dynamicData": [
+        "/api/crm/*",
+        "/api/crm/seo/*"
+      ],
+      "notes": "Protected by HTTP Basic Auth (/admin -> 302 /crm); check stale Lifetime VIP ($199.00) copy at lines 1178, 1261."
+    },
+    {
+      "slug": "crm-audit-report",
+      "url": "/crm/sweepr-audit-report.html",
+      "category": "Internal Static Audit Report",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/public/crm/sweepr-audit-report.html",
+      "lineRange": "1-882 (gated at server/src/app.ts:606-619)",
+      "layoutSystem": "External Tailwind CDN",
+      "dynamicData": [
+        "Static HTML (Basic Auth gated)"
+      ],
+      "notes": "Legacy internal static audit report hosted inside CRM admin surface."
+    },
+    {
+      "slug": "crm-weekly-mockups",
+      "url": "/crm/weekly-product-mockups.html",
+      "category": "Internal Product Advisor Mockups",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/public/crm/weekly-product-mockups.html",
+      "lineRange": "1-1140; server/src/seo/product-advisor.ts:1395",
+      "layoutSystem": "Inline HTML/CSS",
+      "dynamicData": [
+        "weekly-product-advisor-report.json",
+        "GET /api/crm/seo/product-advisor/mockup-report"
+      ],
+      "notes": "Internal product advisor mockup report generated from A20 weekly product analysis."
+    },
+    {
+      "slug": "email-otp-login",
+      "url": "email://otp-login",
+      "category": "Transactional Email",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/email.ts",
+      "lineRange": "258-403",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "sendSubscriptionEmail(..., 'otp', code)"
+      ],
+      "notes": "6-digit login & email-change OTP (15-min expiry)."
+    },
+    {
+      "slug": "email-activated",
+      "url": "email://activated",
+      "category": "Transactional Email",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/email.ts",
+      "lineRange": "258-403",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "sendSubscriptionEmail(..., 'activated', licenseKey)"
+      ],
+      "notes": "Pro/Lifetime purchase welcome email with SWEEPR-PRO key, receipt, and SmartScreen steps."
+    },
+    {
+      "slug": "email-canceled",
+      "url": "email://canceled",
+      "category": "Transactional Email",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/email.ts",
+      "lineRange": "297, 395",
+      "layoutSystem": "Plain Text Only (htmlBody is undefined)",
+      "dynamicData": [
+        "sendSubscriptionEmail(..., 'canceled')"
+      ],
+      "notes": "Subscription cancellation confirmation sent as plain-text only with no HTML branding or reactivation path."
+    },
+    {
+      "slug": "email-renewal-reminder",
+      "url": "email://renewal-reminder",
+      "category": "Lifecycle Email",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/email.ts",
+      "lineRange": "405-462",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "sendRenewalReminderEmail()",
+        "Stripe trial_will_end webhook"
+      ],
+      "notes": "Upcoming renewal/trial-end notice for compliance and churn prevention."
+    },
+    {
+      "slug": "email-support-notification",
+      "url": "email://support-notification",
+      "category": "Internal Operational Email",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/email.ts",
+      "lineRange": "464-536",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "sendSupportNotificationEmail()",
+        "POST /api/support-ticket",
+        "POST /v1/support"
+      ],
+      "notes": "Internal support ticket forwarding to founder/support inbox."
+    },
+    {
+      "slug": "email-a3-download-recovery",
+      "url": "email://a3-download-recovery",
+      "category": "Lifecycle Email (A3 Activation)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/download-recovery.ts",
+      "lineRange": "109-177",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "sendDownloadRecoveryEmail()",
+        "telemetry installer_downloaded without first_launch (T+2h)"
+      ],
+      "notes": "T+2h SmartScreen 2-step installation help when .exe is downloaded without launch."
+    },
+    {
+      "slug": "email-download-backup-welcome",
+      "url": "email://download-backup-welcome",
+      "category": "Lifecycle Email (Post-Download Capture)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/app.ts",
+      "lineRange": "9126-9159",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "POST /api/download-recovery/bind-email",
+        "WELCOME20 coupon",
+        "release-manifest.json SHA-256"
+      ],
+      "notes": "Sent from /download email capture & mobile PC-link form; includes PC/Mac links, SHA-256, and WELCOME20."
+    },
+    {
+      "slug": "email-a10-scan-abandonment",
+      "url": "email://a10-scan-abandonment",
+      "category": "Lifecycle Email (A10 Conversion Recovery)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/download-recovery.ts",
+      "lineRange": "1073-1127",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "evaluateHighIntentScanAndCheckoutAbandonment()",
+        "SCAN5GB20 coupon"
+      ],
+      "notes": "Triggered on scan >= 500 MB or checkout abandonment; check lines 1088, 1117 for stale 14-day copy."
+    },
+    {
+      "slug": "email-a13-dunning",
+      "url": "email://a13-dunning",
+      "category": "Lifecycle Email (A13 Involuntary Churn)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/download-recovery.ts",
+      "lineRange": "1178-1282",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "dispatchFailedPaymentDunningEmail()",
+        "STAY30 fallback",
+        "/dashboard billing update link"
+      ],
+      "notes": "T+0h immediate & T+72h grace reminder for failed Stripe renewal."
+    },
+    {
+      "slug": "email-a13-churn-winback",
+      "url": "email://a13-churn-winback",
+      "category": "Lifecycle Email (A13 Voluntary Churn Winback)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/download-recovery.ts",
+      "lineRange": "1288-1384",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "dispatchChurnWinbackEmail()",
+        "STAY30 30% off",
+        "+30d free extension"
+      ],
+      "notes": "Post-cancellation winback offering +30 days free in portal or STAY30 discount."
+    },
+    {
+      "slug": "email-a14-aha-milestone",
+      "url": "email://a14-aha-milestone",
+      "category": "Lifecycle Email (A14 Viral Referral)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/download-recovery.ts",
+      "lineRange": "1469-1557",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "dispatchPostCleanAhaMilestoneEmail()",
+        "/r/:code referral link",
+        "AlternativeTo CTA"
+      ],
+      "notes": "Triggered on >= 5 GB reclaimed celebration; promotes personal referral shortlink and review."
+    },
+    {
+      "slug": "email-a6-renewal-recap",
+      "url": "email://a6-renewal-recap",
+      "category": "Lifecycle Email (A6 Annual Renewal Recap)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/renewal-recap.ts",
+      "lineRange": "117-253",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "processAnnualRenewalRecap()",
+        "telemetry GB reclaimed",
+        "STAY30 dormant fallback"
+      ],
+      "notes": "T-7d annual renewal value recap (active telemetry GB reclaimed vs dormant estimated buildup)."
+    },
+    {
+      "slug": "email-giveaway-lifecycle",
+      "url": "email://giveaway-lifecycle",
+      "category": "Lifecycle Email (4 GOTD Templates)",
+      "batch": "4-tools-pseo-crm-emails",
+      "sourceFile": "server/src/giveaway.ts",
+      "lineRange": "411-595",
+      "layoutSystem": "Inline Email HTML + Plain Text",
+      "dynamicData": [
+        "runGiveawayUpgradeSweep()",
+        "triggerGiveawayDeviceLimitUpgradeEmail()",
+        "GOTD50 coupon"
+      ],
+      "notes": "Covers 4 GOTD lifecycle emails: T+3d multi-device upsell, T-14d expiry, T-3d final expiry, 2nd-PC limit upsell."
+    }
+  ],
+  "pseoCatalog": {
+    "sourceFile": "server/src/data/clean-items.json",
+    "totalItems": 380,
+    "indexedCount": 69,
+    "noindexedCount": 311,
+    "indexedByCategory": {
+      "app": 46,
+      "folder": 20,
+      "mac": 1,
+      "ios": 1,
+      "android": 1
+    },
+    "noindexedByCategory": {
+      "folder": 71,
+      "app": 240
+    },
+    "redirectsFile": "server/src/data/pseo-redirects.json",
+    "redirectsCount": 1064,
+    "indexedRoutes": [
+      {
+        "slug": "discord-cache",
+        "category": "app",
+        "url": "/clean/app/discord-cache",
+        "name": "Discord Cache & Code Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "spotify-cache",
+        "category": "app",
+        "url": "/clean/app/spotify-cache",
+        "name": "Spotify Offline Storage & Streaming Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "steam-shader-cache",
+        "category": "app",
+        "url": "/clean/app/steam-shader-cache",
+        "name": "Steam Shader Pre-Caching & Download Bloat",
+        "platform": "windows"
+      },
+      {
+        "slug": "chrome-service-worker-cache",
+        "category": "app",
+        "url": "/clean/app/chrome-service-worker-cache",
+        "name": "Google Chrome Service Worker & CacheStorage",
+        "platform": "windows"
+      },
+      {
+        "slug": "winsxs",
+        "category": "folder",
+        "url": "/clean/folder/winsxs",
+        "name": "Windows WinSxS Component Store (C:\\Windows\\WinSxS)",
+        "platform": "windows"
+      },
+      {
+        "slug": "appdata-temp",
+        "category": "folder",
+        "url": "/clean/folder/appdata-temp",
+        "name": "User AppData Local Temp Directory",
+        "platform": "windows"
+      },
+      {
+        "slug": "windows-old",
+        "category": "folder",
+        "url": "/clean/folder/windows-old",
+        "name": "Windows.old (Previous Windows Installation)",
+        "platform": "windows"
+      },
+      {
+        "slug": "nvidia-dxcache",
+        "category": "app",
+        "url": "/clean/app/nvidia-dxcache",
+        "name": "NVIDIA DirectX Shader Cache (DXCache)",
+        "platform": "windows"
+      },
+      {
+        "slug": "nvidia-glcache",
+        "category": "app",
+        "url": "/clean/app/nvidia-glcache",
+        "name": "NVIDIA OpenGL & Vulkan Shader Cache (GLCache)",
+        "platform": "windows"
+      },
+      {
+        "slug": "nvidia-nv-cache",
+        "category": "app",
+        "url": "/clean/app/nvidia-nv-cache",
+        "name": "NVIDIA ProgramData NV_Cache & Installer Leftovers",
+        "platform": "windows"
+      },
+      {
+        "slug": "amd-shader-cache",
+        "category": "app",
+        "url": "/clean/app/amd-shader-cache",
+        "name": "AMD Radeon Adrenalin DXCache & VkCache",
+        "platform": "windows"
+      },
+      {
+        "slug": "epic-games-webcache",
+        "category": "app",
+        "url": "/clean/app/epic-games-webcache",
+        "name": "Epic Games Launcher Webcache & Crash Logs",
+        "platform": "windows"
+      },
+      {
+        "slug": "steam-depotcache",
+        "category": "app",
+        "url": "/clean/app/steam-depotcache",
+        "name": "Steam depotcache Folder (C:\\Program Files (x86)\\Steam\\depotcache)",
+        "platform": "windows"
+      },
+      {
+        "slug": "battlenet-cache",
+        "category": "app",
+        "url": "/clean/app/battlenet-cache",
+        "name": "Blizzard Battle.net Agent & Blizzard Entertainment Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "ea-app-cache",
+        "category": "app",
+        "url": "/clean/app/ea-app-cache",
+        "name": "EA App & Origin Legacy Installer Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "riot-client-logs",
+        "category": "app",
+        "url": "/clean/app/riot-client-logs",
+        "name": "VALORANT & Riot Client Cache & Logs (%LocalAppData%\\VALORANT)",
+        "platform": "windows"
+      },
+      {
+        "slug": "genshin-impact-update-cache",
+        "category": "app",
+        "url": "/clean/app/genshin-impact-update-cache",
+        "name": "HoYoPlay & Genshin Impact Temp Update Packages",
+        "platform": "windows"
+      },
+      {
+        "slug": "vrchat-cache",
+        "category": "app",
+        "url": "/clean/app/vrchat-cache",
+        "name": "VRChat World & Avatar Cache (Cache-WindowsPlayer)",
+        "platform": "windows"
+      },
+      {
+        "slug": "razer-synapse-logs",
+        "category": "app",
+        "url": "/clean/app/razer-synapse-logs",
+        "name": "Razer Synapse 3 Installer Cache & Logs",
+        "platform": "windows"
+      },
+      {
+        "slug": "adobe-premiere-media-cache",
+        "category": "app",
+        "url": "/clean/app/adobe-premiere-media-cache",
+        "name": "Adobe Premiere Pro & After Effects Common Media Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "creative-cloud-installer-cache",
+        "category": "app",
+        "url": "/clean/app/creative-cloud-installer-cache",
+        "name": "Adobe Creative Cloud Installer & Patch Staging Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "davinci-resolve-cacheclip",
+        "category": "app",
+        "url": "/clean/app/davinci-resolve-cacheclip",
+        "name": "DaVinci Resolve CacheClip & Optimized Media Bloat",
+        "platform": "windows"
+      },
+      {
+        "slug": "capcut-desktop-cache",
+        "category": "app",
+        "url": "/clean/app/capcut-desktop-cache",
+        "name": "CapCut PC Video Editor Cache & Render Scratch",
+        "platform": "windows"
+      },
+      {
+        "slug": "obs-studio-logs-crashes",
+        "category": "app",
+        "url": "/clean/app/obs-studio-logs-crashes",
+        "name": "OBS Studio Cache, Browser Source Cache & Crash Logs",
+        "platform": "windows"
+      },
+      {
+        "slug": "microsoft-teams-cache",
+        "category": "app",
+        "url": "/clean/app/microsoft-teams-cache",
+        "name": "Microsoft Teams (New & Classic) EBWebView Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "zoom-data-cache",
+        "category": "app",
+        "url": "/clean/app/zoom-data-cache",
+        "name": "Zoom Workplace WebView Cache & Logs",
+        "platform": "windows"
+      },
+      {
+        "slug": "whatsapp-desktop-cache",
+        "category": "app",
+        "url": "/clean/app/whatsapp-desktop-cache",
+        "name": "WhatsApp for Windows UWP Media & WebCache",
+        "platform": "windows"
+      },
+      {
+        "slug": "edge-browser-cache",
+        "category": "app",
+        "url": "/clean/app/edge-browser-cache",
+        "name": "Microsoft Edge Cache, Code Cache & Service Worker Bloat",
+        "platform": "windows"
+      },
+      {
+        "slug": "brave-browser-cache",
+        "category": "app",
+        "url": "/clean/app/brave-browser-cache",
+        "name": "Brave Browser Cache & Service Worker Storage",
+        "platform": "windows"
+      },
+      {
+        "slug": "opera-gx-cache",
+        "category": "app",
+        "url": "/clean/app/opera-gx-cache",
+        "name": "Opera GX Browser Cache, Service Worker & GX Cleaner Guide",
+        "platform": "windows"
+      },
+      {
+        "slug": "vivaldi-browser-cache",
+        "category": "app",
+        "url": "/clean/app/vivaldi-browser-cache",
+        "name": "Vivaldi Browser Cache & Service Worker Bloat",
+        "platform": "windows"
+      },
+      {
+        "slug": "vscode-cacheddata",
+        "category": "app",
+        "url": "/clean/app/vscode-cacheddata",
+        "name": "Visual Studio Code CachedData, CachedExtensionVSIXs & Logs",
+        "platform": "windows"
+      },
+      {
+        "slug": "npm-cache",
+        "category": "app",
+        "url": "/clean/app/npm-cache",
+        "name": "Node.js npm _cacache & npx Temp Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "pip-http-wheels-cache",
+        "category": "app",
+        "url": "/clean/app/pip-http-wheels-cache",
+        "name": "Python pip Wheel & HTTP Download Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "nuget-packages-http-cache",
+        "category": "app",
+        "url": "/clean/app/nuget-packages-http-cache",
+        "name": ".NET NuGet HTTP & Temp Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "gradle-wrapper-caches",
+        "category": "app",
+        "url": "/clean/app/gradle-wrapper-caches",
+        "name": "Gradle Build Cache & Wrapper Distributions (.gradle\\caches)",
+        "platform": "windows"
+      },
+      {
+        "slug": "logitech-ghub-installer-cache",
+        "category": "app",
+        "url": "/clean/app/logitech-ghub-installer-cache",
+        "name": "Logitech G HUB Cache & Update Depots (LGHUB)",
+        "platform": "windows"
+      },
+      {
+        "slug": "elgato-streamdeck-cache",
+        "category": "app",
+        "url": "/clean/app/elgato-streamdeck-cache",
+        "name": "Elgato Stream Deck App Cache Folder (%APPDATA%\\Elgato\\StreamDeck)",
+        "platform": "windows"
+      },
+      {
+        "slug": "software-distribution-download",
+        "category": "folder",
+        "url": "/clean/folder/software-distribution-download",
+        "name": "Windows Update Download Cache (SoftwareDistribution\\Download)",
+        "platform": "windows"
+      },
+      {
+        "slug": "delivery-optimization-cache",
+        "category": "folder",
+        "url": "/clean/folder/delivery-optimization-cache",
+        "name": "Windows Delivery Optimization P2P Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "hiberfil-sys",
+        "category": "folder",
+        "url": "/clean/folder/hiberfil-sys",
+        "name": "Windows Hibernation File (C:\\hiberfil.sys)",
+        "platform": "windows"
+      },
+      {
+        "slug": "windows-bt-upgrade-folder",
+        "category": "folder",
+        "url": "/clean/folder/windows-bt-upgrade-folder",
+        "name": "$Windows.~BT & $Windows.~WS Hidden Upgrade Staging Folders",
+        "platform": "windows"
+      },
+      {
+        "slug": "localappdata-crashdumps",
+        "category": "folder",
+        "url": "/clean/folder/localappdata-crashdumps",
+        "name": "User Application CrashDumps (%LocalAppData%\\CrashDumps)",
+        "platform": "windows"
+      },
+      {
+        "slug": "directx-d3dscache",
+        "category": "folder",
+        "url": "/clean/folder/directx-d3dscache",
+        "name": "Microsoft DirectX D3DSCache Shader Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "windows-livekernelreports",
+        "category": "folder",
+        "url": "/clean/folder/windows-livekernelreports",
+        "name": "Windows LiveKernelReports & WATCHDOG GPU Crash Dumps (C:\\Windows\\LiveKernelReports)",
+        "platform": "windows"
+      },
+      {
+        "slug": "nvidia-driver-extraction-c-nvidia",
+        "category": "folder",
+        "url": "/clean/folder/nvidia-driver-extraction-c-nvidia",
+        "name": "Leftover NVIDIA Driver Unpack Directory (C:\\NVIDIA)",
+        "platform": "windows"
+      },
+      {
+        "slug": "lm-studio-models-cache",
+        "category": "app",
+        "url": "/clean/app/lm-studio-models-cache",
+        "name": "LM Studio GGUF Model Cache & Temp Downloads",
+        "platform": "windows"
+      },
+      {
+        "slug": "comfyui-temp-output-cache",
+        "category": "app",
+        "url": "/clean/app/comfyui-temp-output-cache",
+        "name": "ComfyUI Temporary Preview & Latent Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "cursor-ai-editor-cache",
+        "category": "app",
+        "url": "/clean/app/cursor-ai-editor-cache",
+        "name": "Cursor AI Code Editor Cache & Codebase Index Bloat",
+        "platform": "windows"
+      },
+      {
+        "slug": "fortnite-d3d12-shader-cache",
+        "category": "app",
+        "url": "/clean/app/fortnite-d3d12-shader-cache",
+        "name": "Fortnite DirectX 12 Pipeline & Cosmetics Stream Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "programdata-package-cache",
+        "category": "folder",
+        "url": "/clean/folder/programdata-package-cache",
+        "name": "Windows ProgramData Package Cache (C:\\ProgramData\\Package Cache)",
+        "platform": "windows"
+      },
+      {
+        "slug": "localappdata-webview2-ebwebview-cache",
+        "category": "folder",
+        "url": "/clean/folder/localappdata-webview2-ebwebview-cache",
+        "name": "Microsoft Edge WebView2 Shared Runtime Cache (EBWebView)",
+        "platform": "windows"
+      },
+      {
+        "slug": "windows-system32-winevt-logs",
+        "category": "folder",
+        "url": "/clean/folder/windows-system32-winevt-logs",
+        "name": "Windows Event Viewer Historical Logs (winevt\\Logs)",
+        "platform": "windows"
+      },
+      {
+        "slug": "curseforge-addon-cache",
+        "category": "app",
+        "url": "/clean/app/curseforge-addon-cache",
+        "name": "CurseForge Mod & Addon Download Archive Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "vortex-mod-downloads",
+        "category": "app",
+        "url": "/clean/app/vortex-mod-downloads",
+        "name": "Nexus Mods Vortex Archive Staging & Download Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "docker-desktop-ext4-disk",
+        "category": "app",
+        "url": "/clean/app/docker-desktop-ext4-disk",
+        "name": "Docker Desktop WSL2 Virtual Disk Bloat",
+        "platform": "windows"
+      },
+      {
+        "slug": "unity-editor-package-manager-cache",
+        "category": "folder",
+        "url": "/clean/folder/unity-editor-package-manager-cache",
+        "name": "Unity Editor UPM Package Manager & Asset Store Cache",
+        "platform": "windows"
+      },
+      {
+        "slug": "medal-tv-cache",
+        "category": "app",
+        "url": "/clean/app/medal-tv-cache",
+        "name": "Medal.tv Clip Recorder Cache & Media Blob Storage",
+        "platform": "windows"
+      },
+      {
+        "slug": "jetbrains-intellij-cache",
+        "category": "app",
+        "url": "/clean/app/jetbrains-intellij-cache",
+        "name": "JetBrains IntelliJ IDEA System Caches & Old Version Folders",
+        "platform": "windows"
+      },
+      {
+        "slug": "logitech-options-plus-cache",
+        "category": "app",
+        "url": "/clean/app/logitech-options-plus-cache",
+        "name": "Logitech Options+ (LogiOptionsPlus) Cache & Updater Bloat",
+        "platform": "windows"
+      },
+      {
+        "slug": "stremio-desktop-cache",
+        "category": "app",
+        "url": "/clean/app/stremio-desktop-cache",
+        "name": "Stremio Streaming Cache (stremio-cache)",
+        "platform": "windows"
+      },
+      {
+        "slug": "c-drive-filling-up-by-itself-windows-11",
+        "category": "folder",
+        "url": "/clean/folder/c-drive-filling-up-by-itself-windows-11",
+        "name": "C: Drive Filling Up By Itself on Windows 11 (Root-Cause Cleanup)",
+        "platform": "windows"
+      },
+      {
+        "slug": "system-and-reserved-storage-100gb-windows-11",
+        "category": "folder",
+        "url": "/clean/folder/system-and-reserved-storage-100gb-windows-11",
+        "name": "System & Reserved Storage Taking 80GB–100GB+ on Windows 11",
+        "platform": "windows"
+      },
+      {
+        "slug": "appdata-local-folder-huge-windows-11",
+        "category": "folder",
+        "url": "/clean/folder/appdata-local-folder-huge-windows-11",
+        "name": "AppData\\Local Folder Taking 50GB+ on Windows 11 (Safe Purge Guide)",
+        "platform": "windows"
+      },
+      {
+        "slug": "windows-11-24h2-update-cache-8gb-bug",
+        "category": "folder",
+        "url": "/clean/folder/windows-11-24h2-update-cache-8gb-bug",
+        "name": "Windows 11 24H2 8.63 GB Undeletable Update Cache Fix",
+        "platform": "windows"
+      },
+      {
+        "slug": "other-storage-full-windows-11-cleanup",
+        "category": "folder",
+        "url": "/clean/folder/other-storage-full-windows-11-cleanup",
+        "name": "Temporary Files & 'Other' Storage Full on Windows 11 (Deep Clean)",
+        "platform": "windows"
+      },
+      {
+        "slug": "system-data-huge",
+        "category": "mac",
+        "url": "/clean/mac/system-data-huge",
+        "name": "macOS System Data Storage Bloat",
+        "platform": "mac"
+      },
+      {
+        "slug": "iphone-system-data-full",
+        "category": "ios",
+        "url": "/clean/ios/iphone-system-data-full",
+        "name": "iPhone System Data & Duplicate Photo Bloat",
+        "platform": "ios"
+      },
+      {
+        "slug": "other-storage-full",
+        "category": "android",
+        "url": "/clean/android/other-storage-full",
+        "name": "Android 'Other' & 'System' Storage Bloat (Samsung & Pixel)",
+        "platform": "android"
+      }
+    ],
+    "noindexedSlugsByCategory": {
+      "app": [
+        "intel-arc-shader-cache",
+        "ubisoft-connect-cache",
+        "roblox-http-cache",
+        "minecraft-logs-crash-reports",
+        "gog-galaxy-webcache",
+        "fivem-cache",
+        "osu-local-cache",
+        "corsair-icue-logs",
+        "after-effects-disk-cache",
+        "photoshop-temp-scratch",
+        "blender-temp-render-cache",
+        "figma-desktop-cache",
+        "canva-desktop-cache",
+        "audacity-session-temp",
+        "autodesk-autocad-temp",
+        "unity-asset-store-cache",
+        "unreal-engine-derived-data-cache",
+        "lightroom-classic-preview-cache",
+        "vlc-art-thumbnail-cache",
+        "slack-desktop-cache",
+        "telegram-desktop-cache",
+        "firefox-cache2",
+        "notion-desktop-cache",
+        "obsidian-gpu-cache",
+        "outlook-securetemp-olk",
+        "onedrive-logs-setup-cache",
+        "dropbox-staging-cache",
+        "itunes-apple-mobile-backups",
+        "signal-desktop-cache",
+        "thunderbird-cache",
+        "pnpm-store-cache",
+        "yarn-berry-cache",
+        "cargo-registry-cache",
+        "jetbrains-system-caches",
+        "android-studio-avd-cache",
+        "docker-desktop-build-cache",
+        "composer-php-cache",
+        "go-build-mod-cache",
+        "maven-m2-temp-cache",
+        "postman-desktop-cache",
+        "cursor-windsurf-ide-cache",
+        "7zip-winrar-temp-extractions",
+        "plex-media-server-transcode-cache",
+        "grammarly-desktop-cache",
+        "evernote-desktop-cache",
+        "acrobat-reader-arm-cache",
+        "google-drive-desktop-logs",
+        "skype-media-cache",
+        "tidal-desktop-cache",
+        "qbittorrent-itunes-logs",
+        "anki-media-trash-cache",
+        "ollama-models-blob-cache",
+        "huggingface-hub-cache",
+        "pytorch-torch-hub-cache",
+        "unity-gi-package-cache",
+        "call-of-duty-hq-shader-cache",
+        "vrchat-avatar-world-cache",
+        "fivem-citizenfx-priv-cache",
+        "git-lfs-cache",
+        "rustup-toolchain-downloads",
+        "amd-oglcache-bloat",
+        "bun-install-cache",
+        "conda-package-cache",
+        "cargo-target-cache",
+        "unity-shader-cache",
+        "godot-editor-cache",
+        "substance-painter-cache",
+        "mod-organizer-downloads",
+        "ea-anticheat-logs",
+        "riot-vanguard-logs",
+        "easy-anticheat-logs",
+        "xbox-app-delivery-temp",
+        "garena-client-cache",
+        "affinity-scratch-cache",
+        "inkscape-thumbnail-cache",
+        "cinema4d-temp-cache",
+        "clip-studio-paint-cache",
+        "terraform-plugin-cache",
+        "podman-machine-cache",
+        "flutter-sdk-cache",
+        "sd-webui-model-cache",
+        "text-gen-webui-cache",
+        "jan-ai-models-cache",
+        "anythingllm-vector-cache",
+        "gpt4all-models-cache",
+        "koboldai-models-cache",
+        "vcpkg-binary-cache",
+        "visual-studio-symbols-cache",
+        "unreal-engine-niagara-cache",
+        "blender-cycles-gpu-cache",
+        "davinci-resolve-optimized-media",
+        "ableton-waveform-peaks-cache",
+        "reaper-reapeaks-cache",
+        "steam-workshop-orphaned-mods",
+        "hoyoplay-download-chunks",
+        "wargaming-update-cache",
+        "oculus-client-staging",
+        "arc-browser-cache",
+        "vscode-insiders-cache",
+        "overwolf-client-cache",
+        "steelseries-gg-cache",
+        "jetbrains-pycharm-cache",
+        "jetbrains-webstorm-cache",
+        "jetbrains-rider-cache",
+        "github-desktop-cache",
+        "insomnia-rest-cache",
+        "dbeaver-db-cache",
+        "league-of-legends-cache",
+        "geforce-now-cache",
+        "tiktok-live-studio-cache",
+        "zen-browser-cache",
+        "waterfox-cache",
+        "floorp-browser-cache",
+        "tor-browser-cache",
+        "linear-desktop-cache",
+        "clickup-desktop-cache",
+        "asana-desktop-cache",
+        "bitwarden-desktop-cache",
+        "1password-desktop-cache",
+        "streamlabs-desktop-cache",
+        "adobe-illustrator-cache",
+        "adobe-audition-cache",
+        "fl-studio-daw-cache",
+        "sidefx-houdini-cache",
+        "autodesk-maya-cache",
+        "autodesk-3ds-max-cache",
+        "rpcs3-ps3-emulator-cache",
+        "dolphin-emulator-cache",
+        "retroarch-emu-cache",
+        "prism-minecraft-cache",
+        "jetbrains-clion-cache",
+        "jetbrains-datagrip-cache",
+        "jetbrains-goland-cache",
+        "jetbrains-phpstorm-cache",
+        "megasync-app-cache",
+        "gitkraken-cache",
+        "vscodium-cache",
+        "bruno-api-cache",
+        "beekeeper-studio-cache",
+        "heroic-games-cache",
+        "modrinth-app-cache",
+        "deezer-desktop-cache",
+        "bambu-studio-cache",
+        "chatgpt-desktop-cache",
+        "prusa-slicer-cache",
+        "orca-slicer-cache",
+        "ultimaker-cura-cache",
+        "krita-painting-cache",
+        "gimp-editor-cache",
+        "anydesk-remote-cache",
+        "sublime-text-cache",
+        "claude-desktop-cache",
+        "handbrake-encoder-cache",
+        "calibre-ebook-cache",
+        "freecad-3d-cache",
+        "shotcut-video-cache",
+        "kdenlive-video-cache",
+        "zed-editor-cache",
+        "trae-ide-cache",
+        "warp-terminal-cache",
+        "fork-git-cache",
+        "sublime-merge-cache",
+        "vegas-pro-cache",
+        "cubase-daw-cache",
+        "studio-one-cache",
+        "bitwig-studio-cache",
+        "duckduckgo-browser-cache",
+        "lens-k8s-cache",
+        "termius-app-cache",
+        "tableplus-db-cache",
+        "miro-desktop-cache",
+        "playnite-launcher-cache",
+        "amazon-music-cache",
+        "teamviewer-remote-cache",
+        "darktable-photo-cache",
+        "mongodb-compass-cache",
+        "redis-insight-cache",
+        "logseq-desktop-cache",
+        "proton-mail-desktop-cache",
+        "todoist-desktop-cache",
+        "ticktick-desktop-cache",
+        "mattermost-desktop-cache",
+        "element-desktop-cache",
+        "tabby-terminal-cache",
+        "hoppscotch-desktop-cache",
+        "proton-drive-desktop-cache",
+        "craft-docs-cache",
+        "openlens-k8s-cache",
+        "hyper-terminal-cache",
+        "session-messenger-cache",
+        "keybase-desktop-cache",
+        "mullvad-vpn-cache",
+        "yaak-api-cache",
+        "zulip-desktop-cache",
+        "standard-notes-cache",
+        "kodi-media-center-cache",
+        "jellyfin-media-player-cache",
+        "camtasia-studio-cache",
+        "mailspring-client-cache",
+        "itch-io-app-cache",
+        "alacritty-terminal-cache",
+        "musicbee-player-cache",
+        "foobar2000-audio-cache",
+        "paint-net-cache",
+        "lightworks-video-cache",
+        "snagit-capture-cache",
+        "screen-to-gif-cache",
+        "wire-messenger-cache",
+        "wezterm-terminal-cache",
+        "ghostty-terminal-cache",
+        "lapce-editor-cache",
+        "geany-editor-cache",
+        "rekordbox-dj-cache",
+        "serato-dj-pro-cache",
+        "musescore-studio-cache",
+        "bandicam-recorder-cache",
+        "viber-desktop-cache",
+        "line-desktop-cache",
+        "internet-download-manager-cache",
+        "mobaxterm-terminal-cache",
+        "jdownloader-client-cache",
+        "wondershare-filmora-cache",
+        "topaz-video-ai-cache",
+        "parsec-gaming-cache",
+        "sourcetree-git-cache",
+        "traktor-pro-dj-cache",
+        "roon-music-player-cache",
+        "librewolf-browser-cache",
+        "autodesk-fusion-360-cache",
+        "sketchup-pro-3d-cache",
+        "gradle-wrapper-cache",
+        "vllm-triton-cache",
+        "tabby-ml-coding-assistant-cache",
+        "continue-dev-autocomplete-index-cache",
+        "fooocus-diffusion-temp-cache",
+        "invokeai-models-latents-cache",
+        "koboldcpp-context-cache",
+        "open-webui-pip-cache",
+        "whisper-faster-huggingface-cache",
+        "deno-typescript-global-dep-cache"
+      ],
+      "folder": [
+        "windows-temp",
+        "windows-prefetch",
+        "windows-installer-patch-cache",
+        "pagefile-sys",
+        "swapfile-sys",
+        "system-volume-information",
+        "windows-error-reporting-wer",
+        "windows-memory-dmp-minidump",
+        "explorer-thumbnail-cache",
+        "windows-cbs-logs",
+        "windows-dism-logs",
+        "windows-panther-setup-logs",
+        "msocache-office-setup",
+        "inetcache-temporary-internet-files",
+        "windows-fontcache",
+        "cryptneturlcache",
+        "windows-srum-telemetry-db",
+        "windows-driverstore-old-drivers",
+        "recycle-bin-hidden-folder",
+        "uwp-packages-tempstate",
+        "clipchamp-uwp-cache",
+        "windows-retaildemo-offline-content",
+        "downloaded-program-files-legacy",
+        "windows-branchcache",
+        "windows-defender-quarantine-old",
+        "windows-search-index-edb",
+        "wsl2-temp-vhdx-compaction",
+        "amd-driver-extraction-c-amd",
+        "windows-logs-etw-sleepstudy",
+        "windows-system32-driverstore-temp",
+        "localappdata-squirreltemp-installers",
+        "programdata-windows-defender-scans-history",
+        "windows-iconcache-db",
+        "windows-prefetch-readyboot",
+        "windows-telemetry-staging",
+        "windows-speech-recognition-cache",
+        "windows-rdp-bitmap-cache",
+        "windows-ink-handwriting-cache",
+        "windows-action-center-database",
+        "windows-dism-scratch-dir",
+        "windows-system32-logfiles-w3c",
+        "windows-system32-wbem-logs",
+        "windows-tracing-logs",
+        "windows-usoshared-logs",
+        "docker-desktop-buildx-cache",
+        "podman-desktop-machine-cache",
+        "android-studio-gradle-build-cache",
+        "android-studio-avd-snapshots-cache",
+        "unity-editor-gi-cache",
+        "unreal-engine-crash-reports",
+        "godot-engine-editor-import-cache",
+        "davinci-resolve-fusion-cache",
+        "davinci-resolve-gallery-stills",
+        "premiere-pro-media-cache-database",
+        "lightroom-smart-preview-cache",
+        "obs-studio-remux-temp-cache",
+        "streamlabs-desktop-worker-cache",
+        "pcsx2-ps2-texture-shader-cache",
+        "ryujinx-switch-vulkan-shader-cache",
+        "cemu-wii-u-pipeline-shader-cache",
+        "solidworks-temporary-scratch-files",
+        "autocad-graphics-hardware-cache",
+        "clip-studio-paint-canvas-cache",
+        "cyberlink-powerdirector-shadow-files",
+        "windows-dism-superseded-components",
+        "vmware-workstation-vmem-cache",
+        "virtualbox-guest-snapshots-cache",
+        "windows-search-edb-index",
+        "windows-11-24h2-sihclient-waasmedic-logs",
+        "windows-connected-devices-platform-cdp-cache",
+        "windows-pca-program-compatibility-assistant-logs"
+      ]
+    }
+  },
+  "assets": {
+    "stylesheets": [
+      {
+        "path": "server/public/sweepr-editorial.css",
+        "bytes": 16401,
+        "role": "Editorial Design System CSS tokens & layout"
+      },
+      {
+        "path": "server/public/style.css",
+        "bytes": 10390,
+        "role": "Legacy portal/checkout stone-sage glassmorphism CSS"
+      },
+      {
+        "path": "server/public/vendor/tailwind.min.css",
+        "bytes": 72560,
+        "role": "Precompiled Tailwind for order/dashboard/login/enterprise"
+      },
+      {
+        "path": "server/public/vendor/tailwindcss-3.4.5.js",
+        "bytes": 411514,
+        "role": "Runtime Tailwind Play CDN for CRM dashboard"
+      }
+    ],
+    "scripts": [
+      {
+        "path": "server/public/attribution.js",
+        "bytes": 7975,
+        "role": "90-day first/last-touch UTM, click IDs, AI referrer, ?ref= link propagation"
+      },
+      {
+        "path": "server/public/analytics.js",
+        "bytes": 34947,
+        "role": "GA4 Consent Mode v2, Meta Pixel, Clarity, cookie pill, SmartScreen 12s banner"
+      },
+      {
+        "path": "server/public/nav.js",
+        "bytes": 11892,
+        "role": "Glass-nav mobile drawer, dropdown, APK helper, order draft redirect guard"
+      },
+      {
+        "path": "server/public/i18n.js",
+        "bytes": 5678,
+        "role": "Client DOM translator loader (8 languages)"
+      },
+      {
+        "path": "server/public/i18n-dict.js",
+        "bytes": 717123,
+        "role": "Lazy-loaded translation dictionary (en/de/fr/es/it/pt/nl/ja)"
+      }
+    ],
+    "brandAndSocialIcons": [
+      {
+        "path": "server/public/favicon.svg",
+        "bytes": 1549
+      },
+      {
+        "path": "server/public/favicon.png",
+        "bytes": 2309
+      },
+      {
+        "path": "server/public/favicon-dark.png",
+        "bytes": 2309
+      },
+      {
+        "path": "server/public/favicon.ico",
+        "bytes": 18082
+      },
+      {
+        "path": "server/public/apple-touch-icon.png",
+        "bytes": 5036
+      },
+      {
+        "path": "server/public/icon-32x32.png",
+        "bytes": 1249
+      },
+      {
+        "path": "server/public/icon-192.png",
+        "bytes": 8590
+      },
+      {
+        "path": "server/public/icon-512.png",
+        "bytes": 38259
+      },
+      {
+        "path": "server/public/logo-emerald.svg",
+        "bytes": 1049
+      },
+      {
+        "path": "server/public/logo-mint-glass.svg",
+        "bytes": 1066
+      },
+      {
+        "path": "server/public/padlock-favicon.svg",
+        "bytes": 358
+      },
+      {
+        "path": "server/public/og-image.png",
+        "bytes": 218668
+      },
+      {
+        "path": "server/public/screenshot.png",
+        "bytes": 223489
+      }
+    ],
+    "productScreenshots": [
+      {
+        "path": "server/public/img/android-bestshot.webp",
+        "bytes": 79148
+      },
+      {
+        "path": "server/public/img/android-dashboard.webp",
+        "bytes": 54502
+      },
+      {
+        "path": "server/public/img/android-swipe-cleanup.webp",
+        "bytes": 146848
+      },
+      {
+        "path": "server/public/img/android-tablet.webp",
+        "bytes": 100976
+      },
+      {
+        "path": "server/public/img/desktop-argon2-lockbox.webp",
+        "bytes": 37044
+      },
+      {
+        "path": "server/public/img/desktop-path-inspection.webp",
+        "bytes": 77962
+      },
+      {
+        "path": "server/public/img/desktop-quarantine-undo.webp",
+        "bytes": 57792
+      },
+      {
+        "path": "server/public/img/desktop-smart-scan.webp",
+        "bytes": 85438
+      },
+      {
+        "path": "server/public/img/desktop-stale-dev-docker.webp",
+        "bytes": 52138
+      }
+    ],
+    "proofScreenshots": [
+      {
+        "path": "server/public/img/proof/appdata-local-folder-huge-windows-11-proof.webp",
+        "bytes": 38986
+      },
+      {
+        "path": "server/public/img/proof/appdata-temp-proof.webp",
+        "bytes": 34968
+      },
+      {
+        "path": "server/public/img/proof/c-drive-filling-up-by-itself-windows-11-proof.webp",
+        "bytes": 38416
+      },
+      {
+        "path": "server/public/img/proof/cargo-registry-cache-proof.webp",
+        "bytes": 31268
+      },
+      {
+        "path": "server/public/img/proof/chrome-service-worker-cache-proof.webp",
+        "bytes": 36078
+      },
+      {
+        "path": "server/public/img/proof/directx-d3dscache-proof.webp",
+        "bytes": 34960
+      },
+      {
+        "path": "server/public/img/proof/edge-browser-cache-proof.webp",
+        "bytes": 36730
+      },
+      {
+        "path": "server/public/img/proof/gradle-wrapper-caches-proof.webp",
+        "bytes": 34916
+      },
+      {
+        "path": "server/public/img/proof/npm-cache-proof.webp",
+        "bytes": 35482
+      },
+      {
+        "path": "server/public/img/proof/programdata-package-cache-proof.webp",
+        "bytes": 34112
+      },
+      {
+        "path": "server/public/img/proof/system-and-reserved-storage-100gb-windows-11-proof.webp",
+        "bytes": 36790
+      },
+      {
+        "path": "server/public/img/proof/vscode-cacheddata-proof.webp",
+        "bytes": 31456
+      },
+      {
+        "path": "server/public/img/proof/winsxs-proof.webp",
+        "bytes": 34436
+      }
+    ],
+    "shippedInstallers": [
+      {
+        "path": "server/public/SWEEPRCleaner.exe",
+        "bytes": 7085912,
+        "releaseManifestBytes": 7085912,
+        "sha256": "FEAE464CA121CF897D27916C632F4DB8F84A87D4B79642403AD1B0E0F2BB706A",
+        "hasSig": true
+      },
+      {
+        "path": "server/public/Sweepr_Setup.msi",
+        "bytes": 3993600,
+        "releaseManifestBytes": 3993600,
+        "sha256": "33E5427E84AB8FC4F3D01DFD17404F7CB38B70B9731A8C2CCFBB62876711933A",
+        "hasSig": true
+      },
+      {
+        "path": "server/public/SWEEPRCleaner.dmg",
+        "bytes": 7420734,
+        "releaseManifestBytes": 7420734,
+        "sha256": "88F3DF54147B629AFBC636274B215871871C8BB510BFFCC7095956E790EBE952",
+        "hasSig": false
+      },
+      {
+        "path": "server/public/SWEEPRCleaner.apk",
+        "bytes": 3383176,
+        "hasSig": false
+      },
+      {
+        "path": "server/public/SWEEPRCleaner.mobileconfig",
+        "bytes": 8747,
+        "hasSig": false
+      }
+    ]
+  }
+}

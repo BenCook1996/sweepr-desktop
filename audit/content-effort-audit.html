@@ -1,0 +1,2432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SWEEPR Cleaner — Google Content Effort, Information Gain &amp; Conversion Audit</title>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-subtle: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-2: #475569;
+    --text-muted: #64748b;
+    --accent: #0f766e;
+    --accent-soft: #f0fdfa;
+    --accent-border: #99f6e4;
+
+    --emerald: #047857;
+    --emerald-bg: #ecfdf5;
+    --emerald-bd: #a7f3d0;
+
+    --blue: #0369a1;
+    --blue-bg: #f0f9ff;
+    --blue-bd: #bae6fd;
+
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --amber-bd: #fde68a;
+
+    --orange: #c2410c;
+    --orange-bg: #fff7ed;
+    --orange-bd: #fed7aa;
+
+    --crimson: #b91c1c;
+    --crimson-bg: #fef2f2;
+    --crimson-bd: #fecaca;
+
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --radius: 10px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .num, .mono { font-variant-numeric: tabular-nums; }
+  code, .mono {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+  }
+  code {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: #0f172a;
+    word-break: break-word;
+  }
+
+  /* Sticky Top Bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow-sm);
+  }
+  .topbar-inner {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 10px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+  }
+  .brand-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .brand-domain {
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .brand-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+  }
+  .brand-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .nav-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .nav-pills a {
+    text-decoration: none;
+    color: var(--text-2);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .nav-pills a:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .live-widget {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    min-width: 280px;
+  }
+  .live-scores {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .live-arrow { color: var(--text-muted); font-weight: 600; }
+  .live-bar-wrap {
+    flex: 1;
+    min-width: 110px;
+  }
+  .live-bar-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+  .progress-track {
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: width 0.25s ease, background-color 0.25s ease;
+  }
+
+  /* Layout */
+  .container {
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 24px 20px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .section {
+    scroll-margin-top: 86px;
+  }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .section-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    margin-bottom: 2px;
+  }
+  .section-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    color: var(--text);
+  }
+  .section-desc {
+    margin: 4px 0 0;
+    color: var(--text-2);
+    font-size: 13.5px;
+    max-width: 820px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 20px;
+  }
+
+  /* Grade Badges */
+  .grade {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid transparent;
+    line-height: 1;
+  }
+  .grade-sm { font-size: 11.5px; padding: 3px 7px; min-width: 30px; }
+  .grade-md { font-size: 13px; padding: 4px 9px; min-width: 36px; }
+  .grade-xl { font-size: 30px; padding: 10px 16px; min-width: 68px; border-radius: 10px; }
+
+  .g-a { color: var(--emerald); background: var(--emerald-bg); border-color: var(--emerald-bd); }
+  .g-b { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-bd); }
+  .g-c { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+  .g-d { color: var(--orange); background: var(--orange-bg); border-color: var(--orange-bd); }
+  .g-f { color: var(--crimson); background: var(--crimson-bg); border-color: var(--crimson-bd); }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .b-verified { color: var(--emerald); background: var(--emerald-bg); border-color: var(--emerald-bd); }
+  .b-fixed { color: #0f766e; background: #ccfbf1; border-color: #5eead4; }
+  .b-placeholder { color: var(--orange); background: var(--orange-bg); border-color: var(--orange-bd); }
+  .b-misaligned { color: var(--crimson); background: var(--crimson-bg); border-color: var(--crimson-bd); }
+  .b-high { color: var(--crimson); background: var(--crimson-bg); border-color: var(--crimson-bd); }
+  .b-mid { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-bd); }
+  .b-low { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+  .b-teal { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+  .b-neutral { color: var(--text-2); background: var(--surface-subtle); border-color: var(--border); }
+
+  /* Section 1 Grid */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: 1.08fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 1024px) {
+    .hero-grid { grid-template-columns: 1fr; }
+  }
+  .score-hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .score-block {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .score-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+  .score-val {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .score-divider {
+    width: 1px;
+    height: 44px;
+    background: var(--border);
+  }
+  .exec-summary {
+    margin: 0 0 16px;
+    color: var(--text-2);
+    font-size: 13.5px;
+  }
+  .pillar-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .pbar-row {
+    display: grid;
+    grid-template-columns: 195px 1fr 84px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+  }
+  @media (max-width: 600px) {
+    .pbar-row { grid-template-columns: 1fr; gap: 4px; }
+  }
+  .pbar-name {
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pbar-track {
+    height: 9px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    position: relative;
+    overflow: hidden;
+  }
+  .pbar-proj {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: #99f6e4;
+    transition: width 0.25s ease;
+  }
+  .pbar-base {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: #0f766e;
+    transition: width 0.25s ease;
+  }
+  .pbar-num {
+    text-align: right;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+
+  .stack-block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .stack-kv {
+    display: grid;
+    grid-template-columns: 132px 1fr;
+    gap: 8px 12px;
+    font-size: 13px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stack-k {
+    font-weight: 700;
+    color: var(--text-muted);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding-top: 2px;
+  }
+  .landmines-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--crimson);
+    margin: 4px 0 6px;
+  }
+  .landmine-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .landmine-list li {
+    font-size: 12.5px;
+    color: var(--text-2);
+    background: var(--crimson-bg);
+    border: 1px solid var(--crimson-bd);
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  .landmine-list li strong { color: #7f1d1d; }
+  .landmine-list li.landmine-fixed {
+    background: var(--emerald-bg);
+    border-color: var(--emerald-bd);
+    color: #065f46;
+  }
+  .landmine-list li.landmine-fixed strong { color: #064e3b; }
+
+  /* Controls & Filters */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tab-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-2);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .tab-btn.active {
+    background: var(--text);
+    color: #fff;
+    border-color: var(--text);
+  }
+  .btn {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: var(--surface-subtle); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .btn-primary:hover { background: #115e59; }
+  .btn-danger {
+    color: var(--crimson);
+    border-color: var(--crimson-bd);
+    background: var(--crimson-bg);
+  }
+  .btn-danger:hover { background: #fee2e2; }
+  .search-input {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    min-width: 240px;
+  }
+  .search-input:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+  }
+  thead th {
+    background: var(--surface-subtle);
+    color: var(--text-2);
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  thead th.sortable { cursor: pointer; user-select: none; }
+  thead th.sortable:hover { color: var(--text); background: #e2e8f0; }
+  tbody td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #f8fafc; }
+
+  /* 7-Pillar Cards Grid */
+  .pillars-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 480px) {
+    .pillars-grid { grid-template-columns: 1fr; }
+  }
+  .pillar-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pillar-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .pillar-title {
+    margin: 2px 0 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .pillar-scores {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .pillar-subhead {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin: 0 0 4px;
+  }
+  .pillar-list {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 12.5px;
+    color: var(--text-2);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .pillar-gap {
+    margin-top: auto;
+    padding: 9px 11px;
+    border-radius: 7px;
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-bd);
+    font-size: 12.5px;
+    color: #78350f;
+  }
+
+  /* Next-Search KPI Strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 900px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 500px) { .kpi-strip { grid-template-columns: 1fr; } }
+  .kpi-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-sm);
+  }
+  .kpi-num {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--crimson);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-box.kpi-fixed {
+    background: var(--emerald-bg);
+    border-color: var(--emerald-bd);
+  }
+  .kpi-box.kpi-fixed .kpi-num {
+    color: var(--emerald);
+  }
+  .kpi-label {
+    font-size: 12.5px;
+    color: var(--text-2);
+    margin-top: 2px;
+  }
+  .intent-callouts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 900px) { .intent-callouts { grid-template-columns: 1fr; } }
+  .callout-box {
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    font-size: 13px;
+    line-height: 1.55;
+    border: 1px solid var(--border);
+  }
+  .callout-box h3 {
+    margin: 0 0 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .callout-warn {
+    background: var(--crimson-bg);
+    border-color: var(--crimson-bd);
+    color: #7f1d1d;
+  }
+  .callout-good {
+    background: var(--emerald-bg);
+    border-color: var(--emerald-bd);
+    color: #064e3b;
+  }
+  .subsec-title {
+    margin: 18px 0 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  /* Roadmap Items */
+  .roadmap-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .roadmap-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    gap: 12px;
+    align-items: start;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .roadmap-item.done {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+  .roadmap-item.done .rm-title {
+    text-decoration: line-through;
+    color: var(--text-muted);
+  }
+  .roadmap-item.done-p0 {
+    background: #f0fdfa;
+    border-color: #99f6e4;
+  }
+  .roadmap-item.done-p0 .rm-title {
+    text-decoration: none;
+    color: #115e59;
+  }
+  .rm-check {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .rm-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .rm-title {
+    font-weight: 700;
+    font-size: 14.5px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .rm-detail {
+    font-size: 13px;
+    color: var(--text-2);
+    margin: 4px 0 8px;
+  }
+  .rm-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .uplift-chip {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .empty-state {
+    padding: 28px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13.5px;
+  }
+
+  .footer-note {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  @media print {
+    .topbar { position: static; box-shadow: none; }
+    .nav-pills, .toolbar button, .search-input { display: none; }
+    body { background: #fff; }
+    .card, .pillar-card, .table-wrap, .roadmap-item { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-meta">
+      <div class="brand-row">
+        <span class="brand-domain">sweeprcleaner.com</span>
+        <span class="brand-pill">Content Effort, Info Gain &amp; CRO Audit</span>
+        <span class="badge b-fixed num">2026-11-25 · Post-P0 Rev 2</span>
+      </div>
+      <div class="brand-sub">
+        Post-P0 Verified State: All 7 P0 blockers resolved (433/433 npm test, 128/128 E2E, 0/82 corporate entity hits) — tracking remaining P1-P3 path to A+
+      </div>
+    </div>
+
+    <nav class="nav-pills" aria-label="Audit sections">
+      <a href="#scorecard">Scorecard</a>
+      <a href="#inventory">Real vs. Mock</a>
+      <a href="#pillars">7 Pillars</a>
+      <a href="#search-intent">Search Intent</a>
+      <a href="#next-search">Next-Search Map</a>
+      <a href="#matrix">Page Matrix</a>
+      <a href="#roadmap">A+ Roadmap</a>
+    </nav>
+
+    <div class="live-widget" aria-live="polite">
+      <div class="live-scores">
+        <span>Current: <strong id="topBaseScore" class="num">70</strong> (<span id="topBaseGrade">C-</span>)</span>
+        <span class="live-arrow">-&gt;</span>
+        <span>Projected: <strong id="topProjScore" class="num">70</strong> <span id="topProjBadge" class="grade grade-sm g-c">C-</span></span>
+      </div>
+      <div class="live-bar-wrap">
+        <div class="live-bar-meta">
+          <span id="topCompletedCount" class="num">7 / 22 done</span>
+          <span id="topPctLabel" class="num">70%</span>
+        </div>
+        <div class="progress-track">
+          <div id="topProgressBar" class="progress-fill" style="width: 70%;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- SECTION 1: EXECUTIVE SCORECARD -->
+  <section id="scorecard" class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Section 1 · Executive Scorecard &amp; Architecture</div>
+        <h1 class="section-title">Executive Scorecard, Stack &amp; Crawlability Discovery</h1>
+        <p class="section-desc">Post-P0 scorecard weighted toward download/purchase conversion, non-replicable engineering effort, scaled-content defense, and factual cross-channel alignment.</p>
+      </div>
+    </div>
+
+    <div class="hero-grid">
+      <div class="card">
+        <div class="score-hero-top">
+          <div class="score-block">
+            <span class="grade grade-xl g-f" id="heroPreGrade">F</span>
+            <div>
+              <div class="score-label">Pre-P0 Audit</div>
+              <div class="score-val num"><span id="heroPreScore">45</span> / 100</div>
+            </div>
+          </div>
+          <span class="live-arrow" style="font-size:16px;">-&gt;</span>
+          <div class="score-block">
+            <span class="grade grade-xl g-c" id="heroBaseGrade">C-</span>
+            <div>
+              <div class="score-label">Current Post-P0</div>
+              <div class="score-val num"><span id="heroBaseScore">70</span> / 100</div>
+            </div>
+          </div>
+          <div class="score-divider"></div>
+          <div class="score-block">
+            <span class="grade grade-xl g-c" id="heroProjGrade">C-</span>
+            <div>
+              <div class="score-label">Projected (P1-P3)</div>
+              <div class="score-val num"><span id="heroProjScore">70</span> / 100</div>
+            </div>
+          </div>
+        </div>
+
+        <p class="exec-summary">
+          <strong>+25-Point P0 Jump (45 F -&gt; 70 C-):</strong> Verified by <code>433/433</code> <code>npm test</code>, <code>128/128</code> <code>npm run test:e2e</code>, <code>0</code> typecheck errors, and <code>0/82</code> prohibited entity hits. Conversion blockers (<code>P1: 98 A+</code>) and buyer/next-search hygiene (<code>P6: 94 A</code>) are resolved across funnels, 30 currencies, explicit checkout consent, crawler guards, and contextual <code>/pricing</code> + <code>/refund</code> links. <strong>Remaining gaps holding back <code>A+</code>:</strong> <code>P5: 24 (F)</code> (zero real screenshots — synthetic <code>screenshot.png</code> &amp; <code>img/proof</code>), <code>P4: 56 (F)</code> (<code>robots.txt</code> RFC 9309 AI-bot override, thin tail, redundant <code>/alternatives/*</code>), <code>P2: 66 (D)</code> (<code>telemetry-truth.ts</code> <code>x30</code> inflation &amp; Safari-&gt;Chrome map), plus concurrent desktop Rust edits (Unlimited Temp/Browser Cache + 5 GB Quarantine budget) needing future web copy harmonization.
+        </p>
+
+        <div id="heroPillarBars" class="pillar-bars"></div>
+      </div>
+
+      <div class="card stack-block">
+        <div class="stack-kv">
+          <div class="stack-k">Web Stack</div>
+          <div>Hono (<code>^4.6.0</code>) on Node 24 (<code>tsx</code>) — SSR static HTML via <code>renderHtmlFileWithLocale</code> (<code>server/src/app.ts</code>) + TS HTML renderers (<code>pseo.ts</code>, <code>safe-to-delete.ts</code>, <code>transactional-tools.ts</code>, <code>telemetry-truth.ts</code>). <strong>Not a client-only SPA.</strong></div>
+        </div>
+        <div class="stack-kv">
+          <div class="stack-k">App Stack</div>
+          <div>Desktop: Rust + Tauri v2 + Svelte (65 unit tests; recent concurrent Rust updates move free tier to Unlimited Temp/Browser Cache &amp; 2-10 GB Quarantine). Android: Kotlin/Compose + RevenueCat 8.10.0 + Play Billing (<code>com.sweepr.app</code> v1.0.5). iOS: SwiftUI source (v1.0.4), Safari Web Companion + TestFlight Beta only.</div>
+        </div>
+        <div class="stack-kv">
+          <div class="stack-k">Payments &amp; Licensing</div>
+          <div>Web: Stripe Elements + Apple/Google Pay + PayPal + 30 currencies + explicit consent (<code>order.html</code>). Desktop auth: 72h Ed25519 JWS + AES-256-GCM. Mobile: RevenueCat + Google Play Verify. <strong>0 Microsoft Store links or StoreContext IAP code.</strong></div>
+        </div>
+        <div class="stack-kv">
+          <div class="stack-k">Index Footprint</div>
+          <div><code>sitemap.xml</code>: <strong>96 URLs</strong> (69 indexable guides, 9 <code>/vs/*</code>, 7 <code>/alternatives/*</code>, 8 core/legal, 3 hubs/tools). <code>sitemap-cleanup.xml</code>: <strong>1,415 retired URLs</strong> (<code>X-Robots-Tag: noindex</code>). Clean <code>/download</code> links omit <code>nofollow</code>; all 9 SEO templates link <code>/pricing</code> &amp; <code>/refund</code>.</div>
+        </div>
+
+        <div>
+          <div class="landmines-title">Crawlability &amp; Rendering Landmines (2 Fixed in P0 · 2 Open for P1)</div>
+          <ul class="landmine-list">
+            <li><strong>1. OPEN (P1) — AI-Bot Disallow Bypass (RFC 9309):</strong> <code>robots.txt:20-30</code> sets <code>Allow: /</code> on <code>OAI-SearchBot</code>, <code>ChatGPT-User</code>, <code>PerplexityBot</code>, <code>ClaudeBot</code>, <code>Applebot-Extended</code> without repeating <code>Disallow:</code> rules, exposing <code>/admin</code>, <code>/crm</code>, <code>/order</code>, <code>/api/</code>, <code>/download?</code>.</li>
+            <li class="landmine-fixed"><strong>2. FIXED IN P0 — Googlebot CTA &amp; Currency Guard:</strong> Added <code>IS_BOT</code> / <code>isBot</code> guards in <code>index.html</code>, <code>pricing.html</code>, and <code>nav.js</code> so crawlers keep SSR Windows <code>/download</code> CTAs and GBP prices matching SSR JSON-LD; removed dead-end Linux CTA branch.</li>
+            <li class="landmine-fixed"><strong>3. FIXED IN P0 — 7-Language <code>i18n-dict.js</code> Parity:</strong> Rebuilt <code>i18n-dict.js</code> across all 7 languages (456 keys) to align current P0 homepage/pricing/order copy; <code>/de</code>, <code>/fr</code>, <code>/es</code> remain <code>noindex, follow</code> pending SSR translation or retirement (<code>P1-5</code>).</li>
+            <li><strong>4. OPEN (P1) — Blocking Runtime Tailwind &amp; Missing Noindex:</strong> <code>/delete-account</code> (<code>app.ts</code>) and <code>/pair</code> still load blocking <code>https://cdn.tailwindcss.com</code>, and <code>/delete-account</code> omits <code>noindex</code>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: REAL VS PLACEHOLDER DATA INVENTORY -->
+  <section id="inventory" class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Section 2 · Codebase Data Authenticity Inventory</div>
+        <h2 class="section-title">Real vs. Placeholder Data &amp; Feature Alignment Inventory (38 Findings)</h2>
+        <p class="section-desc">Updated for Post-P0 verification: 11 audit blockers moved to <strong>Fixed in P0 (Verified)</strong>, 11 verified first-party capabilities retained, and 16 open findings (7 placeholder + 9 misaligned, including concurrent desktop Rust drift) remaining for P1–P3.</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs" id="invTabs">
+        <button class="tab-btn active" data-inv-filter="all">All (<span id="cntAll">38</span>)</button>
+        <button class="tab-btn" data-inv-filter="verified">Verified First-Party (<span id="cntVer">11</span>)</button>
+        <button class="tab-btn" data-inv-filter="fixed">Fixed in P0 (<span id="cntFix">11</span>)</button>
+        <button class="tab-btn" data-inv-filter="placeholder">Remaining Placeholder (<span id="cntPla">7</span>)</button>
+        <button class="tab-btn" data-inv-filter="misaligned">Remaining Misaligned (<span id="cntMis">9</span>)</button>
+      </div>
+      <input id="invSearch" class="search-input" type="search" placeholder="Filter by file, metric, or claim..." aria-label="Filter inventory findings" />
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 190px;">Bucket</th>
+            <th style="width: 240px;">Claim / Metric / Feature</th>
+            <th style="width: 250px;">Exact File(s) &amp; Lines</th>
+            <th>Ground Truth &amp; Audit Verdict</th>
+          </tr>
+        </thead>
+        <tbody id="invTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 3: 7-PILLAR BREAKDOWN -->
+  <section id="pillars" class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Section 3 · Weighted Quality Rubric</div>
+        <h2 class="section-title">7-Pillar Content Effort Breakdown</h2>
+        <p class="section-desc">Each pillar updates live as you complete actions in the A+ Roadmap below. Citations map directly to verified files and line ranges.</p>
+      </div>
+    </div>
+    <div id="pillarsGrid" class="pillars-grid"></div>
+  </section>
+
+  <!-- SECTION 4: PRIMARY SEARCH INTENT & GSC REALITY -->
+  <section id="search-intent" class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Section 4 · Primary Search Intent &amp; GSC Reality</div>
+        <h2 class="section-title">Search Intent &amp; SERP-Format Alignment (Grounded in GSC Seed + <code>intent-gap.ts</code>)</h2>
+        <p class="section-desc">Evaluates whether each page's structure and above-the-fold format match the searcher's primary intent (Transactional, Commercial Investigation, Informational, or Navigational) across <code>server/src/data/gsc-seed.json</code> (2026-10-18 to 2026-11-12: 1,873 rows, 8,086 impressions, 13 clicks) and <code>server/src/seo/intent-gap.ts</code>.</p>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-box">
+        <div class="kpi-num" style="color:var(--blue);">98.4%</div>
+        <div class="kpi-label">Informational query share (<code>7,956 / 8,086</code> imp; Commercial <code>0.85%</code> / 69, Transactional <code>0.54%</code> / 44, Navigational <code>0.21%</code> / 17)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-num">63.9%</div>
+        <div class="kpi-label">Impressions wasted on 1 intent mismatch (<code>5,168</code> imp, <code>0</code> clk for <code>how to clean stream deck</code> across 7 URLs)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-num">61.1%</div>
+        <div class="kpi-label">Impressions hitting retired/non-sitemap URLs (<code>4,939 / 8,086</code> imp; 64 active sitemap pages won <code>10 / 13</code> clicks = <code>76.9%</code>)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-num">0.16%</div>
+        <div class="kpi-label">Site-wide GSC CTR (<code>13</code> clicks / <code>8,086</code> imp), compounded by <code>intent-gap.ts:34-46</code> tagging DIY verbs as transactional</div>
+      </div>
+    </div>
+
+    <div class="intent-callouts">
+      <div class="callout-box callout-warn">
+        <h3>Intent Classifier Bug (<code>server/src/seo/intent-gap.ts:30-48</code>)</h3>
+        <code>TRANSACTIONAL_ACTION_RE</code> (<code>L34-35</code>) tags generic DIY maintenance verbs (<code>clean</code>, <code>clear</code>, <code>delete</code>, <code>remove</code>, <code>fix</code>, <code>reset</code>, <code>wipe</code>) as <code>"transactional"</code>, while <code>COMMERCIAL_RE</code> (<code>L30-31</code>) omits <code>cost</code>, <code>price</code>, <code>pricing</code>, and <code>free</code>. That misclassifies DIY informational queries (<code>"clear ea app cache"</code>, <code>"delete package cache"</code>) as buyer queries and pushes cold <code>/order?plan=annual</code> CTAs ahead of manual instructions.
+      </div>
+      <div class="callout-box callout-good">
+        <h3>What Actually Earns Clicks in GSC (<code>server/src/data/gsc-seed.json</code>)</h3>
+        Click winners — <code>epic games clear cache</code> (pos <code>3.0</code>, <code>2</code> clicks), <code>reset amd shader cache</code> (pos <code>5.3</code>, <code>2</code> clicks), <code>lghub cache safe to delete</code> (pos <code>7.2</code>, <code>2</code> clicks), <code>ebwebview</code> (<code>1</code> click), and <code>winsxs folder cleanup windows 11</code> (<code>1</code> click) — are exact-intent Windows path guides. Winning pattern: lead with <strong>Safe/Unsafe Verdict + Exact Path + Copyable PowerShell</strong> first, then bridge to <strong>500 MB Free Clean &amp; <code>/pricing</code></strong>.
+      </div>
+    </div>
+
+    <h3 class="subsec-title">4A. Primary Search Intent &amp; SERP-Format Alignment (8 Core Templates)</h3>
+    <div class="toolbar">
+      <div class="tabs" id="intentTabs">
+        <button class="tab-btn active" data-intent-filter="all">All (8)</button>
+        <button class="tab-btn" data-intent-filter="Transactional">Transactional (2)</button>
+        <button class="tab-btn" data-intent-filter="Commercial Investigation">Commercial Investigation (3)</button>
+        <button class="tab-btn" data-intent-filter="Informational">Informational (2)</button>
+        <button class="tab-btn" data-intent-filter="Navigational">Navigational (1)</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 185px;">Route / Template</th>
+            <th style="width: 175px;">Primary Intent</th>
+            <th style="width: 225px;">Expected SERP Format</th>
+            <th>Observed Page Reality &amp; Intent Friction</th>
+            <th style="width: 90px;">Intent Fit</th>
+            <th style="width: 245px;">Format Fix</th>
+          </tr>
+        </thead>
+        <tbody id="intentFormatTbody"></tbody>
+      </table>
+    </div>
+
+    <h3 class="subsec-title">4B. Real GSC Query-to-Page Intent Mismatches (<code>server/src/data/gsc-seed.json</code>, 8 Verified Cases — Recrawl Pending P1)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 205px;">Real GSC Query</th>
+            <th style="width: 165px;">Observed GSC Metrics</th>
+            <th style="width: 225px;">Ranking URL(s)</th>
+            <th style="width: 200px;">Mismatch Diagnosis</th>
+            <th>Resolution</th>
+          </tr>
+        </thead>
+        <tbody id="gscMismatchTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 5: NEXT-SEARCH ANTICIPATION -->
+  <section id="next-search" class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Section 5 · User Search Journey &amp; Funnel Linking</div>
+        <h2 class="section-title">Next-Search Anticipation &amp; Contextual Internal Linking Audit</h2>
+        <p class="section-desc"><strong>Resolved in P0:</strong> All 9 active SEO templates, homepage storage/comparison tiles, FAQs, and legal/support pages now include contextual <code>&lt;main&gt;</code> links to <code>/pricing</code>, <code>/refund</code>, <code>/safe-to-delete</code>, <code>/vs/ccleaner</code>, and <code>/delete-account</code>, and clean <code>href="/download"</code> links omit <code>rel="nofollow"</code>.</p>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-box kpi-fixed">
+        <div class="kpi-num">9 / 9</div>
+        <div class="kpi-label">Active SEO templates now link to <code>/pricing</code> inside <code>&lt;main&gt;</code> body copy (up from <code>0 / 9</code>)</div>
+      </div>
+      <div class="kpi-box kpi-fixed">
+        <div class="kpi-num">9 / 9</div>
+        <div class="kpi-label">Active SEO templates now link to <code>/refund</code> inside <code>&lt;main&gt;</code> body copy (up from <code>0 / 9</code>)</div>
+      </div>
+      <div class="kpi-box kpi-fixed">
+        <div class="kpi-num">Fixed</div>
+        <div class="kpi-label">Clean <code>href="/download"</code> links omit <code>rel="nofollow"</code> (parameterized <code>/download?...</code> &amp; <code>/order*</code> retain <code>nofollow</code>)</div>
+      </div>
+      <div class="kpi-box kpi-fixed">
+        <div class="kpi-num">Linked</div>
+        <div class="kpi-label"><code>index.html</code> tiles, FAQs, <code>/state-of-windows-storage</code>, and <code>/privacy</code> (<code>/delete-account</code>) bridge user next-searches</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 185px;">Page / Template</th>
+            <th style="width: 170px;">1st Query Answered</th>
+            <th style="width: 195px;">User's Natural Next Query</th>
+            <th style="width: 215px;">Post-P0 <code>&lt;main&gt;</code> Links</th>
+            <th style="width: 175px;">P0 Status</th>
+            <th>Remaining P1/P2 Polish</th>
+          </tr>
+        </thead>
+        <tbody id="nextSearchTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 6: PAGE & SECTION PRIORITY MATRIX -->
+  <section id="matrix" class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Section 6 · Route-by-Route Grading</div>
+        <h2 class="section-title">Page &amp; Section Priority Matrix (18 Routes / Templates)</h2>
+        <p class="section-desc">Click any column header to sort, or filter by Business Impact tier.</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs" id="matrixTabs">
+        <button class="tab-btn active" data-matrix-filter="all">All (18)</button>
+        <button class="tab-btn" data-matrix-filter="High Conversion: Download/Buy">High Conversion: Download/Buy (5)</button>
+        <button class="tab-btn" data-matrix-filter="Mid: Trust/Comparison">Mid: Trust/Comparison (7)</button>
+        <button class="tab-btn" data-matrix-filter="Low/Risky: Thin/Generic">Low/Risky: Thin/Generic (6)</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="sortable" data-sort="route">Route / Section</th>
+            <th class="sortable" data-sort="impact">Business Impact</th>
+            <th class="sortable" data-sort="p1" title="P1: First-Party Proof">P1</th>
+            <th class="sortable" data-sort="p2" title="P2: Data Authenticity">P2</th>
+            <th class="sortable" data-sort="p3" title="P3: Information Gain">P3</th>
+            <th class="sortable" data-sort="p4" title="P4: Template Hygiene">P4</th>
+            <th class="sortable" data-sort="p5" title="P5: Authentic Visuals">P5</th>
+            <th class="sortable" data-sort="p6" title="P6: Above-Fold & Next-Search">P6</th>
+            <th class="sortable" data-sort="p7" title="P7: Solo E-E-A-T & Spec Accuracy">P7</th>
+            <th class="sortable" data-sort="score">Overall</th>
+            <th class="sortable" data-sort="action">Triage Action</th>
+          </tr>
+        </thead>
+        <tbody id="matrixTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SECTION 7: ACTION ROADMAP -->
+  <section id="roadmap" class="section">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Section 7 · Interactive Implementation Checklist</div>
+        <h2 class="section-title">Prioritized Action Roadmap to Reach A+ (7 P0 Done · 15 P1–P3 Remaining)</h2>
+        <p class="section-desc">Progress is saved automatically in <code>localStorage</code> (<code>sweepr_content_effort_audit_v2_post_p0</code>). With P0 complete (<strong>70 C-</strong>), completing P1 reaches <strong>81 (B-)</strong>, P1+P2 reaches <strong>96 (A)</strong>, and all 15 remaining actions reach <strong>98 (A+)</strong>.</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="tabs" id="rmTabs">
+        <button class="tab-btn active" data-rm-filter="all">All (22)</button>
+        <button class="tab-btn" data-rm-filter="done_p0">Completed P0 (7)</button>
+        <button class="tab-btn" data-rm-filter="remaining">Remaining (15)</button>
+        <button class="tab-btn" data-rm-filter="P1">P1 Index Hygiene (6)</button>
+        <button class="tab-btn" data-rm-filter="P2">P2 Proof &amp; E-E-A-T (5)</button>
+        <button class="tab-btn" data-rm-filter="P3">P3 Schema &amp; GEO (4)</button>
+      </div>
+      <div class="tabs">
+        <button class="btn" id="btnSimP1">Simulate P1 Complete</button>
+        <button class="btn btn-primary" id="btnCheckAll">Check All Remaining (A+)</button>
+        <button class="btn" id="btnExport">Export Progress JSON</button>
+        <button class="btn btn-danger" id="btnReset">Reset Remaining</button>
+      </div>
+    </div>
+
+    <div id="roadmapList" class="roadmap-list"></div>
+    <p class="footer-note">Post-P0 Revision 2 · 2026-11-25 · Zero external scripts, fonts, or stylesheets · Open via <code>localhost</code> for <code>localStorage</code> persistence across sessions.</p>
+  </section>
+
+</main>
+
+<script>
+const AUDIT_DATA = {
+  storageKey: "sweepr_content_effort_audit_v2_post_p0",
+  preP0Overall: 45,
+  pillars: [
+    {
+      id: "p1",
+      name: "P1: Conversion-Focused First-Party Proof",
+      weight: 0.20,
+      baseScore: 98,
+      working: [
+        "Above-the-fold clarity achieved: '/' and '/pricing' clearly surface Unlimited Free Scan + 500 MB Free Starter Clean (temp), Pro Only add-on gating, and all 30 server currencies.",
+        "Checkout dark patterns eliminated: explicit consent enforced on all card/PayPal/Apple Pay/Google Pay flows, accurate promo/offer copy ($1.99 / £1.99), cloud_vault metadata bug fixed, and live SHA-256 + SmartScreen guidance."
+      ],
+      evidence: [
+        "index.html:1183,1196 & pricing.html:611,625,812 (500 MB Free Starter Clean + Pro Only add-ons)",
+        "order.html:942,949 (explicit consent via validateExplicitConsent, mobile summary & A/B fixed)",
+        "app.ts:4938,7584,8319 (cloud_vault metadata & /v1/conversion/offer ?offer=intro fixed)",
+        "OPEN WATCHLIST: app/src-tauri/src/{commands.rs,cleaner.rs} & pad.xml moved toward Unlimited Temp/Browser Cache + 5 GB Quarantine — harmonize web copy if shipping that model."
+      ],
+      gap: "Achieved A+ baseline (98) after P0; next optional uplift is harmonizing web copy with newer Rust unlimited-temp / 5 GB quarantine updates."
+    },
+    {
+      id: "p2",
+      name: "P2: Data Authenticity & Methodology",
+      weight: 0.15,
+      baseScore: 66,
+      working: [
+        "Unlabeled homepage mock GBs (5.1 vs 3.1 contradiction), arbitrary 45s/10s/60s time claims, exit-intent mockups, and preset tool estimates are now clearly labeled as illustrative examples/typical estimates.",
+        "7-Day Undo (<50 MB, max 300 rolling items, Recycle Bin fallback), local-to-local Cloud Backup mirroring, Battery HW limits, and desktop event/crash telemetry (privacy.html) are honestly disclosed."
+      ],
+      evidence: [
+        "index.html:1234 (Illustrative preview · Example footprint; 5.1 GB App Leftovers reconciled)",
+        "telemetry-truth.ts:692 (OPEN P1: multiplies 6 VM runs x 30 to display '180 TELEMETRY & VM SAMPLES')",
+        "telemetry-truth.ts:32-63 (OPEN P1: maps macOS safari -> chrome-service-worker-cache, xcode -> gradle-wrapper-caches)",
+        "telemetry-truth.ts:376-385,544 (OPEN P1: hardcoded 24.6 GB floor + 2.51x fabricated P90 = 61.7 GB)",
+        "pseo.ts:1603,1807 (OPEN P2: blanket Windows 11 24H2 stamp across guides lacking desktop rules)"
+      ],
+      gap: "Must strip synthetic x30 sample inflation and cross-OS Safari->Chrome mapping in telemetry-truth.ts (P1-2), then publish reproducible Rust scan benchmarks with named HW/OS specs (P2-3)."
+    },
+    {
+      id: "p3",
+      name: "P3: Information Gain & Anti-Replication",
+      weight: 0.15,
+      baseScore: 61,
+      working: [
+        "Safe-to-Delete Path Checker (/safe-to-delete), Cache Calculator (/tools/pc-cache-calculator), and Top 25 enriched /clean/* guides provide genuine utility an LLM cannot fake in 10 minutes.",
+        "Rust engine has strong technical moats: Rayon parallel rules, share_mode(0) lock checks, 2-stage SHA-256 dedupe, Argon2id+AES-256-GCM Lockbox, and Recent\\*.lnk checks."
+      ],
+      evidence: [
+        "app/src-tauri/src/scanner.rs:110-168, duplicates.rs:554-650, vault.rs:4-219 (deep Rust tech still under-featured on hero/vs pages)",
+        "scanner.rs:487-680 (scan_stale_dev_artifacts for Docker VHDX/node_modules built in Rust, unwired in Svelte UI)",
+        "pseo.ts:1541,1634,1900 (44/69 guides lack custom directAnswer; 59/69 lack proofImage)",
+        "WEEKLY_PRODUCT_CONTENT_ADVISORY.md (69.2% / 263 of 380 guides have no desktop Rust scan rule)"
+      ],
+      gap: "Surface real Rust internals (Rayon, share_mode(0), SHA-256, Argon2id Lockbox) on money/comparison pages, wire scan_stale_dev_artifacts into Svelte UI (P2-4), and prune/consolidate thin guide tails (P1-4)."
+    },
+    {
+      id: "p4",
+      name: "P4: Programmatic & Template Hygiene",
+      weight: 0.15,
+      baseScore: 56,
+      working: [
+        "Wave 1 pruned 311 thin guides (noindex), enforced 410 Gone on 1,025 synthetic 5-suffix pages, and kept sitemap.xml clean at 96 URLs.",
+        "P0 removed unshipped Linux claims from 11 comparison pages and standardized rel='nofollow' hygiene across clean /download vs parameterized /order links."
+      ],
+      evidence: [
+        "robots.txt:20-30 (OPEN P1: 5 AI bot Allow: / blocks override User-agent: * Disallows under RFC 9309)",
+        "vs/*.html & alternatives/*.html (OPEN P1: 7 overlapping pairs; vs/cleanmymac.html:29,211 still has <em> & Windows CTA)",
+        "vs/onyx.html, alternatives/{daisydisk,onyx,pearcleaner}.html (OPEN P1: 4 dead Tailwind HTMLs on disk with 4.9/5.0 pills)",
+        "app.ts:1021,5111,6300 (OPEN P1: duplicate 200 /benchmark route; runtime Tailwind CDN on /delete-account & /pair)",
+        "pseo.ts:1789 & server/scripts/daily-50-seo-pages.mjs (OPEN P1: broken #silo-* anchor; 50/day pSEO generator script active in repo)"
+      ],
+      gap: "Patch robots.txt AI-bot override (P1-1), consolidate 6 redundant /alternatives/* pairs (P1-3), prune ~39 thinner guides & disarm daily-50-seo-pages.mjs (P1-4), 301 /benchmark (P1-5), and delete 4 dead HTMLs."
+    },
+    {
+      id: "p5",
+      name: "P5: Authentic Product Visuals & Proof",
+      weight: 0.10,
+      baseScore: 24,
+      working: [
+        "Homepage CSS preview scrubber (#panel-audit, #panel-photos, #panel-guard) now labels illustrative numbers clearly as example footprints."
+      ],
+      evidence: [
+        "index.html, pricing.html, order.html (0 real app screenshots; 0 <img> screenshots on /, /pricing, /order)",
+        "server/public/screenshot.png & og-image.png (identical synthetic PNG: clipped text, fake 'DoD File Shredder' label, 27.7 vs 24.8 GB math error)",
+        "server/public/img/proof/*.webp (10 synthetic infographic cards; 59/69 indexable guides have zero proofImage)",
+        "aso-real-screens/ & scripts/capture-real-app-screens.mjs (24 HTML/Picsum mock PNGs, not real Android/iOS captures)"
+      ],
+      gap: "Capture genuine annotated Tauri desktop & Android screenshots to replace screenshot.png across /, /pricing, /order (P2-1) and replace synthetic img/proof/*.webp cards on top 25 guides (P2-2)."
+    },
+    {
+      id: "p6",
+      name: "P6: Above-the-Fold, Buyer Intent & Next-Search",
+      weight: 0.15,
+      baseScore: 94,
+      working: [
+        "P0 fixed Googlebot Smartphone/Linux CTA hijacking and US geo-currency mismatch via IS_BOT / isBot crawler guards (index.html, pricing.html, nav.js).",
+        "All 9 active SEO templates, homepage tiles/FAQs, and legal/support pages now link contextually to /pricing, /refund, /safe-to-delete, /vs/ccleaner, /state-of-windows-storage, and /delete-account."
+      ],
+      evidence: [
+        "index.html, pseo.ts, safe-to-delete.ts, transactional-tools.ts, telemetry-truth.ts, vs/*.html, alternatives/*.html (9/9 templates link /pricing & /refund in <main>)",
+        "nav.js & index.html (IS_BOT guard preserves SSR Windows CTA & GBP JSON-LD parity for crawlers)",
+        "i18n-dict.js (456-key parity updated across 7 languages in P0; /de, /fr, /es still client-rendered under noindex pending P1-5 decision)"
+      ],
+      gap: "Almost at A+ (94): decide whether to SSR-translate or retire /de, /fr, /es locale routes and remove cdn.tailwindcss.com on /delete-account & /pair (P1-5)."
+    },
+    {
+      id: "p7",
+      name: "P7: Solo-Builder E-E-A-T & Cross-Channel Accuracy",
+      weight: 0.10,
+      baseScore: 67,
+      working: [
+        "P0 scrubbed all prohibited corporate/team copy (0/82 hits for 'SWEEPR Cleaner Inc.', '24/7 Support Desk', etc.) across active pages, outbound emails, and mobileconfig.",
+        "Winget ID aligned to Sweepr.SweeprCleaner across README.md, app.ts, and winget-manifests/; privacy.html now discloses desktop event/crash telemetry."
+      ],
+      evidence: [
+        "OPEN P2-5: Missing /about solo-founder story & UK correspondence address; 'SWEEPR Storage Research Lab' remains in telemetry-truth.ts/pseo.ts",
+        "OPEN P3-1: Minor size/cert residuals: download-recovery.ts:1509 ('5.8 MB'), support.html:241 / llms.txt / listings.ts ('6.52 MB', 'SSL.com OV' vs IV Benjamin Cook)",
+        "OPEN P3-2: pricing.html:22,30 & safe-to-delete.ts:306 reference 404 og-card.png; ReturnByMail/shipping on SaaS; <em> in vs/cleanmymac.html:29 JSON-LD; PR URL in sameAs",
+        "OPEN P3-4: refund.html omits PayPal & Google Play/RevenueCat refund paths; concurrent desktop Rust/PAD free-tier drift needs web copy harmonization"
+      ],
+      gap: "Add /about sole-trader note + UK address (P2-5), sync binary sizes & IV cert tier across docs/llms.txt (P3-1/P3-3), fix JSON-LD 404/ReturnByMail/<em> defects (P3-2), and add PayPal/Play refund paths (P3-4)."
+    }
+  ],
+
+  inventory: [
+    // VERIFIED FIRST-PARTY (11)
+    {
+      bucket: "verified",
+      title: "Rayon parallel Rust rule scanner + single-source walking",
+      files: "app/src-tauri/Cargo.toml:20-48, scanner.rs:352-485, cleaner.rs:288",
+      detail: "Uses Rayon par_iter across rules, atomic progress, follow_links(false), MAX_FILES_PER_ROOT=50,000, live ScanReport.duration_ms, and shared walker between scan and clean."
+    },
+    {
+      bucket: "verified",
+      title: "Non-touching Windows file-lock check & Recent/*.lnk heuristic",
+      files: "app/src-tauri/src/scanner.rs:80-168",
+      detail: "Checks ERROR_SHARING_VIOLATION (32) via access_mode(0).share_mode(0) without altering LastAccessTime; checks Windows Recent/*.lnk targets before flagging 30-day-old downloads."
+    },
+    {
+      bucket: "verified",
+      title: "2-stage parallel exact duplicate hashing (SHA-256)",
+      files: "app/src-tauri/src/duplicates.rs:69-105, 554-650",
+      detail: "Groups up to 200,000 files by exact byte size, runs Rayon partial SHA-256 (first/last 8 KB) via sha2 crate, then streams full 64 KB chunks; aborts safely on any read error."
+    },
+    {
+      bucket: "verified",
+      title: "Hard OS/subtree denylist & NTFS reparse-point guard",
+      files: "app/src-tauri/src/safety.rs:8-134, duplicates.rs:112-196",
+      detail: "Hard-blocks Windows SystemRoot, ProgramFiles, Documents, Pictures, symlinks, and NTFS FILE_ATTRIBUTE_REPARSE_POINT (0x400) OneDrive placeholders across every ancestor."
+    },
+    {
+      bucket: "verified",
+      title: "Local 7-Day Quarantine Vault with auto-purge & safe restore",
+      files: "app/src-tauri/src/cleaner.rs, lib.rs:205",
+      detail: "Stores JSON manifest + quarantined files locally, auto-purges entries >7 days on startup, validates restore targets, and falls back to OS Recycle Bin when limits apply."
+    },
+    {
+      bucket: "verified",
+      title: "Private File Lockbox (Argon2id + AES-256-GCM STREAM)",
+      files: "app/src-tauri/src/vault.rs:4-219, CloudProtection.svelte:315-427",
+      detail: "Real authenticated encryption using Argon2id (m=64 MiB, t=3, p=1) and 1 MiB chunked AES-256-GCM STREAM with 'SWVAULT1' AAD header; verifies decryption before optional 1-pass shred."
+    },
+    {
+      bucket: "verified",
+      title: "SSL.com Authenticode signing + live /download SHA-256 + Ed25519 auth",
+      files: "scripts/sign-windows.ps1:15-86, tauri.conf.json:37-40, app.ts, licensing.rs:251-309",
+      detail: "Signed with SSL.com thumbprint 1800DBEA...D8B81 (CN=Benjamin Cook) + RFC 3161 timestamp; server reads live SHA-256 from release-manifest.json; desktop verifies 72h Ed25519 JWS tokens."
+    },
+    {
+      bucket: "verified",
+      title: "65+ Rust unit tests & 561 passing server unit + E2E tests",
+      files: "app/src-tauri/src/*.rs, server/test/*.test.ts",
+      detail: "Rust covered across 14 modules; server passes 0 typecheck errors, 433/433 npm test (52 suites), and 128/128 npm run test:e2e (23 suites including 55/55 P0 E2E + 12/12 Tier-5 adversarial)."
+    },
+    {
+      bucket: "verified",
+      title: "Conservative HKCU Registry Cleaner & SSD-aware File Shredder",
+      files: "app/src-tauri/src/registry_cleaner.rs:48-247, shredder.rs:25-152",
+      detail: "Registry scanner restricts to HKCU Run/App Paths with Windows Restore Point + JSON backup; shredder uses sysinfo disk type (1-pass SSD / 3-pass HDD) and FILE_FLAG_OPEN_REPARSE_POINT."
+    },
+    {
+      bucket: "verified",
+      title: "Native Android app (com.sweepr.app v1.0.5) & self-service refund/cancel portal",
+      files: "mobile/android/app/build.gradle.kts:55-185, server/public/dashboard.html:264-272",
+      detail: "28 Kotlin files with Jetpack Compose, RevenueCat 8.10.0, Play Billing 7.1.1, swipe photo triage, video compressor, AES-256-GCM vault, and signed SWEEPRCleaner.apk (3,383,176 B)."
+    },
+    {
+      bucket: "verified",
+      title: "Interactive web diagnostics & verified Windows release binaries",
+      files: "server/public/release-manifest.json, safe-to-delete.ts, pseo.ts:974-1168",
+      detail: "Disk binaries match release-manifest.json: SWEEPRCleaner.exe (7,085,912 B, SHA FEAE464C...) and Sweepr_Setup.msi (3,993,600 B, SHA 33E5427E...); Safe-to-Delete Checker & Cache Calculator work server-side."
+    },
+
+    // FIXED IN P0 (11)
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Platform truth, iOS Safari/TestFlight framing, Winget ID & 5-device .mobileconfig",
+      files: "index.html, pricing.html, app.ts, vs/*.html, alternatives/*.html, README.md, SWEEPRCleaner.mobileconfig",
+      detail: "Removed unshipped Linux .AppImage claims; reframed iOS honestly (Safari Web Companion / TestFlight Beta); fixed DESKTOP_FILES.ios so /download?platform=ios&stream=1 stops streaming .dmg; unified Winget ID to Sweepr.SweeprCleaner; updated .mobileconfig to 5 devices + Benjamin Cook."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: 500 MB Free Starter Clean, 30 currencies, Pro-Only add-ons & /v1/checkout fix",
+      files: "index.html:1183,1196, pricing.html:611,625,812, app.ts:7584,8319, order.html, pricing.ts",
+      detail: "Documented Unlimited Free Scan + 500 MB Free Starter Clean above fold; marked Free add-ons Pro Only; fixed /v1/conversion/offer (£1.99/$1.99 + ?offer=intro); removed free battery_care injection on cloud_vault checkout; expanded to all 30 server currencies + 7-lang 456-key i18n-dict.js parity."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Explicit checkout consent, honest mobile summary & A/B hygiene",
+      files: "server/public/order.html:942,949, experiments.ts, server/src/app.ts",
+      detail: "Unchecked #termsConsent and #legalConsent by default and enforced validateExplicitConsent() across card, Apple Pay, Google Pay, PayPal, and Stripe express handlers; replaced deceptive '2 free bonuses' mobile text; removed unregistered order_intro_rescue_v1 call & scoped handleExperimentAssign."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Qualified 7-Day Undo, local Cloud Backup, Battery HW limits & privacy telemetry",
+      files: "index.html, pricing.html, privacy.html:145,195, listings.ts, llms-index.ts",
+      detail: "Qualified 7-Day Undo (<50 MB, max 300 rolling items, OS Recycle Bin fallback, exclusions); framed Lockbox/Cloud Backup as local AES-256-GCM + folder mirror; qualified Battery 80% cap (ASUS/Dell/Linux firmware vs unplug alert); disclosed POST /v1/telemetry/event & /v1/telemetry/crash in privacy.html."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Labeled mock GB breakdowns, reconciled 5.1 GB & dropped 45s/10s/60s claims",
+      files: "index.html:1234, order.html, safe-to-delete.ts, pseo.ts",
+      detail: "Resolved 5.1 vs 3.1 GB App Leftovers conflict on /; labeled UI/calculator/preset numbers as illustrative examples/typical estimates; aligned installer size copy (~6.8 MB / 6.76 MB); removed arbitrary 45s/10s/60s claims."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Googlebot Smartphone/Linux CTA guard & SSR GBP JSON-LD parity",
+      files: "index.html, pricing.html, nav.js",
+      detail: "Added IS_BOT / isBot crawler guards so search crawlers retain default Windows SSR /download CTAs and GBP pricing matching SSR JSON-LD, eliminating Android redirect & Linux dead-end mutations."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Next-search /pricing & /refund linking across all 9 SEO templates + nofollow cleanup",
+      files: "pseo.ts, safe-to-delete.ts, transactional-tools.ts, telemetry-truth.ts, index.html, vs/*.html, alternatives/*.html, privacy.html, refund.html, support.html",
+      detail: "Added contextual <main> links to /pricing, /refund, /safe-to-delete, /vs/ccleaner, /state-of-windows-storage, and /delete-account across all 9 active templates, homepage tiles/FAQs, and legal pages; omitted rel='nofollow' on clean href='/download'."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Scrubbed prohibited 'SWEEPR Cleaner Inc.' & '24/7 Support Desk' copy (0/82 hits)",
+      files: "index.html, pricing.html, order.html, support.html, terms.html, refund.html, email.ts, giveaway.ts, download-recovery.ts, renewal-recap.ts",
+      detail: "Eliminated all 82 audited corporate/team/Inc./24-7 clichés across active web pages, outbound email templates, and mobileconfig in favor of solo developer Benjamin Cook."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: 7-language i18n-dict.js rebuilt (456 keys) for current homepage/pricing copy",
+      files: "server/public/i18n-dict.js, server/public/i18n.js",
+      detail: "Updated client-side translation dictionaries across de/fr/es/it/pt/nl/ja to match current post-P0 copy instead of legacy 'Revive your PC.' strings."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Checkout /v1/checkout metadata & ?intro=1 query parity",
+      files: "server/src/app.ts:7584,8319, server/public/order.html",
+      detail: "Stopped cloud_vault-only desktop checkouts from granting battery_care: '1' free; aligned /v1/conversion/offer with ?offer=intro (supported alongside ?intro=1, plan=intro, variant=B)."
+    },
+    {
+      bucket: "fixed",
+      title: "FIXED IN P0: Clean /download vs parameterized /order nofollow split",
+      files: "index.html, ui-shell.ts, pseo.ts, safe-to-delete.ts, vs/*.html",
+      detail: "Removed rel='nofollow' from canonical href='/download' links while preserving rel='nofollow' on parameterized /download?... and disallowed /order* links."
+    },
+
+    // REMAINING PLACEHOLDER / INFLATED (7)
+    {
+      bucket: "placeholder",
+      title: "OPEN (P2-1): Synthetic screenshot.png & og-image.png with math & label errors",
+      files: "server/public/screenshot.png, server/public/og-image.png",
+      detail: "Byte-identical synthetic PNG (SHA D8DD9DC7...). Shows clipped text ('GPU Shader Cac'), non-existent 'DoD File Shredder' label, and arithmetic error: category rows sum to 27.7 GB while headline & CTA say 24.8 GB."
+    },
+    {
+      bucket: "placeholder",
+      title: "OPEN (P2-2): Synthetic proof WebPs & HTML/Picsum ASO mockups",
+      files: "server/public/img/proof/*.webp, aso-real-screens/, scripts/capture-real-app-screens.mjs:14-21",
+      detail: "10 proof WebPs are dark-emerald infographic cards (not real app/Explorer captures); 24 ASO PNGs & 14 Play Store graphics are headless-Chrome renders of _render_host.html using Picsum stock photos and fake +14.8 GB stats."
+    },
+    {
+      bucket: "placeholder",
+      title: "OPEN (P1-2): Synthetic x30 sample-count multiplier (180 vs 0 live samples)",
+      files: "server/src/seo/telemetry-truth.ts:692 vs server/public/llms.txt:16",
+      detail: "/state-of-windows-storage calculates sample badge as total_telemetry_samples + published_lab_benchmarks * 30, displaying '180 TELEMETRY & VM SAMPLES' when real telemetry = 0 and VM runs = 6."
+    },
+    {
+      bucket: "placeholder",
+      title: "OPEN (P1-2): Cross-OS & aggregate telemetry bucket misattribution",
+      files: "server/src/seo/telemetry-truth.ts:32-63",
+      detail: "RULE_ID_TO_CLEAN_SLUG maps macOS 'safari' onto Windows 'chrome-service-worker-cache' (L60), 'xcode' onto 'gradle-wrapper-caches' (L63), 'trash' onto 'windows-temp' (L59), and broad buckets onto single apps."
+    },
+    {
+      bucket: "placeholder",
+      title: "OPEN (P1-2 / P3-3): Hardcoded 24.6 GB floor, 2.51x P90 (61.7 GB) & inverted Top-10 sort",
+      files: "server/src/seo/telemetry-truth.ts:376-385, 530, 544-546, server/public/llms.txt:19-28",
+      detail: "Clamps median with Math.max(24.6, ...), computes P90 via fixed 2.51x multiplier, and sorts source priority before GB so #6 Elgato (4.6 GB) ranks above #7 Docker (46 GB)."
+    },
+    {
+      bucket: "placeholder",
+      title: "OPEN (P1-4 / P2-2): Blanket Windows 11 24H2 test stamp vs 69.2% unimplemented rules",
+      files: "server/src/pseo.ts:1603, 1807, clean-items.json, WEEKLY_PRODUCT_CONTENT_ADVISORY.md",
+      detail: "Every Windows guide stamps identical 'Tested on Windows 11 24H2' and '22 Nov 2026' while internal advisory confirms 69.2% (263/380) of guides have zero desktop Rust rule and creator_ai_caches only scans KB lockfiles."
+    },
+    {
+      bucket: "placeholder",
+      title: "OPEN (P1-3): Fabricated 4.9/5.0 ratings & broken list counts on 4 retired HTMLs on disk",
+      files: "server/public/alternatives/{onyx,daisydisk,pearcleaner}.html, vs/onyx.html",
+      detail: "301-redirected in app.ts:960-967 but dead files remain on disk with legacy Tailwind CSS, fake '4.9 / 5.0' pills, and '5 Best' headings showing only 4 cards."
+    },
+
+    // REMAINING UNVERIFIED / MISALIGNED (9)
+    {
+      bucket: "misaligned",
+      title: "NEW DRIFT: Concurrent Desktop Rust / PAD / Winget Unlimited-Temp & 5 GB Quarantine vs Web 500 MB",
+      files: "app/src-tauri/src/{commands.rs,cleaner.rs,rules.rs}, server/public/pad.xml, winget-manifests/.../Sweepr.SweeprCleaner.locale.en-US.yaml",
+      detail: "Concurrent edits outside the web P0 scope moved desktop Rust/PAD/Winget toward Unlimited Temp & Browser Cache free cleaning (OS Recycle Bin, 7-Day Undo Pro-only) + 2-10 GB (5 GB default) Quarantine + Zero-Telemetry Offline Mode toggle, while web copy reflects 500 MB Free Starter Clean & <50 MB/300 items. Harmonize once desktop build ships."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P0-1 / Store Sync): Zero Microsoft Store links or StoreContext IAP code",
+      files: "Repo-wide search across server/ and app/src-tauri/",
+      detail: "Zero apps.microsoft.com / ms-windows-store:// URLs or Windows StoreContext IAP receipt verification exist yet in web or Rust code (only winget msstore source parsing in uninstaller.rs)."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P1-1): robots.txt RFC 9309 AI-bot Disallow override bug",
+      files: "server/public/robots.txt:20-30",
+      detail: "OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot, and Applebot-Extended blocks specify Allow: / with zero Disallow rules, overriding User-agent: * and exposing /admin, /crm, /order, /api/, /download?."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P2-1 / P1): Unnotarized macOS .dmg & iOS awaiting App Store release",
+      files: ".github/workflows/build-apps.yml:95-96, mobile/ios/, server/src/app.ts",
+      detail: "SWEEPRCleaner.dmg uses ad-hoc '-' signing fallback with no Apple notarytool notarization; mobile/ios SwiftUI source has no live App Store listing yet (web honestly serves /ios-app companion + TestFlight)."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P0-2 / Mobile): Android Pro includes add-ons free while Desktop bills +$9.99/yr",
+      files: "mobile/android/.../AccountScreen.kt:477-479 vs app/src-tauri/src/licensing.rs:742-749",
+      detail: "Desktop gates battery_care and cloud_vault behind separate +£9.99/yr add-on entitlements, while Android grants both automatically on hasPremium."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P2-4): Compressed-byte photo dHash caveat & unwired Docker/dev scanner",
+      files: "app/src-tauri/src/duplicates.rs:364-421, scanner.rs:487-680",
+      detail: "Photo clustering hashes raw compressed JPEG/PNG/WebP bytes after header offset (no image decoder crate in Cargo.toml); scan_stale_dev_artifacts is registered in Tauri but never called by Svelte."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P3-1 / P3-3): Residual 6.52 MB / 5.8 MB / SSL.com OV tier claims",
+      files: "download-recovery.ts:1509, support.html:241, llms.txt:3,6,7, llms-index.ts:31,33, listings.ts:530,532,617",
+      detail: "While core funnels say ~6.8 MB / 6.76 MB and Benjamin Cook, these secondary/GEO files still cite 5.8 MB or 6.52 MB and 'OV' cert tier (individual certificate CN=Benjamin Cook is IV)."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P3-2 / P1-3): Structured data defects (og-card.png 404, <em> headlines, ReturnByMail)",
+      files: "pricing.html:22,30, safe-to-delete.ts:306-363, vs/cleanmymac.html:29,211, index.html:71-275",
+      detail: "pricing.html and safe-to-delete.ts point og:image/schema to 404 og-card.png; ReturnByMail + shipping still on SaaS/free tools; vs/cleanmymac.html:29 has raw <em> in JSON-LD & 'Windows Folders' CTA; sameAs includes a GitHub PR URL."
+    },
+    {
+      bucket: "misaligned",
+      title: "OPEN (P2-5 / P3-4): Missing /about sole-trader page, UK address & PayPal/Play refund paths",
+      files: "telemetry-truth.ts:609, pseo.ts:1110, server/public/refund.html:164, server/public/terms.html",
+      detail: "No /about founder page or UK correspondence address on legal pages; 'SWEEPR Storage Research Lab' remains in schema; refund.html still lists Stripe only (omitting PayPal and Google Play/RevenueCat)."
+    }
+  ],
+
+  nextSearch: [
+    {
+      page: "/ (Hero, Tiles & FAQs)",
+      file: "server/public/index.html:1183-1624",
+      firstQuery: "Is SWEEPR safe & how much storage does it clean?",
+      nextQuery: "What's free vs paid, what are the 7-day undo limits, and how does it compare?",
+      currentLinks: "P0 added contextual links inside storage tiles, comparison cards, and FAQ answers; surfaced /state-of-windows-storage in <main>; stripped rel=nofollow from clean href='/download'.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P2-1/P2-3: Embed real annotated app screenshots and reproducible Rust files/sec benchmark table."
+    },
+    {
+      page: "/clean/:category/:slug",
+      file: "server/src/pseo.ts:1783-2031",
+      firstQuery: "Is it safe to delete X cache / 15 GB folder?",
+      nextQuery: "How much does SWEEPR cost, what does the 500 MB free tier cover, and how does it beat CCleaner?",
+      currentLinks: "P0 added contextual /pricing, /refund, /vs/ccleaner, and /safe-to-delete links inside <main> alongside /tools/pc-cache-calculator and clean /download.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P1-4 / P2-2: Fix /clean#silo-* anchor mismatch, consolidate thin tails, and replace synthetic proof graphics on top 25."
+    },
+    {
+      page: "/clean (Directory)",
+      file: "server/src/pseo.ts:1274-1435",
+      firstQuery: "Which Windows apps hoard the most gigabytes?",
+      nextQuery: "What does a cleaner license cost per year and is there a guarantee?",
+      currentLinks: "P0 wired contextual /pricing & /refund CTAs alongside /safe-to-delete, /tools/pc-cache-calculator, /state-of-windows-storage, and 16 comparisons.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P1-4: Add matching id='silo-*' DOM targets for breadcrumb anchor links."
+    },
+    {
+      page: "/safe-to-delete",
+      file: "server/src/safe-to-delete.ts:438-568",
+      firstQuery: "Can I delete this specific Windows path safely?",
+      nextQuery: "How much does automated cleanup cost and what if it breaks something?",
+      currentLinks: "P0 labeled sample CSV presets and added contextual /pricing (500 MB Free Clean) + /refund links beside CTAs.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P3-2 / P2-3: Fix 404 og-card.png in WebApplication schema and publish safety.rs boundary reference."
+    },
+    {
+      page: "/tools/pc-cache-calculator",
+      file: "server/src/pseo.ts:1039-1172",
+      firstQuery: "How many GB of hidden cache are on my PC?",
+      nextQuery: "How much does it cost to clean 20-70 GB safely?",
+      currentLinks: "P0 labeled calculator baselines as Typical estimate and wired contextual /pricing & /refund buttons inside result card.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P1-5: 301-redirect duplicate /benchmark route to /tools/pc-cache-calculator."
+    },
+    {
+      page: "/tools (Hub)",
+      file: "server/src/transactional-tools.ts:847-925",
+      firstQuery: "What free Windows cleanup diagnostics exist?",
+      nextQuery: "Where is full pricing and refund policy?",
+      currentLinks: "P0 added contextual /pricing & /refund bridge alongside /safe-to-delete, /tools/pc-cache-calculator, /state-of-windows-storage, and /vs/*.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P1-6: Clean up any retired /tools/:slug helper references."
+    },
+    {
+      page: "/state-of-windows-storage",
+      file: "server/src/seo/telemetry-truth.ts:655-800",
+      firstQuery: "How much space do Windows 11 bloat & GPU caches actually waste?",
+      nextQuery: "What tool reclaims it safely without bloatware, and what does it cost?",
+      currentLinks: "P0 wired contextual /pricing, /vs/ccleaner, and /refund links alongside clean /download.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P1-2: Remove x30 sample inflation (180 vs 6 VM runs) and Safari->Chrome telemetry cross-mapping."
+    },
+    {
+      page: "/vs/* & /alternatives/*",
+      file: "server/public/vs/*.html, alternatives/*.html",
+      firstQuery: "SWEEPR vs CCleaner / BleachBit / CleanMyMac",
+      nextQuery: "Show me full SWEEPR pricing tiers & refund guarantee before I enter a card.",
+      currentLinks: "P0 linked comparison price rows & CTAs to /pricing and 14-day refund text to /refund; removed unshipped Linux claims.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P1-3 / P3-2: Consolidate 6 redundant /alternatives/* pairs, strip Windows CTAs & <em> JSON-LD from Mac pages."
+    },
+    {
+      page: "/refund & /terms",
+      file: "server/public/refund.html, terms.html",
+      firstQuery: "Is the 14-day refund real and what does 7-day undo cover?",
+      nextQuery: "Compare plans & proceed to download or checkout.",
+      currentLinks: "P0 scrubbed 'Inc.' & '24/7 Support Desk', aligned 7-Day Undo limits, and added return links to /pricing, /download, and /privacy.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P3-4: Add explicit PayPal and Google Play / RevenueCat refund instructions in refund.html."
+    },
+    {
+      page: "/support & /privacy",
+      file: "server/public/support.html, privacy.html",
+      firstQuery: "Who is behind SWEEPR & what data leaves my PC?",
+      nextQuery: "How do I delete my account, inspect safe paths, or verify checksums?",
+      currentLinks: "P0 disclosed /v1/telemetry/event & /v1/telemetry/crash, added direct /delete-account button, and linked /safe-to-delete, /download, and /pricing.",
+      missingBridge: "Verified Fixed in P0",
+      fix: "P2-5 / P3-1: Add /about solo-founder note + UK correspondence address and sync support.html:241 6.52 MB size."
+    }
+  ],
+
+  matrix: [
+    { route: "/ — Hero, Scrubber & Sticky Pricing Card", impact: "High Conversion: Download/Buy", p1: 96, p2: 72, p3: 62, p4: 88, p5: 25, p6: 94, p7: 72, score: 75, action: "P0 Done · Next: Embed real screenshots (P2-1) & Rust benchmarks (P2-3)" },
+    { route: "/ — Feature Tiles, Comparison & FAQs", impact: "High Conversion: Download/Buy", p1: 95, p2: 70, p3: 58, p4: 84, p5: 22, p6: 92, p7: 70, score: 72, action: "P0 Done · Next: Surface Rust internals (P2-4) & add /about link (P2-5)" },
+    { route: "/pricing — Plans, Currencies & Free-vs-Pro", impact: "High Conversion: Download/Buy", p1: 98, p2: 88, p3: 55, p4: 88, p5: 20, p6: 95, p7: 70, score: 77, action: "P0 Done · Next: Fix og-card.png 404 (P3-2) & embed screenshot (P2-1)" },
+    { route: "/order & /checkout — Stripe & Express Checkout", impact: "High Conversion: Download/Buy", p1: 98, p2: 80, p3: 68, p4: 82, p5: 25, p6: 94, p7: 74, score: 78, action: "P0 Done · Next: Replace CSS laptop mockup with real UI capture (P2-1)" },
+    { route: "/download & /ios-app — Installers & SmartScreen", impact: "High Conversion: Download/Buy", p1: 96, p2: 92, p3: 72, p4: 84, p5: 30, p6: 92, p7: 78, score: 81, action: "P0 Done · Next: Fix download-recovery.ts 5.8 MB (P3-1) & Mac notarization" },
+    { route: "/vs/ccleaner & /alternatives/ccleaner", impact: "Mid: Trust/Comparison", p1: 88, p2: 74, p3: 80, p4: 82, p5: 25, p6: 90, p7: 64, score: 74, action: "P0 Done · Next: Add real screenshots (P2-1) & fix L223 registry copy" },
+    { route: "/vs/bleachbit & /vs/cleanmymac", impact: "Mid: Trust/Comparison", p1: 82, p2: 72, p3: 76, p4: 70, p5: 22, p6: 84, p7: 60, score: 69, action: "P0 Done · Next: Fix vs/cleanmymac JSON-LD <em> & Win CTA (P1-3/P3-2)" },
+    { route: "/safe-to-delete — Path & CSV Checker", impact: "Mid: Trust/Comparison", p1: 92, p2: 82, p3: 88, p4: 86, p5: 74, p6: 94, p7: 68, score: 85, action: "P0 Done · Next: Fix og-card.png 404 & ReturnByMail schema (P3-2)" },
+    { route: "/tools & /tools/pc-cache-calculator", impact: "Mid: Trust/Comparison", p1: 90, p2: 78, p3: 84, p4: 82, p5: 74, p6: 92, p7: 64, score: 82, action: "P0 Done · Next: 301 /benchmark -> calculator (P1-5) & attribution (P2-5)" },
+    { route: "/state-of-windows-storage — Research Hub", impact: "Mid: Trust/Comparison", p1: 84, p2: 26, p3: 80, p4: 76, p5: 60, p6: 88, p7: 50, score: 67, action: "P0 Done · Urgent P1-2: Kill x30 sample inflation & Safari->Chrome map" },
+    { route: "/support, /refund, /privacy, /terms", impact: "Mid: Trust/Comparison", p1: 92, p2: 86, p3: 74, p4: 88, p5: 70, p6: 94, p7: 72, score: 83, action: "P0 Done · Next: Add /about + UK address (P2-5) & PayPal/Play (P3-4)" },
+    { route: "/clean/:cat/:slug — Top 25 Enriched Guides", impact: "Mid: Trust/Comparison", p1: 90, p2: 78, p3: 84, p4: 82, p5: 60, p6: 92, p7: 82, score: 82, action: "P0 Done · Next: Real captures (P2-2) & PNG logo in JSON-LD (P3-2)" },
+    { route: "/clean/:cat/:slug — 39 Thinner Guides", impact: "Low/Risky: Thin/Generic", p1: 68, p2: 52, p3: 60, p4: 48, p5: 20, p6: 78, p7: 74, score: 58, action: "P1-4 Open: Consolidate <220-word tail guides into pillars" },
+    { route: "/alternatives/{bleachbit,avast,cleanmypc,glary,wise,cleanmymac}", impact: "Low/Risky: Thin/Generic", p1: 68, p2: 56, p3: 60, p4: 45, p5: 20, p6: 76, p7: 56, score: 56, action: "P1-3 Open: 301-consolidate 6 redundant pairs into /vs/*" },
+    { route: "/vs/daisydisk & /vs/pearcleaner", impact: "Low/Risky: Thin/Generic", p1: 58, p2: 48, p3: 60, p4: 42, p5: 20, p6: 64, p7: 54, score: 51, action: "P1-3 Open: Noindex / consolidate into /vs/cleanmymac" },
+    { route: "/de, /fr, /es Locale Routes", impact: "Low/Risky: Thin/Generic", p1: 72, p2: 68, p3: 45, p4: 70, p5: 20, p6: 65, p7: 58, score: 60, action: "i18n-dict rebuilt (456 keys) · P1-5: SSR-translate or retire routes" },
+    { route: "/benchmark & 4 Retired On-Disk HTMLs", impact: "Low/Risky: Thin/Generic", p1: 25, p2: 30, p3: 35, p4: 30, p5: 20, p6: 30, p7: 30, score: 30, action: "P1-5/P1-3 Open: 301 /benchmark -> calculator; delete 4 dead HTMLs" },
+    { route: "sitemap-cleanup.xml (1,415) & daily-50-seo-pages.mjs", impact: "Low/Risky: Thin/Generic", p1: 25, p2: 30, p3: 30, p4: 28, p5: 20, p6: 30, p7: 30, score: 28, action: "P1-4/P1-6 Open: Disarm daily 50-page generator; sunset cleanup sitemap" }
+  ],
+
+  roadmap: [
+    // P0 (7) -> COMPLETED & VERIFIED (reflected in post-P0 baseline 70 C-)
+    {
+      id: "p0-1",
+      priority: "P0",
+      completed: true,
+      title: "Align platform availability & live store links (Win / Mac / Android / iOS / Linux)",
+      files: "index.html, pricing.html, app.ts, SWEEPRCleaner.mobileconfig, vs/*.html, alternatives/*.html, README.md",
+      detail: "VERIFIED DONE: Removed unshipped Linux .AppImage claims; reframed iOS as Safari Web Companion / TestFlight Beta; fixed DESKTOP_FILES.ios so /download?platform=ios&stream=1 stops streaming .dmg; aligned Winget ID to Sweepr.SweeprCleaner; updated .mobileconfig to 5 devices + Benjamin Cook.",
+      uplift: { p1: 12, p6: 12, p7: 10 }
+    },
+    {
+      id: "p0-2",
+      priority: "P0",
+      completed: true,
+      title: "Fix pricing, 500 MB Free Starter cap, 30-currency catalog & add-on contradictions",
+      files: "pricing.html:611,625,812, index.html:1183,1196, app.ts:4938,7584,8319, order.html, pricing.ts, i18n-dict.js",
+      detail: "VERIFIED DONE: Documented Unlimited Free Scan + 500 MB Free Starter Clean above fold on / and /pricing; marked Free add-ons Pro Only; fixed /v1/conversion/offer (£1.99/$1.99 + ?offer=intro); fixed cloud_vault checkout metadata bug; expanded to all 30 server currencies + 7-lang 456-key i18n parity.",
+      uplift: { p1: 14, p6: 8, p7: 6 }
+    },
+    {
+      id: "p0-3",
+      priority: "P0",
+      completed: true,
+      title: "Remove pre-checked consent boxes, deceptive mobile bonus bar & broken A/B call",
+      files: "order.html:942,949, experiments.ts, app.ts",
+      detail: "VERIFIED DONE: Unchecked #termsConsent and #legalConsent by default and enforced validateExplicitConsent() across card/Apple Pay/Google Pay/PayPal/Stripe express buttons; replaced deceptive '2 free bonuses' bar; removed unregistered order_intro_rescue_v1 call & scoped handleExperimentAssign.",
+      uplift: { p1: 10, p6: 4, p7: 4 }
+    },
+    {
+      id: "p0-4",
+      priority: "P0",
+      completed: true,
+      title: "Reconcile 7-Day Undo (50 MB / 300 items), local Cloud Backup, Battery HW limits & telemetry",
+      files: "index.html, pricing.html, terms.html, privacy.html:145, listings.ts, llms-index.ts",
+      detail: "VERIFIED DONE: Qualified 7-Day Undo (<50 MB, max 300 rolling items, Recycle Bin fallback, exclusions); described Lockbox/Cloud Backup as local AES-256-GCM + folder mirror; qualified Battery 80% hardware cap (ASUS/Dell/Linux firmware vs unplug alert); disclosed POST /v1/telemetry/event & /crash in privacy.html.",
+      uplift: { p1: 8, p2: 12, p7: 8 }
+    },
+    {
+      id: "p0-5",
+      priority: "P0",
+      completed: true,
+      title: "Replace unlabeled mock GB breakdowns (6.4/4.2/3.1/14.8/14.2 GB) & time claims (45s/10s/60s)",
+      files: "index.html:1234, order.html, safe-to-delete.ts, pseo.ts",
+      detail: "VERIFIED DONE: Reconciled 5.1 GB App Leftovers conflict on /; labeled illustrative breakdowns on /, order.html, /safe-to-delete, and /tools/pc-cache-calculator as example footprints/typical estimates; aligned installer copy (~6.8 MB / 6.76 MB); removed arbitrary 45s/10s/60s claims.",
+      uplift: { p1: 6, p2: 16 }
+    },
+    {
+      id: "p0-6",
+      priority: "P0",
+      completed: true,
+      title: "Fix Googlebot Smartphone/Linux CTA hijack & US geo-currency JSON-LD mismatch",
+      files: "index.html, pricing.html, nav.js",
+      detail: "VERIFIED DONE: Added IS_BOT / isBot crawler guards so search crawlers retain default Windows SSR /download CTAs and GBP pricing matching SSR JSON-LD; removed dead-end Linux CTA branch.",
+      uplift: { p6: 10 }
+    },
+    {
+      id: "p0-7",
+      priority: "P0",
+      completed: true,
+      title: "Wire Next-Search Anticipation & contextual /pricing, /refund, /safe-to-delete, /vs/ccleaner body links",
+      files: "pseo.ts, safe-to-delete.ts, transactional-tools.ts, telemetry-truth.ts, index.html, vs/*.html, alternatives/*.html, ui-shell.ts, refund.html, support.html, privacy.html",
+      detail: "VERIFIED DONE: Added contextual <main> links to /pricing, /refund, /safe-to-delete, /vs/ccleaner, /state-of-windows-storage, and /delete-account across all 9 SEO templates, homepage tiles/FAQs, and legal pages; omitted rel='nofollow' on clean href='/download'; scrubbed prohibited corporate/Inc./24-7 copy (0/82 hits).",
+      uplift: { p1: 6, p6: 12 }
+    },
+
+    // P1 (6) -> sums: p2:+18, p3:+10, p4:+42, p6:+4
+    {
+      id: "p1-1",
+      priority: "P1",
+      title: "Patch robots.txt RFC 9309 AI-bot Disallow inheritance bug",
+      files: "server/public/robots.txt:20-30",
+      detail: "Repeat all sensitive Disallow rules (/admin, /crm, /api/, /order, /dashboard, /login, /download?, /*?*currency=) inside OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot, and Applebot-Extended blocks (or merge into User-agent: *).",
+      uplift: { p4: 8 }
+    },
+    {
+      id: "p1-2",
+      priority: "P1",
+      title: "Remove x30 synthetic sample inflation (180 samples) & Safari->Chrome misattribution",
+      files: "server/src/seo/telemetry-truth.ts:32-63, 376-385, 544-546, 692",
+      detail: "Delete * 30 multiplier so /state-of-windows-storage displays exact telemetry count vs 6 VM runs separately; restrict RULE_ID_TO_CLEAN_SLUG to matching OS rules; remove 24.6 GB clamp and 2.51x fabricated P90 multiplier.",
+      uplift: { p2: 18, p4: 6 }
+    },
+    {
+      id: "p1-3",
+      priority: "P1",
+      title: "Consolidate 6 redundant /alternatives/* pairs into /vs/*, fix Mac pages & delete 4 dead HTMLs",
+      files: "server/public/alternatives/*.html, vs/{cleanmymac,daisydisk,pearcleaner}.html, app.ts:960-967",
+      detail: "301-redirect redundant /alternatives/{bleachbit,avast-cleanup,cleanmypc,glary-utilities,wise-disk-cleaner,cleanmymac} into enriched /vs/* hubs; strip Windows audit CTAs from Mac pages; consolidate /vs/daisydisk & /vs/pearcleaner; delete 4 dead Tailwind HTMLs on disk.",
+      uplift: { p3: 4, p4: 10 }
+    },
+    {
+      id: "p1-4",
+      priority: "P1",
+      title: "Prune or merge 39 thinner /clean/* guides, fix #silo-* anchor & disarm 50/day pSEO script",
+      files: "server/src/pseo.ts:1339,1789, clean-items.json, server/scripts/daily-50-seo-pages.mjs",
+      detail: "Consolidate narrow browser/launcher tail guides (<220 unique words) into pillar guides with 301s; add matching id='silo-*' anchors in /clean directory; disable automated daily-50-seo-pages.mjs cron/drip generation to prevent Scaled Content Abuse.",
+      uplift: { p3: 6, p4: 10 }
+    },
+    {
+      id: "p1-5",
+      priority: "P1",
+      title: "301 /benchmark -> /tools/pc-cache-calculator, kill CDN Tailwind & retire broken i18n routes",
+      files: "server/src/app.ts:894-904,1021,5111,6300, server/public/i18n-dict.js",
+      detail: "Redirect duplicate /benchmark route (301); replace cdn.tailwindcss.com on /delete-account and /pair with /vendor/tailwind.min.css + add noindex to /delete-account; either add true SSR translation on /de, /fr, /es or retire those routes (456-key client dict already synced in P0).",
+      uplift: { p4: 5, p6: 4 }
+    },
+    {
+      id: "p1-6",
+      priority: "P1",
+      title: "Sunset sitemap-cleanup.xml after de-index check & align /order robots directive",
+      files: "server/public/sitemap-cleanup.xml, app.ts:907, order.html:9, robots.txt:7",
+      detail: "Verify de-indexing in GSC for the 1,415 retired URLs and deprecate sitemap-cleanup.xml; align order.html meta robots ('noindex, nofollow') with X-Robots-Tag header and remove redundant 301 links like /bloat-watch in transactional-tools.ts:586.",
+      uplift: { p4: 3 }
+    },
+
+    // P2 (5) -> sums: p2:+14, p3:+27, p5:+74, p7:+15
+    {
+      id: "p2-1",
+      priority: "P2",
+      title: "Capture real annotated Tauri desktop & Android screenshots (replace screenshot.png everywhere)",
+      files: "server/public/screenshot.png, index.html, pricing.html, order.html, aso-real-screens/",
+      detail: "Run the live Windows Tauri app and Android build to capture genuine UI states (Smart Scan results, Path Inspection preview, 7-Day Quarantine drawer, Argon2id Lockbox); replace broken 27.7/24.8 GB screenshot.png and embed annotated captures on /, /pricing, and /order.",
+      uplift: { p5: 38 }
+    },
+    {
+      id: "p2-2",
+      priority: "P2",
+      title: "Replace synthetic img/proof/*.webp graphics with real Windows/SWEEPR proof on top 25 guides",
+      files: "server/public/img/proof/*.webp, server/src/data/clean-items.json, pseo.ts:1634-1656",
+      detail: "Replace generated dark-emerald graphic cards with real Explorer Properties / SWEEPR scan captures showing exact paths and file extensions across the 25 highest-intent guides, plus labMeasurement before/after tables.",
+      uplift: { p3: 4, p5: 24 }
+    },
+    {
+      id: "p2-3",
+      priority: "P2",
+      title: "Publish reproducible Rust scan benchmarks & honest safety.rs boundary documentation",
+      files: "index.html, telemetry-truth.ts, safe-to-delete.ts, app/src-tauri/src/safety.rs",
+      detail: "Run documented benchmarks on named test hardware (CPU, NVMe SSD, Windows 11 build, exact file count, files/sec, ScanReport.duration_ms, GB freed, test date); publish explicit 'What SWEEPR Never Touches' table derived directly from safety.rs.",
+      uplift: { p2: 14, p3: 11 }
+    },
+    {
+      id: "p2-4",
+      priority: "P2",
+      title: "Surface hidden Rust engineering differentiators & wire scan_stale_dev_artifacts into UI",
+      files: "index.html, vs/*.html, scanner.rs:110-168,487-680, duplicates.rs:554-650, vault.rs:4-219",
+      detail: "Replace remaining generic copy with SWEEPR's real differentiators: Rayon parallel walker, non-touching share_mode(0) lock checks, 2-stage SHA-256 deduplication, and Argon2id+AES-256-GCM Lockbox; wire Docker VHDX / node_modules scanner into Svelte UI.",
+      uplift: { p3: 12, p5: 12 }
+    },
+    {
+      id: "p2-5",
+      priority: "P2",
+      title: "Add /about sole-founder note, UK correspondence address & unify 'SWEEPR Storage Research Lab'",
+      files: "support.html, terms.html, privacy.html, telemetry-truth.ts:609, pseo.ts:1110",
+      detail: "P0 scrubbed all 'Inc.' & '24/7' corporate copy; next add an authentic /about solo-founder story (why Ben built a lean Rust cleaner), UK correspondence address for GDPR/Consumer compliance, realistic SLA note, and replace 'SWEEPR Storage Research Lab' with Benjamin Cook.",
+      uplift: { p7: 15 }
+    },
+
+    // P3 (4) -> sums: p7:+16
+    {
+      id: "p3-1",
+      priority: "P3",
+      title: "Sync remaining 6.52/5.8 MB binary sizes, SHA-256 hashes & IV cert tier in secondary files",
+      files: "download-recovery.ts:1509, support.html:241, listings.ts:530-619, chocolatey/VERIFICATION.txt:19, vs/*.html",
+      detail: "P0 aligned core funnels and README Winget ID; clean up residual 5.8 MB / 6.52 MB size references and change 'SSL.com OV' to Individual Validation (CN=Benjamin Cook) across download-recovery.ts, support.html, listings.ts, and /vs/*.",
+      uplift: { p7: 8 }
+    },
+    {
+      id: "p3-2",
+      priority: "P3",
+      title: "Fix structured data defects (og-card.png 404, <em> headlines, ReturnByMail, @id links)",
+      files: "index.html:32-286, pricing.html:22-250, safe-to-delete.ts:300-379, vs/cleanmymac.html:29, pseo.ts:1106,1628",
+      detail: "Fix og-card.png -> og-image.png; strip ReturnByMail & OfferShippingDetails from software/free tools; add Free Tier $0 Offer; strip <em> from JSON-LD headlines; link @id across Organization/SoftwareApplication; swap SVG logo for icon-512.png; replace PR URL in sameAs.",
+      uplift: { p7: 4 }
+    },
+    {
+      id: "p3-3",
+      priority: "P3",
+      title: "Clean up llms.txt & llms-full.txt facts, Top-10 GB sort & E-E-A-T citations",
+      files: "server/public/llms.txt, server/src/seo/llms-index.ts, telemetry-truth.ts:530",
+      detail: "Fix 6.52 -> 6.76 MB and OV -> IV code-signing facts; sort Top 10 heaviest caches by actual GB rather than source priority; add Benjamin Cook sole-trader attribution, GitHub checksums, /pricing, and 14-day /refund citations.",
+      uplift: { p7: 2 }
+    },
+    {
+      id: "p3-4",
+      priority: "P3",
+      title: "Add PayPal/Google Play refund paths in refund.html & harmonize Rust Unlimited-Temp/5 GB Quarantine drift",
+      files: "server/public/refund.html:129-182, app/src-tauri/src/{commands.rs,cleaner.rs}, pad.xml, index.html, pricing.html",
+      detail: "P0 already added /v1/telemetry disclosure & /delete-account link to privacy.html; next add explicit PayPal & Google Play/RevenueCat refund paths in refund.html and harmonize web 500 MB/300-item copy if shipping the concurrent Rust Unlimited-Temp + 5 GB Quarantine build.",
+      uplift: { p7: 2 }
+    }
+  ],
+
+  intentFormats: [
+    {
+      route: "/ (Homepage)",
+      intent: "Transactional",
+      expectedFormat: "Clear Windows-first value prop, real app screenshot, verified installer specs, instant Free-vs-Pro clarity",
+      reality: "P0 fixed 500 MB Free Starter Clean disclosure, honest OS/Undo/Lockbox/Battery scope, Example labels, and Googlebot UA/GBP guard; still has 0 real <img> screenshots and generic prose over Rust depth.",
+      score: 78,
+      fix: "Embed real annotated desktop/Android screenshots (P2-1) and reproducible Rust files/sec benchmark table (P2-3)."
+    },
+    {
+      route: "/pricing & /order",
+      intent: "Transactional",
+      expectedFormat: "Immediate Free vs Paid matrix, local currency accuracy, frictionless transparent checkout",
+      reality: "P0 added 500 MB Free Clean row, marked add-ons Pro Only, expanded to all 30 currencies, unchecked checkout consent boxes, and fixed mobile summary & /v1/checkout; still has 404 og-card.png (pricing.html:22,30) & CSS mockup.",
+      score: 86,
+      fix: "Fix og-card.png -> og-image.png (P3-2) and replace CSS laptop mockup in order.html with a real app screenshot (P2-1)."
+    },
+    {
+      route: "/vs/:competitor (9 active)",
+      intent: "Commercial Investigation",
+      expectedFormat: "Unbiased feature/safety/price matrix, real screenshots, direct competitor-vs-competitor FAQ",
+      reality: "P0 removed unshipped Linux claims, added contextual /pricing & /refund links, and scrubbed 'Inc.'; still has 0 real screenshots, Windows CTA & <em> JSON-LD on vs/cleanmymac.html:29,211, and 6.52 MB size drift.",
+      score: 70,
+      fix: "Add real side-by-side screenshots (P2-1), strip Windows CTA & <em> JSON-LD from Mac pages (P1-3/P3-2), and add BleachBit-vs-CCleaner FAQ."
+    },
+    {
+      route: "/alternatives/:competitor (7 active)",
+      intent: "Commercial Investigation",
+      expectedFormat: "Credible multi-tool roundup (free + built-in + paid) with honest trade-offs & pricing",
+      reality: "P0 removed Linux claims and linked /pricing & /refund; still overlaps with 6 /vs/* pages, puts /order above the list (alternatives/ccleaner.html:120), and keeps L223 'Skip Registry Cleaners' contradiction.",
+      score: 66,
+      fix: "Consolidate 6 redundant /alternatives/* pairs into /vs/* (P1-3), move /order below list, and reconcile registry cleaner copy."
+    },
+    {
+      route: "/safe-to-delete & /tools/pc-cache-calculator",
+      intent: "Commercial Investigation",
+      expectedFormat: "Instant interactive answer with real-world ranges + clear bridge to automated safe cleanup",
+      reality: "P0 labeled presets as Typical estimates and wired contextual /pricing + /refund links; /safe-to-delete schema still references 404 og-card.png & ReturnByMail, and /benchmark duplicates calculator.",
+      score: 82,
+      fix: "Fix WebApplication schema (P3-2) and 301-redirect /benchmark -> /tools/pc-cache-calculator (P1-5)."
+    },
+    {
+      route: "/clean/:category/:slug (69 indexable)",
+      intent: "Informational",
+      expectedFormat: "Scannable Safe/Unsafe Verdict + exact folder path + manual steps above fold BEFORE product pitch",
+      reality: "P0 added contextual /pricing, /refund & /vs/ccleaner links; still injects /order before manual steps (pseo.ts:1841 vs L1869), 59/69 lack real proof images, 39 thin tails exist, and intent-gap.ts misclassifies DIY verbs.",
+      score: 72,
+      fix: "Fix intent-gap.ts regex, move paid CTA cleanly after manual steps, prune thin tails (P1-4), and replace synthetic proof graphics (P2-2)."
+    },
+    {
+      route: "/state-of-windows-storage",
+      intent: "Informational",
+      expectedFormat: "Transparent empirical methodology, real sample size, reproducible benchmark tables",
+      reality: "P0 added contextual /pricing, /vs/ccleaner & /refund links; still inflates 6 VM runs x 30 into 180 samples (telemetry-truth.ts:692) and maps macOS safari -> Windows chrome.",
+      score: 60,
+      fix: "Delete x30 multiplier, fix OS telemetry mapping (P1-2), and add reproducible HW specs (P2-3)."
+    },
+    {
+      route: "Branded & Support (/, /download, /support, /refund)",
+      intent: "Navigational",
+      expectedFormat: "Clean brand homepage + direct installer checksums + honest sole-trader support/refund",
+      reality: "P0 scrubbed 'Inc.' & '24/7 Support Desk', fixed iOS .dmg stream, added return links & /delete-account; still missing /about founder page + UK address, support.html:241 cites 6.52 MB, and refund.html omits PayPal/Play.",
+      score: 82,
+      fix: "Add /about + UK correspondence address (P2-5), fix support.html:241 size (P3-1), and add PayPal/Play refund paths (P3-4)."
+    }
+  ],
+
+  gscMismatches: [
+    {
+      query: "how to clean stream deck",
+      metrics: "5,168 imp · 0 clk · pos 5.0-9.3",
+      urls: "7 URLs (elgato-streamdeck-cache, 5 synthetic suffixes, /tools/elgato-streamdeck-cleaner)",
+      diagnosis: "Physical Hardware vs. Software Cache + 7-URL Cannibalization",
+      resolution: "Users want to wipe dust/fingerprints off physical LCD keys, not delete %AppData% blobs. Keep 1 consolidated cache guide with explicit 'Software Cache vs. Hardware Cleaning' disambiguation + ensure 5 suffixes stay 410 Gone."
+    },
+    {
+      query: "gx cleaner",
+      metrics: "39 imp · 0 clk · pos 12.7-15.6",
+      urls: "4 URLs (opera-gx-cache + 3 retired suffixes)",
+      diagnosis: "Built-in Browser Feature vs. External Disk Guide",
+      resolution: "Searchers want Opera GX's built-in sidebar 'GX Cleaner' tool. Add a top-of-page 'How to open Opera GX's built-in GX Cleaner vs. deep AppData cleanup' block on /clean/app/opera-gx-cache."
+    },
+    {
+      query: "intellij clean launcher",
+      metrics: "57 imp · 0 clk · pos 6.7",
+      urls: "3 URLs (jetbrains-intellij-service-worker-cachestorage, jetbrains-intellij-cache, intellij-idea-caches)",
+      diagnosis: "IDE Feature vs. Retired Chromium Suffix",
+      resolution: "JVM IDE query matched a synthetic Chromium service-worker-cachestorage slug. Consolidate to 1 canonical IntelliJ guide covering File -> Invalidate Caches + disk system caches."
+    },
+    {
+      query: "vivaldi webgpu",
+      metrics: "21 imp · 0 clk · pos 5.6",
+      urls: "/clean/app/vivaldi-gpu-shader-cache (retired 5-suffix)",
+      diagnosis: "Developer API Flag vs. Cache Deletion",
+      resolution: "Searchers want to enable/test WebGPU (vivaldi://flags), not delete GPU shaders. Keep retired 410 Gone so low-CTR mismatched impressions drop out cleanly."
+    },
+    {
+      query: "how to clear valorant cache (+ files)",
+      metrics: "44 imp · 0 clk · pos 7.0-8.2",
+      urls: "/clean/app/riot-client-logs",
+      diagnosis: "Partial Entity Match (Valorant vs. Riot Client Logs)",
+      resolution: "Title/H1 focuses on Riot Client logs rather than Valorant's %LocalAppData%\\VALORANT\\Saved\\webcache & shader cache. Add dedicated Valorant section or target exact Valorant paths explicitly."
+    },
+    {
+      query: "bleachbit vs ccleaner safe",
+      metrics: "8 imp · 0 clk · pos 11.2",
+      urls: "/vs/bleachbit",
+      diagnosis: "Competitor-vs-Competitor Safety Query",
+      resolution: "Searcher is comparing BleachBit vs. CCleaner directly. Add a concise 'BleachBit vs. CCleaner: Which is safer?' comparison block on /vs/bleachbit before introducing SWEEPR's 7-Day Quarantine."
+    },
+    {
+      query: "ccleaner alternative / best ccleaner alternatives windows 11",
+      metrics: "36 imp · 0 clk · pos 24.5-86.1",
+      urls: "/alternatives/ccleaner",
+      diagnosis: "Commercial Roundup Trust & Format Deficit",
+      resolution: "Ranks page 3-9 with 0 clicks due to missing real screenshots, cold /order CTA above the list (L120), 0 /pricing links, and self-contradicting 'Skip Registry Cleaners' copy (L223)."
+    },
+    {
+      query: "sweepr",
+      metrics: "5 imp · 0 clk · pos 10.0-28.0",
+      urls: "/, /download?platform=android, /terms",
+      diagnosis: "Branded Navigational Split",
+      resolution: "Parameterized /download?platform=android leaked into GSC results before robots tightening. Confirm de-indexing via GSC and unify brand entity signals (Benjamin Cook + SWEEPR Cleaner)."
+    }
+  ]
+};
+
+// State management
+let checkedSet = new Set();
+let invFilter = "all";
+let invQuery = "";
+let intentFilter = "all";
+let matrixFilter = "all";
+let matrixSort = { key: "score", dir: "asc" };
+let rmFilter = "all";
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(AUDIT_DATA.storageKey);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        const remainingIds = new Set(AUDIT_DATA.roadmap.filter(r => !r.completed).map(r => r.id));
+        checkedSet = new Set(arr.filter(id => remainingIds.has(id)));
+      }
+    }
+  } catch (e) {
+    checkedSet = new Set();
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(AUDIT_DATA.storageKey, JSON.stringify([...checkedSet]));
+  } catch (e) {}
+}
+
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getLetterGrade(score) {
+  if (score >= 97) return "A+";
+  if (score >= 93) return "A";
+  if (score >= 90) return "A-";
+  if (score >= 87) return "B+";
+  if (score >= 83) return "B";
+  if (score >= 80) return "B-";
+  if (score >= 77) return "C+";
+  if (score >= 73) return "C";
+  if (score >= 70) return "C-";
+  if (score >= 67) return "D+";
+  if (score >= 63) return "D";
+  if (score >= 60) return "D-";
+  return "F";
+}
+
+function getGradeClass(grade) {
+  const g = String(grade || "F").charAt(0).toUpperCase();
+  if (g === "A") return "g-a";
+  if (g === "B") return "g-b";
+  if (g === "C") return "g-c";
+  if (g === "D") return "g-d";
+  return "g-f";
+}
+
+function computeScores() {
+  const projPillars = {};
+  let baseSum = 0;
+  let projSum = 0;
+
+  AUDIT_DATA.pillars.forEach(p => {
+    let add = 0;
+    AUDIT_DATA.roadmap.forEach(item => {
+      if (!item.completed && checkedSet.has(item.id) && item.uplift[p.id]) {
+        add += item.uplift[p.id];
+      }
+    });
+    const proj = Math.min(100, p.baseScore + add);
+    projPillars[p.id] = proj;
+    baseSum += p.baseScore * p.weight;
+    projSum += proj * p.weight;
+  });
+
+  const preDone = AUDIT_DATA.roadmap.filter(r => r.completed).length;
+  return {
+    preP0Overall: AUDIT_DATA.preP0Overall || 45,
+    baseOverall: Math.round(baseSum),
+    projOverall: Math.round(projSum),
+    projPillars,
+    completedTotal: preDone + checkedSet.size
+  };
+}
+
+function renderScoreSummary() {
+  const { preP0Overall, baseOverall, projOverall, projPillars, completedTotal } = computeScores();
+  const preGrade = getLetterGrade(preP0Overall);
+  const baseGrade = getLetterGrade(baseOverall);
+  const projGrade = getLetterGrade(projOverall);
+  const totalCount = AUDIT_DATA.roadmap.length;
+
+  // Top bar
+  document.getElementById("topBaseScore").textContent = baseOverall;
+  document.getElementById("topBaseGrade").textContent = baseGrade;
+  document.getElementById("topProjScore").textContent = projOverall;
+  const topBadge = document.getElementById("topProjBadge");
+  topBadge.textContent = projGrade;
+  topBadge.className = "grade grade-sm " + getGradeClass(projGrade);
+  document.getElementById("topCompletedCount").textContent = `${completedTotal} / ${totalCount} done`;
+  document.getElementById("topPctLabel").textContent = `${projOverall}%`;
+  const bar = document.getElementById("topProgressBar");
+  bar.style.width = `${projOverall}%`;
+  bar.style.backgroundColor = projOverall >= 90 ? "#047857" : projOverall >= 75 ? "#0f766e" : projOverall >= 60 ? "#b45309" : "#b91c1c";
+
+  // Hero card
+  const preScoreEl = document.getElementById("heroPreScore");
+  if (preScoreEl) preScoreEl.textContent = preP0Overall;
+  const preGradeEl = document.getElementById("heroPreGrade");
+  if (preGradeEl) {
+    preGradeEl.textContent = preGrade;
+    preGradeEl.className = "grade grade-xl " + getGradeClass(preGrade);
+  }
+
+  document.getElementById("heroBaseScore").textContent = baseOverall;
+  const hb = document.getElementById("heroBaseGrade");
+  hb.textContent = baseGrade;
+  hb.className = "grade grade-xl " + getGradeClass(baseGrade);
+
+  document.getElementById("heroProjScore").textContent = projOverall;
+  const hp = document.getElementById("heroProjGrade");
+  hp.textContent = projGrade;
+  hp.className = "grade grade-xl " + getGradeClass(projGrade);
+
+  // Pillar horizontal bars
+  const barsHtml = AUDIT_DATA.pillars.map(p => {
+    const proj = projPillars[p.id];
+    const g = getLetterGrade(proj);
+    return `
+      <div class="pbar-row">
+        <div class="pbar-name" title="${esc(p.name)}">${esc(p.name)}</div>
+        <div class="pbar-track" aria-label="${esc(p.name)} current ${p.baseScore} projected ${proj}">
+          <div class="pbar-proj" style="width:${proj}%"></div>
+          <div class="pbar-base" style="width:${p.baseScore}%"></div>
+        </div>
+        <div class="pbar-num num">${p.baseScore} -&gt; <strong>${proj}</strong> (${esc(g)})</div>
+      </div>
+    `;
+  }).join("");
+  document.getElementById("heroPillarBars").innerHTML = barsHtml;
+
+  // Render 7-pillar cards
+  renderPillars(projPillars);
+}
+
+function renderInventory() {
+  const q = invQuery.trim().toLowerCase();
+  const rows = AUDIT_DATA.inventory.filter(item => {
+    if (invFilter !== "all" && item.bucket !== invFilter) return false;
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) ||
+      item.files.toLowerCase().includes(q) ||
+      item.detail.toLowerCase().includes(q)
+    );
+  });
+
+  const tbody = document.getElementById("invTbody");
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="4" class="empty-state">No findings match your current filter.</td></tr>`;
+    return;
+  }
+
+  const badgeMap = {
+    verified: `<span class="badge b-verified">Verified First-Party</span>`,
+    fixed: `<span class="badge b-fixed">Fixed in P0 (Verified)</span>`,
+    placeholder: `<span class="badge b-placeholder">Hardcoded / Placeholder</span>`,
+    misaligned: `<span class="badge b-misaligned">Unverified / Misaligned</span>`
+  };
+
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${badgeMap[r.bucket]}</td>
+      <td><strong>${esc(r.title)}</strong></td>
+      <td><code>${esc(r.files)}</code></td>
+      <td>${esc(r.detail)}</td>
+    </tr>
+  `).join("");
+}
+
+function renderPillars(projPillars) {
+  const grid = document.getElementById("pillarsGrid");
+  grid.innerHTML = AUDIT_DATA.pillars.map(p => {
+    const baseG = getLetterGrade(p.baseScore);
+    const proj = projPillars[p.id];
+    const projG = getLetterGrade(proj);
+    const pctWeight = Math.round(p.weight * 100);
+    return `
+      <article class="pillar-card">
+        <div class="pillar-head">
+          <div>
+            <span class="badge b-teal num">Weight: ${pctWeight}%</span>
+            <h3 class="pillar-title">${esc(p.name)}</h3>
+          </div>
+          <div class="pillar-scores">
+            <span class="grade grade-md ${getGradeClass(baseG)}">${esc(baseG)} (${p.baseScore})</span>
+            <span class="live-arrow">-&gt;</span>
+            <span class="grade grade-md ${getGradeClass(projG)}">${esc(projG)} (${proj})</span>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${proj}%;background:${proj >= 90 ? '#047857' : proj >= 75 ? '#0f766e' : proj >= 60 ? '#b45309' : '#b91c1c'}"></div>
+        </div>
+
+        <div>
+          <div class="pillar-subhead">What Is Working</div>
+          <ul class="pillar-list">
+            ${p.working.map(w => `<li>${esc(w)}</li>`).join("")}
+          </ul>
+        </div>
+
+        <div>
+          <div class="pillar-subhead">Cited Codebase Evidence</div>
+          <ul class="pillar-list">
+            ${p.evidence.map(e => `<li><code>${esc(e)}</code></li>`).join("")}
+          </ul>
+        </div>
+
+        <div class="pillar-gap">
+          <strong>Gap to A+:</strong> ${esc(p.gap)}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+function renderIntentFormats() {
+  const intentBadge = {
+    "Transactional": "b-high",
+    "Commercial Investigation": "b-mid",
+    "Informational": "b-teal",
+    "Navigational": "b-neutral"
+  };
+  const rows = AUDIT_DATA.intentFormats.filter(r => intentFilter === "all" || r.intent === intentFilter);
+  document.getElementById("intentFormatTbody").innerHTML = rows.map(r => {
+    const g = getLetterGrade(r.score);
+    return `
+      <tr>
+        <td><strong>${esc(r.route)}</strong></td>
+        <td><span class="badge ${intentBadge[r.intent] || 'b-neutral'}">${esc(r.intent)}</span></td>
+        <td>${esc(r.expectedFormat)}</td>
+        <td>${esc(r.reality)}</td>
+        <td class="num"><span class="grade grade-sm ${getGradeClass(g)}">${esc(g)} (${r.score})</span></td>
+        <td>${esc(r.fix)}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderGscMismatches() {
+  document.getElementById("gscMismatchTbody").innerHTML = AUDIT_DATA.gscMismatches.map(r => `
+    <tr>
+      <td><code>${esc(r.query)}</code></td>
+      <td class="num">${esc(r.metrics)}</td>
+      <td><code>${esc(r.urls)}</code></td>
+      <td><span class="badge b-misaligned" style="white-space:normal;border-radius:6px;">${esc(r.diagnosis)}</span></td>
+      <td>${esc(r.resolution)}</td>
+    </tr>
+  `).join("");
+}
+
+function renderNextSearch() {
+  document.getElementById("nextSearchTbody").innerHTML = AUDIT_DATA.nextSearch.map(r => `
+    <tr>
+      <td><strong>${esc(r.page)}</strong><br /><code>${esc(r.file)}</code></td>
+      <td>${esc(r.firstQuery)}</td>
+      <td>${esc(r.nextQuery)}</td>
+      <td>${esc(r.currentLinks)}</td>
+      <td><span class="badge b-fixed" style="white-space:normal;border-radius:6px;">${esc(r.missingBridge)}</span></td>
+      <td>${esc(r.fix)}</td>
+    </tr>
+  `).join("");
+}
+
+function renderMatrix() {
+  const impactBadge = {
+    "High Conversion: Download/Buy": "b-high",
+    "Mid: Trust/Comparison": "b-mid",
+    "Low/Risky: Thin/Generic": "b-low"
+  };
+
+  let rows = AUDIT_DATA.matrix.filter(r => matrixFilter === "all" || r.impact === matrixFilter);
+  const { key, dir } = matrixSort;
+  const mult = dir === "asc" ? 1 : -1;
+
+  rows.sort((a, b) => {
+    const va = a[key];
+    const vb = b[key];
+    if (typeof va === "number" && typeof vb === "number") return (va - vb) * mult;
+    return String(va).localeCompare(String(vb)) * mult;
+  });
+
+  const cellGrade = (val) => {
+    const g = getLetterGrade(val);
+    return `<span class="grade grade-sm ${getGradeClass(g)}">${esc(g)}</span>`;
+  };
+
+  document.getElementById("matrixTbody").innerHTML = rows.map(r => {
+    const g = getLetterGrade(r.score);
+    return `
+      <tr>
+        <td><strong>${esc(r.route)}</strong></td>
+        <td><span class="badge ${impactBadge[r.impact] || 'b-neutral'}">${esc(r.impact)}</span></td>
+        <td>${cellGrade(r.p1)}</td>
+        <td>${cellGrade(r.p2)}</td>
+        <td>${cellGrade(r.p3)}</td>
+        <td>${cellGrade(r.p4)}</td>
+        <td>${cellGrade(r.p5)}</td>
+        <td>${cellGrade(r.p6)}</td>
+        <td>${cellGrade(r.p7)}</td>
+        <td class="num"><span class="grade grade-sm ${getGradeClass(g)}">${esc(g)} (${r.score})</span></td>
+        <td>${esc(r.action)}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderRoadmap() {
+  const priBadge = {
+    P0: "b-fixed",
+    P1: "b-placeholder",
+    P2: "b-mid",
+    P3: "b-neutral"
+  };
+  const items = AUDIT_DATA.roadmap.filter(r => {
+    if (rmFilter === "all") return true;
+    if (rmFilter === "done_p0") return Boolean(r.completed);
+    if (rmFilter === "remaining") return !r.completed;
+    return r.priority === rmFilter;
+  });
+
+  document.getElementById("roadmapList").innerHTML = items.map(item => {
+    const isCompletedP0 = Boolean(item.completed);
+    const isDone = isCompletedP0 || checkedSet.has(item.id);
+    const chips = Object.entries(item.uplift).map(([k, v]) =>
+      isCompletedP0
+        ? `<span class="uplift-chip" style="background:var(--emerald-bg);color:var(--emerald);border-color:var(--emerald-bd);">${esc(k.toUpperCase())} +${v} (Applied)</span>`
+        : `<span class="uplift-chip">${esc(k.toUpperCase())} +${v}</span>`
+    ).join("");
+    const statusBadge = isCompletedP0
+      ? `<span class="badge b-fixed">P0 · VERIFIED DONE</span>`
+      : `<span class="badge ${priBadge[item.priority]}">${esc(item.priority)}</span>`;
+    return `
+      <div class="roadmap-item ${isCompletedP0 ? 'done-p0' : (isDone ? 'done' : '')}" data-rm-id="${esc(item.id)}">
+        <input type="checkbox" class="rm-check" id="chk-${esc(item.id)}" data-id="${esc(item.id)}" ${isDone ? 'checked' : ''} ${isCompletedP0 ? 'disabled' : ''} aria-label="${esc(item.title)}" />
+        <div>
+          <div class="rm-top">
+            ${statusBadge}
+            <label for="chk-${esc(item.id)}" class="rm-title">${esc(item.title)}</label>
+          </div>
+          <p class="rm-detail">${esc(item.detail)}</p>
+          <div class="rm-meta">
+            <code>${esc(item.files)}</code>
+            ${chips}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function bindEvents() {
+  // Inventory tabs & search
+  document.getElementById("invTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-inv-filter]");
+    if (!btn) return;
+    invFilter = btn.dataset.invFilter;
+    document.querySelectorAll("#invTabs .tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    renderInventory();
+  });
+  document.getElementById("invSearch").addEventListener("input", (e) => {
+    invQuery = e.target.value;
+    renderInventory();
+  });
+
+  // Search Intent tabs
+  document.getElementById("intentTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-intent-filter]");
+    if (!btn) return;
+    intentFilter = btn.dataset.intentFilter;
+    document.querySelectorAll("#intentTabs .tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    renderIntentFormats();
+  });
+
+  // Matrix filter & sorting
+  document.getElementById("matrixTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-matrix-filter]");
+    if (!btn) return;
+    matrixFilter = btn.dataset.matrixFilter;
+    document.querySelectorAll("#matrixTabs .tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    renderMatrix();
+  });
+  document.querySelectorAll("#matrix thead th.sortable").forEach(th => {
+    th.addEventListener("click", () => {
+      const k = th.dataset.sort;
+      if (matrixSort.key === k) {
+        matrixSort.dir = matrixSort.dir === "asc" ? "desc" : "asc";
+      } else {
+        matrixSort.key = k;
+        matrixSort.dir = (k === "route" || k === "impact" || k === "action") ? "asc" : "desc";
+      }
+      renderMatrix();
+    });
+  });
+
+  // Roadmap filter & checkbox delegation
+  document.getElementById("rmTabs").addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-rm-filter]");
+    if (!btn) return;
+    rmFilter = btn.dataset.rmFilter;
+    document.querySelectorAll("#rmTabs .tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+    renderRoadmap();
+  });
+
+  document.getElementById("roadmapList").addEventListener("change", (e) => {
+    if (!e.target.classList.contains("rm-check") || e.target.disabled) return;
+    const id = e.target.dataset.id;
+    if (e.target.checked) checkedSet.add(id);
+    else checkedSet.delete(id);
+    saveState();
+    renderScoreSummary();
+    renderRoadmap();
+  });
+
+  document.getElementById("btnSimP1").addEventListener("click", () => {
+    checkedSet = new Set(AUDIT_DATA.roadmap.filter(r => r.priority === "P1" && !r.completed).map(r => r.id));
+    saveState();
+    renderScoreSummary();
+    renderRoadmap();
+  });
+
+  document.getElementById("btnCheckAll").addEventListener("click", () => {
+    checkedSet = new Set(AUDIT_DATA.roadmap.filter(r => !r.completed).map(r => r.id));
+    saveState();
+    renderScoreSummary();
+    renderRoadmap();
+  });
+
+  document.getElementById("btnReset").addEventListener("click", () => {
+    checkedSet = new Set();
+    saveState();
+    renderScoreSummary();
+    renderRoadmap();
+  });
+
+  document.getElementById("btnExport").addEventListener("click", () => {
+    const summary = computeScores();
+    const completedP0Ids = AUDIT_DATA.roadmap.filter(r => r.completed).map(r => r.id);
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      domain: "sweeprcleaner.com",
+      preP0Score: summary.preP0Overall,
+      currentPostP0Score: summary.baseOverall,
+      projectedScore: summary.projOverall,
+      projectedGrade: getLetterGrade(summary.projOverall),
+      completedP0Ids,
+      checkedRemainingIds: [...checkedSet],
+      remainingUncheckedCount: AUDIT_DATA.roadmap.length - summary.completedTotal
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sweepr-content-effort-progress.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  });
+}
+
+loadState();
+renderScoreSummary();
+renderInventory();
+renderIntentFormats();
+renderGscMismatches();
+renderNextSearch();
+renderMatrix();
+renderRoadmap();
+bindEvents();
+</script>
+</body>
+</html>

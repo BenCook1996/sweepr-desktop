@@ -1,0 +1,1045 @@
+{
+  "timestamp": "2026-11-20T06:38:25.291Z",
+  "result": {
+    "run_id": 1,
+    "pages": 172,
+    "html_pages": 172,
+    "health_score": 99,
+    "errors": 0,
+    "warnings": 27,
+    "notices": 6,
+    "truncated": false
+  },
+  "run": {
+    "id": 1,
+    "source": "local",
+    "base_url": "in-process",
+    "started_at": 1795156622,
+    "finished_at": 1795156636,
+    "pages": 172,
+    "health_score": 99,
+    "errors": 0,
+    "warnings": 27,
+    "notices": 6,
+    "site_issues_json": "[]",
+    "status": "done"
+  },
+  "issuesSummary": {
+    "noindex": 27,
+    "unreachable_from_home": 4,
+    "slow_response": 1,
+    "meta_long": 1
+  },
+  "pagesWithIssues": [
+    {
+      "path": "/clean/app/deno-typescript-global-dep-cache",
+      "status": 200,
+      "score": 93,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        },
+        {
+          "code": "unreachable_from_home",
+          "severity": "notice",
+          "finding": "Not reachable by following links from the homepage",
+          "evidence": "Found only via sitemap/seed",
+          "fix": "Add an internal link path from the homepage."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/windows-11-24h2-sihclient-waasmedic-logs",
+      "status": 200,
+      "score": 93,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        },
+        {
+          "code": "unreachable_from_home",
+          "severity": "notice",
+          "finding": "Not reachable by following links from the homepage",
+          "evidence": "Found only via sitemap/seed",
+          "fix": "Add an internal link path from the homepage."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/windows-connected-devices-platform-cdp-cache",
+      "status": 200,
+      "score": 93,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        },
+        {
+          "code": "unreachable_from_home",
+          "severity": "notice",
+          "finding": "Not reachable by following links from the homepage",
+          "evidence": "Found only via sitemap/seed",
+          "fix": "Add an internal link path from the homepage."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/windows-pca-program-compatibility-assistant-logs",
+      "status": 200,
+      "score": 93,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        },
+        {
+          "code": "unreachable_from_home",
+          "severity": "notice",
+          "finding": "Not reachable by following links from the homepage",
+          "evidence": "Found only via sitemap/seed",
+          "fix": "Add an internal link path from the homepage."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/after-effects-disk-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/call-of-duty-hq-shader-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/davinci-resolve-optimized-media",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/docker-desktop-build-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/fivem-citizenfx-priv-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/gradle-wrapper-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/huggingface-hub-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/koboldai-models-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/mod-organizer-downloads",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/ollama-models-blob-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/sd-webui-model-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/steam-workshop-orphaned-mods",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/text-gen-webui-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/unity-shader-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/cyberlink-powerdirector-shadow-files",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/docker-desktop-buildx-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/lightroom-smart-preview-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/premiere-pro-media-cache-database",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/unity-editor-gi-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/unreal-engine-crash-reports",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/windows-error-reporting-wer",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/windows-installer-patch-cache",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/folder/windows-memory-dmp-minidump",
+      "status": 200,
+      "score": 94,
+      "issues": [
+        {
+          "code": "noindex",
+          "severity": "warning",
+          "finding": "Page is marked noindex",
+          "evidence": "meta robots: noindex, follow",
+          "fix": "Remove noindex if this page should rank."
+        }
+      ]
+    },
+    {
+      "path": "/clean/app/tor-browser-cache",
+      "status": 200,
+      "score": 99,
+      "issues": [
+        {
+          "code": "slow_response",
+          "severity": "notice",
+          "finding": "Slow response (1995 ms)",
+          "evidence": "1995 ms server time",
+          "fix": "Cache or optimise this route (TTFB target < 600 ms)."
+        }
+      ]
+    },
+    {
+      "path": "/vs/cleanmymac",
+      "status": 200,
+      "score": 99,
+      "issues": [
+        {
+          "code": "meta_long",
+          "severity": "notice",
+          "finding": "Meta description may truncate (161 chars)",
+          "evidence": "Compare SWEEPR vs CleanMyMac X across macOS, Windows 11, iOS, and Android. Get a 6.52 MB native Rust cleaner with 367 cache rules, 7-day rollback, and 5 devices.",
+          "fix": "Trim to <= 160 characters."
+        }
+      ]
+    }
+  ],
+  "templateGate": {
+    "checkedFiles": 20,
+    "failures": [],
+    "titleLongCount": 0,
+    "notInSitemapCount": 0,
+    "passed": true
+  },
+  "redirectAudit": {
+    "totalPseoRules": 1064,
+    "brokenPseoRedirects": 0,
+    "circularPseoRedirects": 0,
+    "liveTestedCount": 39,
+    "livePassedCount": 39,
+    "avgLatencyMs": 5.87,
+    "singleHopCompliance": "100%",
+    "sampleResults": [
+      {
+        "path": "/index.html",
+        "expectedTarget": "/",
+        "actualTarget": "/",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 1.4,
+        "label": "Root index.html alias",
+        "passed": true
+      },
+      {
+        "path": "/pricing.html",
+        "expectedTarget": "/pricing",
+        "actualTarget": "/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 43.34,
+        "label": "Pricing HTML alias",
+        "passed": true
+      },
+      {
+        "path": "/login.html",
+        "expectedTarget": "/login",
+        "actualTarget": "/login",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.52,
+        "label": "Login HTML alias",
+        "passed": true
+      },
+      {
+        "path": "/terms.html",
+        "expectedTarget": "/terms",
+        "actualTarget": "/terms",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.47,
+        "label": "Terms HTML alias",
+        "passed": true
+      },
+      {
+        "path": "/privacy.html",
+        "expectedTarget": "/privacy",
+        "actualTarget": "/privacy",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.5,
+        "label": "Privacy HTML alias",
+        "passed": true
+      },
+      {
+        "path": "/refund.html",
+        "expectedTarget": "/refund",
+        "actualTarget": "/refund",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.69,
+        "label": "Refund HTML alias",
+        "passed": true
+      },
+      {
+        "path": "/support.html",
+        "expectedTarget": "/support",
+        "actualTarget": "/support",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.62,
+        "label": "Support HTML alias",
+        "passed": true
+      },
+      {
+        "path": "/cdn-cgi/l/email-protection",
+        "expectedTarget": "/support",
+        "actualTarget": "/support",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.52,
+        "label": "Cloudflare email obfuscation redirect",
+        "passed": true
+      },
+      {
+        "path": "/month",
+        "expectedTarget": "/pricing",
+        "actualTarget": "/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.55,
+        "label": "Speculative JS /month 404 recovery redirect",
+        "passed": true
+      },
+      {
+        "path": "/mo",
+        "expectedTarget": "/pricing",
+        "actualTarget": "/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.69,
+        "label": "Speculative JS /mo 404 recovery redirect",
+        "passed": true
+      },
+      {
+        "path": "/year",
+        "expectedTarget": "/pricing",
+        "actualTarget": "/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.44,
+        "label": "Speculative JS /year 404 recovery redirect",
+        "passed": true
+      },
+      {
+        "path": "/yr",
+        "expectedTarget": "/pricing",
+        "actualTarget": "/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.53,
+        "label": "Speculative JS /yr 404 recovery redirect",
+        "passed": true
+      },
+      {
+        "path": "/de/",
+        "expectedTarget": "/de",
+        "actualTarget": "/de",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 1.08,
+        "label": "German root trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/de/pricing/",
+        "expectedTarget": "/de/pricing",
+        "actualTarget": "/de/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.54,
+        "label": "German pricing trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/de/order/",
+        "expectedTarget": "/de/order",
+        "actualTarget": "/de/order",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.47,
+        "label": "German order trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/fr/",
+        "expectedTarget": "/fr",
+        "actualTarget": "/fr",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.61,
+        "label": "French root trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/fr/pricing/",
+        "expectedTarget": "/fr/pricing",
+        "actualTarget": "/fr/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.46,
+        "label": "French pricing trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/fr/order/",
+        "expectedTarget": "/fr/order",
+        "actualTarget": "/fr/order",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.32,
+        "label": "French order trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/es/",
+        "expectedTarget": "/es",
+        "actualTarget": "/es",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.34,
+        "label": "Spanish root trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/es/pricing/",
+        "expectedTarget": "/es/pricing",
+        "actualTarget": "/es/pricing",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.31,
+        "label": "Spanish pricing trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/es/order/",
+        "expectedTarget": "/es/order",
+        "actualTarget": "/es/order",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.81,
+        "label": "Spanish order trailing slash",
+        "passed": true
+      },
+      {
+        "path": "/vs/CCLEANER",
+        "expectedTarget": "/vs/ccleaner",
+        "actualTarget": "/vs/ccleaner",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 30.35,
+        "label": "Uppercase competitor vs slug",
+        "passed": true
+      },
+      {
+        "path": "/alternatives/CCLEANER",
+        "expectedTarget": "/alternatives/ccleaner",
+        "actualTarget": "/alternatives/ccleaner",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 5.7,
+        "label": "Uppercase competitor alternatives slug",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/davinci-resolve-render-cache",
+        "expectedTarget": "/clean/app/davinci-resolve-cacheclip",
+        "actualTarget": "/clean/app/davinci-resolve-cacheclip",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.73,
+        "label": "DaVinci Resolve legacy alias",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/localappdata-explorer-thumbcache-db",
+        "expectedTarget": "/clean",
+        "actualTarget": "/clean",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 1,
+        "label": "Iconcache legacy alias",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/recycle-bin-hidden",
+        "expectedTarget": "/clean/folder/recycle-bin-hidden-folder",
+        "actualTarget": "/clean/folder/recycle-bin-hidden-folder",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 1.03,
+        "label": "Recycle bin legacy alias",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/opera-gx-service-worker-cachestorage",
+        "expectedTarget": "/clean/app/opera-gx-cache",
+        "actualTarget": "/clean/app/opera-gx-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 1.44,
+        "label": "Opera GX service worker retired suffix",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/medal-tv-media-blob-storage",
+        "expectedTarget": "/clean/app/medal-tv-cache",
+        "actualTarget": "/clean/app/medal-tv-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 11.05,
+        "label": "Medal.tv media blob retired suffix",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/capcut-pc-service-worker-cachestorage",
+        "expectedTarget": "/clean/app/capcut-desktop-cache",
+        "actualTarget": "/clean/app/capcut-desktop-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 16.1,
+        "label": "CapCut service worker retired suffix",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/adobe-creative-cloud-service-worker-cachestorage",
+        "expectedTarget": "/clean/app/creative-cloud-installer-cache",
+        "actualTarget": "/clean/app/creative-cloud-installer-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 80.09,
+        "label": "Adobe CC service worker retired suffix",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/defender-scan-history-mplog",
+        "expectedTarget": "/clean",
+        "actualTarget": "/clean",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 1.04,
+        "label": "Defender scan history consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/package-cache-programdata",
+        "expectedTarget": "/clean/folder/programdata-package-cache",
+        "actualTarget": "/clean/folder/programdata-package-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 12.27,
+        "label": "Package cache consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/localappdata-crashdumps-wer",
+        "expectedTarget": "/clean/folder/localappdata-crashdumps",
+        "actualTarget": "/clean/folder/localappdata-crashdumps",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.64,
+        "label": "Crash dumps WER consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/windows-logs-cbs-persist",
+        "expectedTarget": "/clean",
+        "actualTarget": "/clean",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.72,
+        "label": "CBS logs consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/folder/localappdata-d3dscache-directx",
+        "expectedTarget": "/clean/folder/directx-d3dscache",
+        "actualTarget": "/clean/folder/directx-d3dscache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 3.78,
+        "label": "DirectX D3DSCache consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/nvidia-shader-cache",
+        "expectedTarget": "/clean/app/nvidia-dxcache",
+        "actualTarget": "/clean/app/nvidia-dxcache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 5.7,
+        "label": "NVIDIA shader cache consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/vivaldi-cache",
+        "expectedTarget": "/clean/app/vivaldi-browser-cache",
+        "actualTarget": "/clean/app/vivaldi-browser-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.88,
+        "label": "Vivaldi browser consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/intellij-cache",
+        "expectedTarget": "/clean/app/jetbrains-intellij-cache",
+        "actualTarget": "/clean/app/jetbrains-intellij-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.68,
+        "label": "JetBrains IntelliJ consolidation",
+        "passed": true
+      },
+      {
+        "path": "/clean/app/elgato-stream-deck-cache",
+        "expectedTarget": "/clean/app/elgato-streamdeck-cache",
+        "actualTarget": "/clean/app/elgato-streamdeck-cache",
+        "status": 301,
+        "targetStatus": 200,
+        "hops": 1,
+        "ms": 0.54,
+        "label": "Elgato Stream Deck consolidation",
+        "passed": true
+      }
+    ]
+  },
+  "benchmarks": [
+    {
+      "path": "/",
+      "status": 200,
+      "ms": 72.33,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/pricing",
+      "status": 200,
+      "ms": 30.86,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/support",
+      "status": 200,
+      "ms": 16.37,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/refund",
+      "status": 200,
+      "ms": 12.53,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/privacy",
+      "status": 200,
+      "ms": 4.43,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/terms",
+      "status": 200,
+      "ms": 129.38,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/vs/ccleaner",
+      "status": 200,
+      "ms": 62.96,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/alternatives/ccleaner",
+      "status": 200,
+      "ms": 56.59,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/clean",
+      "status": 200,
+      "ms": 10.45,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/clean",
+      "status": 200,
+      "ms": 37.35,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/clean/app/standard-notes-cache",
+      "status": 200,
+      "ms": 100.02,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/clean/folder/delivery-optimization-cache",
+      "status": 200,
+      "ms": 329.7,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/tools",
+      "status": 200,
+      "ms": 1.9,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/tools/discord-cache-cleaner",
+      "status": 200,
+      "ms": 164.83,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/safe-to-delete",
+      "status": 200,
+      "ms": 96.27,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/state-of-windows-storage",
+      "status": 200,
+      "ms": 24.76,
+      "cacheControl": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/robots.txt",
+      "status": 200,
+      "ms": 22.86,
+      "cacheControl": "public, max-age=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": 200,
+      "ms": 10.94,
+      "cacheControl": "public, max-age=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/llms.txt",
+      "status": 200,
+      "ms": 26.96,
+      "cacheControl": "public, max-age=3600, stale-while-revalidate=86400"
+    },
+    {
+      "path": "/pad.xml",
+      "status": 200,
+      "ms": 29.05,
+      "cacheControl": "public, max-age=3600, stale-while-revalidate=86400"
+    }
+  ],
+  "indexing": {
+    "sitemapUrlCount": 144,
+    "bingIndexNowStatus": "skipped (0 delta URLs)",
+    "apiIndexNowStatus": "skipped (0 delta URLs)",
+    "googlePingStatus": "pending",
+    "bingPingStatus": "pending"
+  }
+}
