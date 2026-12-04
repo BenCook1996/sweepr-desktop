@@ -8,13 +8,13 @@ async function setup() {
 
   const activationPrice = await stripe.prices.create({
     product: product.id,
-    unit_amount: 199, // £1.99
+    unit_amount: 199, // ï¿½1.99
     currency: 'gbp',
   });
 
   const monthlyPrice = await stripe.prices.create({
     product: product.id,
-    unit_amount: 999, // £9.99
+    unit_amount: 999, // ï¿½9.99
     currency: 'gbp',
     recurring: { interval: 'month' },
   });

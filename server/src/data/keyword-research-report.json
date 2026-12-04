@@ -1,10 +1,10 @@
 {
   "ok": true,
-  "generated_at": "2026-11-20T06:38:11.142Z",
+  "generated_at": "2026-12-02T21:47:32.373Z",
   "summary": {
     "total_evaluated": 1068,
     "low_competition_count": 221,
-    "avg_opportunity_score": 61.8,
+    "avg_opportunity_score": 63.8,
     "bofu_mofu_share_pct": 53.1,
     "by_intent": {
       "informational": 661,
@@ -36,27 +36,27 @@
     "transactional_tool_candidates_count": 14
   },
   "scoring_weights": {
-    "demand_weight": 0.38,
-    "low_comp_weight": 0.62,
+    "demand_weight": 0.45,
+    "low_comp_weight": 0.55,
     "bofu_switcher_multiplier": 1.45,
     "bofu_tool_multiplier": 1.38,
     "bofu_urgent_pain_multiplier": 1.3,
     "mofu_action_multiplier": 1.2,
     "tofu_safety_multiplier": 1.08,
     "competitor_replication_bonus": 6,
-    "calibrated_days_per_kd_point": 0.75,
-    "calibrated_ctr_lift_multiplier": 1.05,
-    "calibrated_position_gain_bonus": 1.62,
+    "calibrated_days_per_kd_point": 1.12,
+    "calibrated_ctr_lift_multiplier": 1.15,
+    "calibrated_position_gain_bonus": 1.72,
     "empirical_tier_cvr_pct": {
-      "BOFU_Switcher": 1.04,
+      "BOFU_Switcher": 5.2,
       "BOFU_Tool_Intent": 3.32,
       "BOFU_Urgent_Pain": 3.1,
       "MOFU_Action_Cleanup": 2.03,
       "TOFU_Safety_Diagnostic": 1.06
     },
     "empirical_download_to_paid_cvr_pct": 14,
-    "updated_at": "2026-11-20T06:38:10.424Z",
-    "calibration_note": "Increased low_comp_weight to 0.62 (demand_weight=0.38) to accelerate Top-10 ranking velocity on KD <= 30 targets."
+    "updated_at": "2026-12-02T21:47:31.144Z",
+    "calibration_note": "Increased low_comp_weight to 0.55 (demand_weight=0.45) to accelerate Top-10 ranking velocity on KD <= 30 targets."
   },
   "top_opportunities": [
     {
@@ -81,18 +81,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 35,
-        "forecast_est_days_to_top10": 29,
-        "forecast_est_days_to_top3": 61,
+        "forecast_est_days_to_top10": 43,
+        "forecast_est_days_to_top3": 87,
         "forecast_monthly_volume": 438,
         "forecast_target_position": 5.5,
         "forecast_monthly_clicks": 16,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.3,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=100 (Google #2 + Bing #3)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -118,8 +118,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 20,
-        "forecast_est_days_to_top3": 44,
+        "forecast_est_days_to_top10": 28,
+        "forecast_est_days_to_top3": 59,
         "forecast_monthly_volume": 421,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 30,
@@ -155,8 +155,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 39,
-        "forecast_est_days_to_top10": 37,
-        "forecast_est_days_to_top3": 75,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
         "forecast_monthly_volume": 455,
         "forecast_target_position": 5.9,
         "forecast_monthly_clicks": 16,
@@ -192,8 +192,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 39,
-        "forecast_est_days_to_top10": 37,
-        "forecast_est_days_to_top3": 75,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
         "forecast_monthly_volume": 366,
         "forecast_target_position": 5.9,
         "forecast_monthly_clicks": 13,
@@ -229,8 +229,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 365,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 19,
@@ -266,8 +266,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 315,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 17,
@@ -303,18 +303,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 20,
-        "forecast_est_days_to_top3": 44,
+        "forecast_est_days_to_top10": 28,
+        "forecast_est_days_to_top3": 59,
         "forecast_monthly_volume": 274,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 20,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.4,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=99 (Google #3 + Bing #4)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -340,8 +340,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 39,
-        "forecast_est_days_to_top10": 37,
-        "forecast_est_days_to_top3": 75,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
         "forecast_monthly_volume": 308,
         "forecast_target_position": 5.9,
         "forecast_monthly_clicks": 11,
@@ -377,18 +377,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 350,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 19,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.4,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=100 (Google #2 + Bing #3)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -414,8 +414,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 366,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 19,
@@ -451,8 +451,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 32,
-        "forecast_est_days_to_top10": 32,
-        "forecast_est_days_to_top3": 66,
+        "forecast_est_days_to_top10": 45,
+        "forecast_est_days_to_top3": 90,
         "forecast_monthly_volume": 320,
         "forecast_target_position": 5.1,
         "forecast_monthly_clicks": 12,
@@ -488,18 +488,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 20,
-        "forecast_est_days_to_top3": 44,
+        "forecast_est_days_to_top10": 28,
+        "forecast_est_days_to_top3": 59,
         "forecast_monthly_volume": 315,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 23,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.5,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=99 (Google #3 + Bing #4)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -525,8 +525,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 20,
-        "forecast_est_days_to_top3": 44,
+        "forecast_est_days_to_top10": 28,
+        "forecast_est_days_to_top3": 59,
         "forecast_monthly_volume": 726,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 52,
@@ -562,18 +562,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 20,
-        "forecast_est_days_to_top3": 44,
+        "forecast_est_days_to_top10": 28,
+        "forecast_est_days_to_top3": 59,
         "forecast_monthly_volume": 214,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 15,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.3,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=100 (Google #1 + Bing #1)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -599,18 +599,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 20,
-        "forecast_est_days_to_top3": 44,
+        "forecast_est_days_to_top10": 28,
+        "forecast_est_days_to_top3": 59,
         "forecast_monthly_volume": 228,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 16,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.3,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=99 (Google #3 + Bing #4)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -636,8 +636,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 248,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 13,
@@ -673,8 +673,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 37,
-        "forecast_est_days_to_top10": 36,
-        "forecast_est_days_to_top3": 74,
+        "forecast_est_days_to_top10": 51,
+        "forecast_est_days_to_top3": 101,
         "forecast_monthly_volume": 291,
         "forecast_target_position": 5.7,
         "forecast_monthly_clicks": 10,
@@ -710,18 +710,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 259,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 14,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.3,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=99 (Google #3 + Bing #4)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -747,8 +747,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 39,
-        "forecast_est_days_to_top10": 37,
-        "forecast_est_days_to_top3": 75,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
         "forecast_monthly_volume": 339,
         "forecast_target_position": 5.9,
         "forecast_monthly_clicks": 12,
@@ -784,8 +784,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 530,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 28,
@@ -821,8 +821,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 366,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 19,
@@ -833,6 +833,43 @@
       "reasons": [
         "Autocomplete demand=100 (Google #1 + Bing #1)",
         "Urgent Disk Full / Storage Pain (BOFU) (1.30x, est. CVR 3.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
+      ]
+    },
+    {
+      "keyword": "blackmagic design support logs safe to delete",
+      "opportunity_score": 100,
+      "demand_score": 87.8,
+      "low_comp_score": 65,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 8,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "moderate",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/blackmagic-design-support-logs",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "moderate",
+        "forecast_kd": 39,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
+        "forecast_monthly_volume": 351,
+        "forecast_target_position": 5.9,
+        "forecast_monthly_clicks": 13,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.3,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "Autocomplete demand=99 (Google #3 + Bing #4)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -858,8 +895,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 578,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 31,
@@ -895,18 +932,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 554,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 29,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.6,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "Autocomplete demand=99 (Google #3 + Bing #4)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
       ]
     },
@@ -932,8 +969,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 39,
-        "forecast_est_days_to_top10": 37,
-        "forecast_est_days_to_top3": 75,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
         "forecast_monthly_volume": 429,
         "forecast_target_position": 5.9,
         "forecast_monthly_clicks": 15,
@@ -973,19 +1010,19 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 31,
-        "forecast_est_days_to_top10": 31,
-        "forecast_est_days_to_top3": 64,
+        "forecast_est_days_to_top10": 44,
+        "forecast_est_days_to_top3": 88,
         "forecast_monthly_volume": 5400,
         "forecast_target_position": 5,
         "forecast_monthly_clicks": 286,
-        "forecast_cvr_pct": 3.32,
-        "forecast_monthly_downloads": 9.5,
-        "forecast_monthly_conversions": 1.33
+        "forecast_cvr_pct": 4.1,
+        "forecast_monthly_downloads": 11.7,
+        "forecast_monthly_conversions": 1.64
       },
       "reasons": [
         "DFS volume=5400/mo (score 100.0)",
         "DFS KD=31 (rankability 75.2)",
-        "Direct Cleaner Tool Intent (BOFU) (1.38x, est. CVR 3.32%)",
+        "Direct Cleaner Tool Intent (BOFU) (1.38x, est. CVR 4.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "Competitor organic replication target from avast.com (+6 bonus)"
       ]
@@ -1016,19 +1053,19 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 29,
-        "forecast_est_days_to_top10": 30,
-        "forecast_est_days_to_top3": 63,
+        "forecast_est_days_to_top10": 41,
+        "forecast_est_days_to_top3": 83,
         "forecast_monthly_volume": 4400,
         "forecast_target_position": 4.8,
         "forecast_monthly_clicks": 233,
-        "forecast_cvr_pct": 3.32,
-        "forecast_monthly_downloads": 7.7,
-        "forecast_monthly_conversions": 1.08
+        "forecast_cvr_pct": 4.1,
+        "forecast_monthly_downloads": 9.6,
+        "forecast_monthly_conversions": 1.34
       },
       "reasons": [
         "DFS volume=4400/mo (score 100.0)",
         "DFS KD=29 (rankability 76.8)",
-        "Direct Cleaner Tool Intent (BOFU) (1.32x, est. CVR 3.32%)",
+        "Direct Cleaner Tool Intent (BOFU) (1.32x, est. CVR 4.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "Competitor organic replication target from ccleaner.com (+6 bonus)"
       ]
@@ -1059,19 +1096,19 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 24,
-        "forecast_est_days_to_top10": 26,
-        "forecast_est_days_to_top3": 55,
+        "forecast_est_days_to_top10": 36,
+        "forecast_est_days_to_top3": 74,
         "forecast_monthly_volume": 3600,
         "forecast_target_position": 4.2,
         "forecast_monthly_clicks": 191,
-        "forecast_cvr_pct": 3.32,
-        "forecast_monthly_downloads": 6.3,
-        "forecast_monthly_conversions": 0.88
+        "forecast_cvr_pct": 4.1,
+        "forecast_monthly_downloads": 7.8,
+        "forecast_monthly_conversions": 1.09
       },
       "reasons": [
         "DFS volume=3600/mo (score 100.0)",
         "DFS KD=24 (rankability 80.8)",
-        "Direct Cleaner Tool Intent (BOFU) (1.38x, est. CVR 3.32%)",
+        "Direct Cleaner Tool Intent (BOFU) (1.38x, est. CVR 4.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "Competitor organic replication target from ccleaner.com (+6 bonus)"
       ]
@@ -1102,19 +1139,19 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 25,
-        "forecast_est_days_to_top3": 53,
+        "forecast_est_days_to_top10": 33,
+        "forecast_est_days_to_top3": 68,
         "forecast_monthly_volume": 2400,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 173,
-        "forecast_cvr_pct": 3.32,
-        "forecast_monthly_downloads": 5.7,
-        "forecast_monthly_conversions": 0.8
+        "forecast_cvr_pct": 4.1,
+        "forecast_monthly_downloads": 7.1,
+        "forecast_monthly_conversions": 0.99
       },
       "reasons": [
         "DFS volume=2400/mo (score 100.0)",
         "DFS KD=22 (rankability 82.4)",
-        "Direct Cleaner Tool Intent (BOFU) (1.38x, est. CVR 3.32%)",
+        "Direct Cleaner Tool Intent (BOFU) (1.38x, est. CVR 4.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "Competitor organic replication target from wisecleaner.com (+6 bonus)"
       ]
@@ -1145,19 +1182,19 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "very_easy",
         "forecast_kd": 19,
-        "forecast_est_days_to_top10": 22,
-        "forecast_est_days_to_top3": 48,
+        "forecast_est_days_to_top10": 30,
+        "forecast_est_days_to_top3": 63,
         "forecast_monthly_volume": 1900,
         "forecast_target_position": 3.7,
         "forecast_monthly_clicks": 137,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 2.8,
-        "forecast_monthly_conversions": 0.39
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 2.9,
+        "forecast_monthly_conversions": 0.41
       },
       "reasons": [
         "DFS volume=1900/mo (score 100.0)",
         "DFS KD=19 (rankability 84.8)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "Competitor organic replication target from wisecleaner.com (+6 bonus)"
       ]
@@ -1188,14 +1225,14 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "very_easy",
         "forecast_kd": 18,
-        "forecast_est_days_to_top10": 17,
-        "forecast_est_days_to_top3": 38,
+        "forecast_est_days_to_top10": 24,
+        "forecast_est_days_to_top3": 51,
         "forecast_monthly_volume": 1700,
         "forecast_target_position": 3.6,
         "forecast_monthly_clicks": 122,
-        "forecast_cvr_pct": 3.32,
-        "forecast_monthly_downloads": 4.1,
-        "forecast_monthly_conversions": 0.57
+        "forecast_cvr_pct": 4.1,
+        "forecast_monthly_downloads": 5,
+        "forecast_monthly_conversions": 0.7
       },
       "reasons": [
         "DFS volume=1700/mo (score 100.0)",
@@ -1229,19 +1266,19 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "very_easy",
         "forecast_kd": 14,
-        "forecast_est_days_to_top10": 19,
-        "forecast_est_days_to_top3": 42,
+        "forecast_est_days_to_top10": 24,
+        "forecast_est_days_to_top3": 51,
         "forecast_monthly_volume": 1600,
         "forecast_target_position": 3.1,
         "forecast_monthly_clicks": 115,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 2.3,
-        "forecast_monthly_conversions": 0.32
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 2.4,
+        "forecast_monthly_conversions": 0.34
       },
       "reasons": [
         "DFS volume=1600/mo (score 100.0)",
         "DFS KD=14 (rankability 88.8)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "Competitor organic replication target from wisecleaner.com (+6 bonus)"
       ]
@@ -1272,19 +1309,19 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "very_easy",
         "forecast_kd": 16,
-        "forecast_est_days_to_top10": 15,
-        "forecast_est_days_to_top3": 35,
+        "forecast_est_days_to_top10": 21,
+        "forecast_est_days_to_top3": 46,
         "forecast_monthly_volume": 1300,
         "forecast_target_position": 3.4,
         "forecast_monthly_clicks": 94,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 1.9,
-        "forecast_monthly_conversions": 0.27
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 2,
+        "forecast_monthly_conversions": 0.28
       },
       "reasons": [
         "DFS volume=1300/mo (score 100.0)",
         "DFS KD=16 (rankability 87.2)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "Competitor organic replication target from bleachbit.org (+6 bonus)"
       ]
@@ -1311,57 +1348,19 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 19,
-        "forecast_est_days_to_top3": 42,
+        "forecast_est_days_to_top10": 29,
+        "forecast_est_days_to_top3": 61,
         "forecast_monthly_volume": 8527,
-        "forecast_target_position": 6.1,
-        "forecast_monthly_clicks": 322,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 6.5,
-        "forecast_monthly_conversions": 0.91
+        "forecast_target_position": 5.2,
+        "forecast_monthly_clicks": 362,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 7.6,
+        "forecast_monthly_conversions": 1.06
       },
       "reasons": [
         "GSC velocity=100.0 (5168 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "GSC Striking Distance pos 7.7 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "how to clear cache valorant",
-      "opportunity_score": 100,
-      "demand_score": 58.2,
-      "low_comp_score": 80,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/valorant-cache",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 26,
-        "forecast_est_days_to_top10": 19,
-        "forecast_est_days_to_top3": 42,
-        "forecast_monthly_volume": 54,
-        "forecast_target_position": 4.5,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=56.4 (12 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 6.2 (+6 strike-zone bonus)"
       ]
     },
     {
@@ -1386,18 +1385,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 19,
-        "forecast_est_days_to_top3": 42,
+        "forecast_est_days_to_top10": 29,
+        "forecast_est_days_to_top3": 61,
         "forecast_monthly_volume": 132,
-        "forecast_target_position": 5.6,
-        "forecast_monthly_clicks": 5,
-        "forecast_cvr_pct": 2.03,
+        "forecast_target_position": 4.8,
+        "forecast_monthly_clicks": 8,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=78.2 (34 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 7.3 (+6 strike-zone bonus)"
       ]
@@ -1424,96 +1423,20 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 19,
-        "forecast_est_days_to_top3": 42,
+        "forecast_est_days_to_top10": 29,
+        "forecast_est_days_to_top3": 61,
         "forecast_monthly_volume": 104,
-        "forecast_target_position": 5.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_target_position": 4.5,
+        "forecast_monthly_clicks": 7,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=72.5 (26 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 7.0 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "amd dxcache safe to delete",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/amd-dxcache",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 7.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=24.2 (2 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 9.0 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "dxcache amd safe to delete",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/amd-dxcache",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 7.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=15.2 (1 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 9.0 (+6 strike-zone bonus)"
       ]
     },
     {
@@ -1538,362 +1461,20 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
         "forecast_monthly_volume": 61,
-        "forecast_target_position": 8.2,
+        "forecast_target_position": 7.3,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=59.6 (14 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 9.8 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "can i delete live kernel reports watchdog",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/live-kernel-reports-watchdog",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 7.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=30.5 (3 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 9.0 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "live kernel reports watchdog can i delete",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/live-kernel-reports-watchdog",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 8.1,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=35.4 (4 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 9.8 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "can i delete lghub cache",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/logitech-ghub-cache",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 4.9,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=35.4 (4 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 6.5 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "livekernelreports watchdog can i delete",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_folder",
-      "target_path": "/clean/folder/livekernelreports-watchdog",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 5.9,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=24.2 (2 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 7.5 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "how to clear comfyui cache",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/comfyui-cache",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 7.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=15.2 (1 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 9.0 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "can i delete package cache folder",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/package-cache",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 12,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=24.2 (2 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 19.0 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "crashdumps safe to delete",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/crashdumps",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 8.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=39.4 (5 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 10.0 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "crashdumps folder safe to delete",
-      "opportunity_score": 100,
-      "demand_score": 49.4,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/crashdumps-folder",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 8,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=42.8 (6 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 9.7 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "appdata local crashdumps safe to delete",
-      "opportunity_score": 100,
-      "demand_score": 53,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_folder",
-      "target_path": "/clean/folder/appdata-local",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 7.5,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=48.3 (8 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 9.1 (+6 strike-zone bonus)"
       ]
     },
     {
@@ -1918,58 +1499,20 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 19,
-        "forecast_est_days_to_top3": 42,
+        "forecast_est_days_to_top10": 29,
+        "forecast_est_days_to_top3": 61,
         "forecast_monthly_volume": 76,
-        "forecast_target_position": 6.6,
+        "forecast_target_position": 5.7,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=64.8 (18 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 8.2 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "can i delete crashdumps folder",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/crashdumps-folder",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 5.9,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=24.2 (2 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 7.5 (+6 strike-zone bonus)"
       ]
     },
     {
@@ -1994,58 +1537,20 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
         "forecast_monthly_volume": 50,
         "forecast_target_position": 4,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=50.7 (9 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 24.8 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "is it safe to delete crashdumps folder",
-      "opportunity_score": 100,
-      "demand_score": 48.8,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/crashdumps-folder",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 5.7,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=30.5 (3 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 7.3 (+6 strike-zone bonus)"
       ]
     },
     {
@@ -2073,15 +1578,15 @@
         "forecast_est_days_to_top10": 7,
         "forecast_est_days_to_top3": 20,
         "forecast_monthly_volume": 72,
-        "forecast_target_position": 8,
+        "forecast_target_position": 7.1,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=63.6 (17 imps)",
-        "Safety Verdict & Folder Diagnostic (TOFU) (1.15x, est. CVR 1.06%)",
+        "Safety Verdict & Folder Diagnostic (TOFU) (1.15x, est. CVR 1.1%)",
         "GSC Striking Distance pos 9.6 (+6 strike-zone bonus)"
       ]
     },
@@ -2110,15 +1615,15 @@
         "forecast_est_days_to_top10": 7,
         "forecast_est_days_to_top3": 20,
         "forecast_monthly_volume": 50,
-        "forecast_target_position": 7.9,
+        "forecast_target_position": 7,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=54.7 (11 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "GSC Striking Distance pos 9.5 (+6 strike-zone bonus)"
       ]
     },
@@ -2144,18 +1649,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
         "forecast_monthly_volume": 101,
-        "forecast_target_position": 5.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_target_position": 4.5,
+        "forecast_monthly_clicks": 6,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=71.7 (25 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 7.0 (+6 strike-zone bonus)"
       ]
@@ -2182,18 +1687,18 @@
         "buyer_stage": "MOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
         "forecast_monthly_volume": 65,
         "forecast_target_position": 12,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=61.0 (15 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 16.4 (+6 strike-zone bonus)"
       ]
@@ -2223,54 +1728,16 @@
         "forecast_est_days_to_top10": 7,
         "forecast_est_days_to_top3": 20,
         "forecast_monthly_volume": 87,
-        "forecast_target_position": 9.1,
+        "forecast_target_position": 8.2,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
+        "forecast_cvr_pct": 2.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=68.0 (21 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
         "GSC Striking Distance pos 10.7 (+6 strike-zone bonus)"
-      ]
-    },
-    {
-      "keyword": "can i delete watchdog dmp",
-      "opportunity_score": 100,
-      "demand_score": 53,
-      "low_comp_score": 85,
-      "intent_multiplier": 1.22,
-      "gap_bonus": 14,
-      "search_intent": "informational",
-      "transactional_tier": "MOFU_Action_Cleanup",
-      "buyer_stage": "MOFU",
-      "difficulty_tier": "easy",
-      "is_low_competition": true,
-      "recommended_action": "create_pseo_app",
-      "target_path": "/clean/app/watchdog-dmp",
-      "competitor_source_domain": null,
-      "competitor_source_url": null,
-      "replicated_patterns": [],
-      "forecast": {
-        "transactional_tier": "MOFU_Action_Cleanup",
-        "buyer_stage": "MOFU",
-        "difficulty_tier": "easy",
-        "forecast_kd": 22,
-        "forecast_est_days_to_top10": 11,
-        "forecast_est_days_to_top3": 27,
-        "forecast_monthly_volume": 50,
-        "forecast_target_position": 6.4,
-        "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 2.03,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "reasons": [
-        "GSC velocity=48.3 (8 imps)",
-        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.03%)",
-        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
-        "GSC Striking Distance pos 8.0 (+6 strike-zone bonus)"
       ]
     },
     {
@@ -2295,18 +1762,18 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 31,
-        "forecast_est_days_to_top10": 22,
-        "forecast_est_days_to_top3": 48,
+        "forecast_est_days_to_top10": 35,
+        "forecast_est_days_to_top3": 72,
         "forecast_monthly_volume": 50,
         "forecast_target_position": 5,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 1.04,
+        "forecast_cvr_pct": 5.2,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=45.7 (7 imps)",
-        "Competitor Switcher / Comparison (BOFU) (1.45x, est. CVR 1.04%)",
+        "Competitor Switcher / Comparison (BOFU) (1.45x, est. CVR 5.2%)",
         "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
         "GSC Striking Distance pos 24.5 (+6 strike-zone bonus)"
       ]
@@ -2336,16 +1803,544 @@
         "forecast_est_days_to_top10": 7,
         "forecast_est_days_to_top3": 20,
         "forecast_monthly_volume": 101,
-        "forecast_target_position": 8.3,
+        "forecast_target_position": 7.4,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
       "reasons": [
         "GSC velocity=71.7 (25 imps)",
-        "Safety Verdict & Folder Diagnostic (TOFU) (1.15x, est. CVR 1.06%)",
+        "Safety Verdict & Folder Diagnostic (TOFU) (1.15x, est. CVR 1.1%)",
         "GSC Striking Distance pos 9.9 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "steam depotcache safe to delete",
+      "opportunity_score": 100,
+      "demand_score": 62.9,
+      "low_comp_score": 100,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 6,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "very_easy",
+      "is_low_competition": true,
+      "recommended_action": "enrich_existing_page",
+      "target_path": "/clean/app/steam-depotcache",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "very_easy",
+        "forecast_kd": 10,
+        "forecast_est_days_to_top10": 7,
+        "forecast_est_days_to_top3": 20,
+        "forecast_monthly_volume": 72,
+        "forecast_target_position": 6,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=63.6 (17 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "GSC Striking Distance pos 8.5 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "delete waasmedic logs windows 11",
+      "opportunity_score": 99,
+      "demand_score": 79.4,
+      "low_comp_score": 70,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 8,
+      "search_intent": "transactional",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_folder",
+      "target_path": "/clean/folder/waasmedic-logs",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 35,
+        "forecast_est_days_to_top10": 43,
+        "forecast_est_days_to_top3": 87,
+        "forecast_monthly_volume": 206,
+        "forecast_target_position": 5.5,
+        "forecast_monthly_clicks": 7,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "Autocomplete demand=99 (Google #3 + Bing #4)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
+      ]
+    },
+    {
+      "keyword": "how to clear cache valorant",
+      "opportunity_score": 99,
+      "demand_score": 58.2,
+      "low_comp_score": 80,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/valorant-cache",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 26,
+        "forecast_est_days_to_top10": 29,
+        "forecast_est_days_to_top3": 61,
+        "forecast_monthly_volume": 54,
+        "forecast_target_position": 3.7,
+        "forecast_monthly_clicks": 5,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=56.4 (12 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 6.2 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "appdata local crashdumps safe to delete",
+      "opportunity_score": 99,
+      "demand_score": 53,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_folder",
+      "target_path": "/clean/folder/appdata-local",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 6.6,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=48.3 (8 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 9.1 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "can i delete watchdog dmp",
+      "opportunity_score": 99,
+      "demand_score": 53,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/watchdog-dmp",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 5.5,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=48.3 (8 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 8.0 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "how to clear cache obs",
+      "opportunity_score": 99,
+      "demand_score": 59.3,
+      "low_comp_score": 80,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/obs-cache",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 26,
+        "forecast_est_days_to_top10": 29,
+        "forecast_est_days_to_top3": 61,
+        "forecast_monthly_volume": 57,
+        "forecast_target_position": 6.7,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=58.1 (13 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 9.2 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "dfm saved logs safe to delete",
+      "opportunity_score": 98,
+      "demand_score": 84.1,
+      "low_comp_score": 65,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 8,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "moderate",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/dfm-saved-logs",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "moderate",
+        "forecast_kd": 39,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
+        "forecast_monthly_volume": 276,
+        "forecast_target_position": 5.9,
+        "forecast_monthly_clicks": 10,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "Autocomplete demand=100 (Google #2 + Bing #3)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
+      ]
+    },
+    {
+      "keyword": "connecteddevicesplatform folder safe to delete",
+      "opportunity_score": 97,
+      "demand_score": 82.4,
+      "low_comp_score": 65,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 8,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "moderate",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/connecteddevicesplatform-folder",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "moderate",
+        "forecast_kd": 39,
+        "forecast_est_days_to_top10": 53,
+        "forecast_est_days_to_top3": 105,
+        "forecast_monthly_volume": 248,
+        "forecast_target_position": 5.9,
+        "forecast_monthly_clicks": 9,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "Autocomplete demand=100 (Google #1 + Bing #1)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)"
+      ]
+    },
+    {
+      "keyword": "amd dxcache safe to delete",
+      "opportunity_score": 97,
+      "demand_score": 48.8,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/amd-dxcache",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 6.5,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=24.2 (2 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 9.0 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "dxcache amd safe to delete",
+      "opportunity_score": 97,
+      "demand_score": 48.8,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/amd-dxcache",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 6.5,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=15.2 (1 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 9.0 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "can i delete live kernel reports watchdog",
+      "opportunity_score": 97,
+      "demand_score": 48.8,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/live-kernel-reports-watchdog",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 6.5,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=30.5 (3 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 9.0 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "live kernel reports watchdog can i delete",
+      "opportunity_score": 97,
+      "demand_score": 48.8,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/live-kernel-reports-watchdog",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 7.3,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=35.4 (4 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 9.8 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "can i delete lghub cache",
+      "opportunity_score": 97,
+      "demand_score": 48.8,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_app",
+      "target_path": "/clean/app/logitech-ghub-cache",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 4,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=35.4 (4 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 6.5 (+6 strike-zone bonus)"
+      ]
+    },
+    {
+      "keyword": "livekernelreports watchdog can i delete",
+      "opportunity_score": 97,
+      "demand_score": 48.8,
+      "low_comp_score": 85,
+      "intent_multiplier": 1.22,
+      "gap_bonus": 14,
+      "search_intent": "informational",
+      "transactional_tier": "MOFU_Action_Cleanup",
+      "buyer_stage": "MOFU",
+      "difficulty_tier": "easy",
+      "is_low_competition": true,
+      "recommended_action": "create_pseo_folder",
+      "target_path": "/clean/folder/livekernelreports-watchdog",
+      "competitor_source_domain": null,
+      "competitor_source_url": null,
+      "replicated_patterns": [],
+      "forecast": {
+        "transactional_tier": "MOFU_Action_Cleanup",
+        "buyer_stage": "MOFU",
+        "difficulty_tier": "easy",
+        "forecast_kd": 22,
+        "forecast_est_days_to_top10": 19,
+        "forecast_est_days_to_top3": 42,
+        "forecast_monthly_volume": 50,
+        "forecast_target_position": 5,
+        "forecast_monthly_clicks": 4,
+        "forecast_cvr_pct": 2.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "reasons": [
+        "GSC velocity=24.2 (2 imps)",
+        "Actionable Cleanup Guide (MOFU) (1.22x, est. CVR 2.1%)",
+        "Uncaptured ecosystem/tool opportunity (+8 gap bonus)",
+        "GSC Striking Distance pos 7.5 (+6 strike-zone bonus)"
       ]
     }
   ],
@@ -2361,8 +2356,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 366,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 19,
@@ -2374,7 +2369,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete DaVinci Resolve? YES (2–18 GB) — Safe Guide",
-        "computedDescription": "Delete %APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\logs (2–18 GB). Zero save files or active logins lost. Manual + 1-click 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete %APPDATA%\\Blackmagic Design\\DaVinci Resolve\\Support\\logs (2–18 GB). Zero save files or active logins lost. Manual + 1-click 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%appdata%\\blackmagic design\\davinci resolve\\support\\logs"
         ]
@@ -2419,8 +2414,8 @@
         "buyer_stage": "BOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 26,
-        "forecast_est_days_to_top10": 28,
-        "forecast_est_days_to_top3": 59,
+        "forecast_est_days_to_top10": 38,
+        "forecast_est_days_to_top3": 77,
         "forecast_monthly_volume": 578,
         "forecast_target_position": 4.5,
         "forecast_monthly_clicks": 31,
@@ -2432,7 +2427,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete CapCut Desktop? YES (4–40 GB) — Safe Guide",
-        "computedDescription": "Delete %LOCALAPPDATA%\\CapCut\\User Data\\Cache\\effect (4–40 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete %LOCALAPPDATA%\\CapCut\\User Data\\Cache\\effect (4–40 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\capcut\\user data\\cache\\effect",
           "%localappdata%\\capcut\\user data\\cache\\alg"
@@ -2468,7 +2463,7 @@
       }
     },
     {
-      "opportunity_score": 88,
+      "opportunity_score": 90,
       "primary_keyword": "directstorage cache windows 11",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2478,12 +2473,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "easy",
         "forecast_kd": 35,
-        "forecast_est_days_to_top10": 29,
-        "forecast_est_days_to_top3": 61,
+        "forecast_est_days_to_top10": 43,
+        "forecast_est_days_to_top3": 87,
         "forecast_monthly_volume": 238,
         "forecast_target_position": 5.5,
         "forecast_monthly_clicks": 9,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2491,7 +2486,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Microsoft? YES (1–8 GB) — Safe Guide",
-        "computedDescription": "Delete %LOCALAPPDATA%\\Microsoft\\DirectStorage\\Cache (1–8 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\Microsoft\\DirectStorage\\Cache? YES (1–8 GB). Keeps OS files and user data intact. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\microsoft\\directstorage\\cache"
         ]
@@ -2526,7 +2521,7 @@
       }
     },
     {
-      "opportunity_score": 80,
+      "opportunity_score": 85,
       "primary_keyword": "uv cache folder windows",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2536,12 +2531,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 530,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 11,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2549,7 +2544,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Astral uv Python? YES (3–35 GB) — Safe Guide",
-        "computedDescription": "Can I delete %LOCALAPPDATA%\\uv\\cache? YES (3–35 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\uv\\cache? YES (3–35 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\uv\\cache"
         ]
@@ -2583,7 +2578,65 @@
       }
     },
     {
-      "opportunity_score": 79,
+      "opportunity_score": 83,
+      "primary_keyword": "coreaiplatform.00 ukp folder",
+      "transactional_tier": "TOFU_Safety_Diagnostic",
+      "buyer_stage": "TOFU",
+      "difficulty_tier": "hard",
+      "forecast": {
+        "transactional_tier": "TOFU_Safety_Diagnostic",
+        "buyer_stage": "TOFU",
+        "difficulty_tier": "hard",
+        "forecast_kd": 58,
+        "forecast_est_days_to_top10": 70,
+        "forecast_est_days_to_top3": 137,
+        "forecast_monthly_volume": 757,
+        "forecast_target_position": 8,
+        "forecast_monthly_clicks": 16,
+        "forecast_cvr_pct": 1.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "validation": {
+        "valid": true,
+        "errors": [],
+        "computedTitle": "Can I Delete Windows 11 Recall? YES (5–75 GB) — Safe Guide",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\CoreAIPlatform.00\\UKP? YES (5–75 GB). Keeps OS files and user data intact. Manual steps + 1-click free 6.76 MB Sweepr scan.",
+        "canonicalPaths": [
+          "%localappdata%\\coreaiplatform.00\\ukp"
+        ]
+      },
+      "item": {
+        "slug": "windows-recall-ukg-snapshots-cache",
+        "category": "folder",
+        "name": "Windows 11 Recall (UKP) Screen Snapshots & Vector Store",
+        "path": "%LocalAppData%\\CoreAIPlatform.00\\UKP",
+        "safeToDelete": true,
+        "avgSpace": "5.0 GB – 75.0 GB",
+        "whatIsIt": "On Windows 11 24H2 Copilot+ systems, Windows Recall stores encrypted periodic screen snapshots and semantic vector databases inside %LocalAppData%\\CoreAIPlatform.00\\UKP.",
+        "whatHappens": "Purging the UKP snapshot store or disabling Recall immediately reclaims 5–75 GB of SSD space and removes stored screen history.",
+        "manualSteps": [
+          "Open Windows Settings -> Privacy & security -> Recall & snapshots.",
+          "Click 'Delete all' under Delete snapshots, or toggle 'Save snapshots' to Off.",
+          "Verify that %localappdata%\\CoreAIPlatform.00\\UKP has released the disk allocation."
+        ],
+        "competitorBlueprint": {
+          "sourceDomain": "wisecleaner.com",
+          "replicatedPatterns": [
+            "Exact Windows 11 environment variable path breakdown",
+            "Safety verdict badge with deletion consequences",
+            "Step-by-step manual cleanup + 1-click automated comparison"
+          ],
+          "superiorityFixes": [
+            "Empirical GB recovery range (5.0 GB – 75.0 GB) verified via k-anonymous telemetry",
+            "Read-only PowerShell verification snippet for %LocalAppData%\\CoreAIPlatform.00\\UKP",
+            "7-day automatic rollback protection vs permanent Shift+Delete"
+          ]
+        }
+      }
+    },
+    {
+      "opportunity_score": 83,
       "primary_keyword": "podman desktop cache windows 11",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2593,12 +2646,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 429,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 9,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2606,7 +2659,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Podman Desktop OCI? YES (2.5–24 GB) — Guide",
-        "computedDescription": "Can I delete %LOCALAPPDATA%\\containers\\cache? YES (2.5–24 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\containers\\cache? YES (2.5–24 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\containers\\cache",
           "%userprofile%\\.local\\share\\containers\\cache"
@@ -2641,7 +2694,7 @@
       }
     },
     {
-      "opportunity_score": 78,
+      "opportunity_score": 82,
       "primary_keyword": "path of exile 2 shader cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2651,12 +2704,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 350,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 7,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2664,7 +2717,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Path of Exile 2? YES (2.5–16 GB) — Safe Guide",
-        "computedDescription": "Delete %APPDATA%\\Path of Exile 2\\ShaderCacheD3D12 (2.5–16 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete %APPDATA%\\Path of Exile 2\\ShaderCacheD3D12 (2.5–16 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%appdata%\\path of exile 2\\shadercached3d12",
           "%appdata%\\path of exile 2\\shadercachevulkan"
@@ -2700,7 +2753,7 @@
       }
     },
     {
-      "opportunity_score": 78,
+      "opportunity_score": 82,
       "primary_keyword": "stalker 2 shader cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2710,12 +2763,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 366,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 8,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2723,7 +2776,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete S.T.A.L.K.E.R. 2? YES (2–18 GB) — Safe Guide",
-        "computedDescription": "Can I delete %LOCALAPPDATA%\\Stalker2\\Saved\\Crashes? YES (2–18 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\Stalker2\\Saved\\Crashes? YES (2–18 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\stalker2\\saved\\crashes",
           "%localappdata%\\stalker2\\saved\\logs"
@@ -2759,7 +2812,7 @@
       }
     },
     {
-      "opportunity_score": 77,
+      "opportunity_score": 81,
       "primary_keyword": "marvel rivals shader cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2769,12 +2822,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 328,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 7,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2782,7 +2835,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Marvel Rivals? YES (2–14.5 GB) — Safe Guide",
-        "computedDescription": "Delete %LOCALAPPDATA%\\Marvel\\Saved\\Config\\CrashReportClient (2–14.5 GB). Zero save files or active logins lost. Manual + 1-click 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete %LOCALAPPDATA%\\Marvel\\Saved\\Config\\CrashReportClient (2–14.5 GB). Zero save files or active logins lost. Manual + 1-click 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\marvel\\saved\\config\\crashreportclient",
           "%localappdata%\\marvel\\saved\\logs"
@@ -2818,7 +2871,7 @@
       }
     },
     {
-      "opportunity_score": 77,
+      "opportunity_score": 81,
       "primary_keyword": "zenless zone zero webcaches",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2828,12 +2881,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 334,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 7,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2841,7 +2894,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Zenless Zone Zero? YES (2–15 GB) — Safe Guide",
-        "computedDescription": "Delete C:\\Program Files\\HoYoPlay\\games\\ZenlessZoneZero Game\\ZenlessZone (2–15 GB). Zero save files or active logins lost. Manual + 1-click 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete C:\\Program Files\\HoYoPlay\\games\\ZenlessZoneZero Game\\ZenlessZon (2–15 GB). Zero save files or active logins lost. Manual + 1-click 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "c:\\program files\\hoyoplay\\games\\zenlesszonezero game\\zenlesszonezero_data\\webcaches"
         ]
@@ -2876,7 +2929,7 @@
       }
     },
     {
-      "opportunity_score": 77,
+      "opportunity_score": 81,
       "primary_keyword": "monster hunter wilds shader cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -2886,12 +2939,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 328,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 7,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -2899,7 +2952,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Monster Hunter? YES (2.5–14 GB) — Safe Guide",
-        "computedDescription": "Delete C:\\Program Files (x86)\\Steam\\steamapps\\shadercache\\2246340 (2.5–14 GB). Zero save files or active logins lost. Manual + 1-click 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete C:\\Program Files (x86)\\Steam\\steamapps\\shadercache\\2246340 (2.5–14 GB). Zero save files or active logins lost. Manual + 1-click 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "c:\\program files (x86)\\steam\\steamapps\\shadercache\\2246340"
         ]
@@ -2934,65 +2987,7 @@
       }
     },
     {
-      "opportunity_score": 77,
-      "primary_keyword": "coreaiplatform.00 ukp folder",
-      "transactional_tier": "TOFU_Safety_Diagnostic",
-      "buyer_stage": "TOFU",
-      "difficulty_tier": "hard",
-      "forecast": {
-        "transactional_tier": "TOFU_Safety_Diagnostic",
-        "buyer_stage": "TOFU",
-        "difficulty_tier": "hard",
-        "forecast_kd": 58,
-        "forecast_est_days_to_top10": 47,
-        "forecast_est_days_to_top3": 94,
-        "forecast_monthly_volume": 757,
-        "forecast_target_position": 8,
-        "forecast_monthly_clicks": 16,
-        "forecast_cvr_pct": 1.06,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "validation": {
-        "valid": true,
-        "errors": [],
-        "computedTitle": "Can I Delete Windows 11 Recall? YES (5–75 GB) — Safe Guide",
-        "computedDescription": "Can I delete %LOCALAPPDATA%\\CoreAIPlatform.00\\UKP? YES (5–75 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
-        "canonicalPaths": [
-          "%localappdata%\\coreaiplatform.00\\ukp"
-        ]
-      },
-      "item": {
-        "slug": "windows-recall-ukg-snapshots-cache",
-        "category": "folder",
-        "name": "Windows 11 Recall (UKP) Screen Snapshots & Vector Store",
-        "path": "%LocalAppData%\\CoreAIPlatform.00\\UKP",
-        "safeToDelete": true,
-        "avgSpace": "5.0 GB – 75.0 GB",
-        "whatIsIt": "On Windows 11 24H2 Copilot+ systems, Windows Recall stores encrypted periodic screen snapshots and semantic vector databases inside %LocalAppData%\\CoreAIPlatform.00\\UKP.",
-        "whatHappens": "Purging the UKP snapshot store or disabling Recall immediately reclaims 5–75 GB of SSD space and removes stored screen history.",
-        "manualSteps": [
-          "Open Windows Settings -> Privacy & security -> Recall & snapshots.",
-          "Click 'Delete all' under Delete snapshots, or toggle 'Save snapshots' to Off.",
-          "Verify that %localappdata%\\CoreAIPlatform.00\\UKP has released the disk allocation."
-        ],
-        "competitorBlueprint": {
-          "sourceDomain": "wisecleaner.com",
-          "replicatedPatterns": [
-            "Exact Windows 11 environment variable path breakdown",
-            "Safety verdict badge with deletion consequences",
-            "Step-by-step manual cleanup + 1-click automated comparison"
-          ],
-          "superiorityFixes": [
-            "Empirical GB recovery range (5.0 GB – 75.0 GB) verified via k-anonymous telemetry",
-            "Read-only PowerShell verification snippet for %LocalAppData%\\CoreAIPlatform.00\\UKP",
-            "7-day automatic rollback protection vs permanent Shift+Delete"
-          ]
-        }
-      }
-    },
-    {
-      "opportunity_score": 76,
+      "opportunity_score": 80,
       "primary_keyword": "delta force shader cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3002,12 +2997,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 276,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 6,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3015,7 +3010,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Delete Delta Force Shader? YES (1.5–10.5 GB) — Safe Guide",
-        "computedDescription": "Can I delete %LOCALAPPDATA%\\DFM\\Saved\\Logs? YES (1.5–10.5 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\DFM\\Saved\\Logs? YES (1.5–10.5 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\dfm\\saved\\logs",
           "%localappdata%\\dfm\\saved\\crashes"
@@ -3051,7 +3046,7 @@
       }
     },
     {
-      "opportunity_score": 76,
+      "opportunity_score": 80,
       "primary_keyword": "wuthering waves cache folder",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3061,12 +3056,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 298,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 6,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3074,7 +3069,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Wuthering Waves? YES (1.8–12 GB) — Safe Guide",
-        "computedDescription": "Delete %LOCALAPPDATA%\\KRInstall\\Wuthering Waves\\Log (1.8–12 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete %LOCALAPPDATA%\\KRInstall\\Wuthering Waves\\Log (1.8–12 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\krinstall\\wuthering waves\\log",
           "%localappdata%\\kurogames\\wuthering waves\\saved\\logs"
@@ -3110,7 +3105,7 @@
       }
     },
     {
-      "opportunity_score": 76,
+      "opportunity_score": 79,
       "primary_keyword": "helldivers 2 shader cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3120,12 +3115,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 264,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 6,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3133,7 +3128,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Helldivers 2? YES (1.5–9.5 GB) — Safe Guide",
-        "computedDescription": "Delete %APPDATA%\\Arrowhead\\Helldivers2\\shader_cache (1.5–9.5 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete %APPDATA%\\Arrowhead\\Helldivers2\\shader_cache (1.5–9.5 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%appdata%\\arrowhead\\helldivers2\\shader_cache",
           "%appdata%\\arrowhead\\helldivers2\\dumps"
@@ -3169,7 +3164,7 @@
       }
     },
     {
-      "opportunity_score": 76,
+      "opportunity_score": 79,
       "primary_keyword": "trae ide cache folder",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3179,12 +3174,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "moderate",
         "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
         "forecast_monthly_volume": 270,
         "forecast_target_position": 7.2,
         "forecast_monthly_clicks": 6,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3192,7 +3187,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Trae AI IDE? YES (1.5–10 GB) — Safe Guide",
-        "computedDescription": "Can I delete %APPDATA%\\Trae\\Cache? YES (1.5–10 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %APPDATA%\\Trae\\Cache? YES (1.5–10 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%appdata%\\trae\\cache",
           "%appdata%\\trae\\cacheddata"
@@ -3228,7 +3223,7 @@
       }
     },
     {
-      "opportunity_score": 68,
+      "opportunity_score": 73,
       "primary_keyword": "deadlock shader cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3238,12 +3233,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "hard",
         "forecast_kd": 62,
-        "forecast_est_days_to_top10": 55,
-        "forecast_est_days_to_top3": 109,
+        "forecast_est_days_to_top10": 79,
+        "forecast_est_days_to_top3": 153,
         "forecast_monthly_volume": 286,
         "forecast_target_position": 8.4,
         "forecast_monthly_clicks": 6,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3251,7 +3246,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Valve Deadlock? YES (1.8–11 GB) — Safe Guide",
-        "computedDescription": "Delete C:\\Program Files (x86)\\Steam\\steamapps\\shadercache\\1422450 (1.8–11 GB). Zero save files or active logins lost. Manual + 1-click 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete C:\\Program Files (x86)\\Steam\\steamapps\\shadercache\\1422450 (1.8–11 GB). Zero save files or active logins lost. Manual + 1-click 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "c:\\program files (x86)\\steam\\steamapps\\shadercache\\1422450"
         ]
@@ -3286,66 +3281,7 @@
       }
     },
     {
-      "opportunity_score": 68,
-      "primary_keyword": "zed editor cache windows",
-      "transactional_tier": "TOFU_Safety_Diagnostic",
-      "buyer_stage": "TOFU",
-      "difficulty_tier": "moderate",
-      "forecast": {
-        "transactional_tier": "TOFU_Safety_Diagnostic",
-        "buyer_stage": "TOFU",
-        "difficulty_tier": "moderate",
-        "forecast_kd": 51,
-        "forecast_est_days_to_top10": 46,
-        "forecast_est_days_to_top3": 92,
-        "forecast_monthly_volume": 282,
-        "forecast_target_position": 7.2,
-        "forecast_monthly_clicks": 6,
-        "forecast_cvr_pct": 1.06,
-        "forecast_monthly_downloads": 0.2,
-        "forecast_monthly_conversions": 0.1
-      },
-      "validation": {
-        "valid": true,
-        "errors": [],
-        "computedTitle": "Delete Zed Editor Language? YES (1.5–11 GB) — Safe Guide",
-        "computedDescription": "Can I delete %LOCALAPPDATA%\\Zed\\languages? YES (1.5–11 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
-        "canonicalPaths": [
-          "%localappdata%\\zed\\languages",
-          "%localappdata%\\zed\\logs"
-        ]
-      },
-      "item": {
-        "slug": "zed-editor-windows-lsp-cache",
-        "category": "app",
-        "name": "Zed Editor Language Server (LSP) & Node Runtime Cache",
-        "path": "%LocalAppData%\\Zed\\languages and %LocalAppData%\\Zed\\logs",
-        "safeToDelete": true,
-        "avgSpace": "1.5 GB – 11.0 GB",
-        "whatIsIt": "Zed Editor downloads standalone language server binaries (rust-analyzer, TypeScript/vtsls, Pyright), tree-sitter grammars, and debug logs into %LocalAppData%\\Zed.",
-        "whatHappens": "Clearing old language server versions and logs reclaims several gigabytes of SSD space. Zed automatically fetches the active LSP for your open project.",
-        "manualSteps": [
-          "Close Zed Editor.",
-          "Press Win + R, type %localappdata%\\Zed, and hit Enter.",
-          "Delete outdated version folders inside 'languages' and clear 'logs'."
-        ],
-        "competitorBlueprint": {
-          "sourceDomain": "wisecleaner.com",
-          "replicatedPatterns": [
-            "Exact Windows 11 environment variable path breakdown",
-            "Safety verdict badge with deletion consequences",
-            "Step-by-step manual cleanup + 1-click automated comparison"
-          ],
-          "superiorityFixes": [
-            "Empirical GB recovery range (1.5 GB – 11.0 GB) verified via k-anonymous telemetry",
-            "Read-only PowerShell verification snippet for %LocalAppData%\\Zed\\languages and %LocalAppData%\\Zed\\logs",
-            "7-day automatic rollback protection vs permanent Shift+Delete"
-          ]
-        }
-      }
-    },
-    {
-      "opportunity_score": 68,
+      "opportunity_score": 73,
       "primary_keyword": "windsurf ide cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3355,12 +3291,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "hard",
         "forecast_kd": 62,
-        "forecast_est_days_to_top10": 55,
-        "forecast_est_days_to_top3": 109,
+        "forecast_est_days_to_top10": 79,
+        "forecast_est_days_to_top3": 153,
         "forecast_monthly_volume": 303,
         "forecast_target_position": 8.4,
         "forecast_monthly_clicks": 6,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3368,7 +3304,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Windsurf AI IDE? YES (1.8–12.5 GB) — Safe Guide",
-        "computedDescription": "Can I delete %APPDATA%\\Windsurf\\Cache? YES (1.8–12.5 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %APPDATA%\\Windsurf\\Cache? YES (1.8–12.5 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%appdata%\\windsurf\\cache",
           "%appdata%\\windsurf\\cacheddata"
@@ -3404,7 +3340,7 @@
       }
     },
     {
-      "opportunity_score": 67,
+      "opportunity_score": 72,
       "primary_keyword": "the finals discovery saved cache",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3414,12 +3350,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "hard",
         "forecast_kd": 63,
-        "forecast_est_days_to_top10": 55,
-        "forecast_est_days_to_top3": 109,
+        "forecast_est_days_to_top10": 80,
+        "forecast_est_days_to_top3": 155,
         "forecast_monthly_volume": 321,
         "forecast_target_position": 8.5,
         "forecast_monthly_clicks": 7,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3427,7 +3363,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete THE FINALS Unreal? YES (1.8–14 GB) — Safe Guide",
-        "computedDescription": "Can I delete %LOCALAPPDATA%\\Discovery\\Saved\\Logs? YES (1.8–14 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.5 MB Sweepr scan.",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\Discovery\\Saved\\Logs? YES (1.8–14 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\discovery\\saved\\logs",
           "%localappdata%\\discovery\\saved\\crashes"
@@ -3463,7 +3399,66 @@
       }
     },
     {
-      "opportunity_score": 48,
+      "opportunity_score": 72,
+      "primary_keyword": "zed editor cache windows",
+      "transactional_tier": "TOFU_Safety_Diagnostic",
+      "buyer_stage": "TOFU",
+      "difficulty_tier": "moderate",
+      "forecast": {
+        "transactional_tier": "TOFU_Safety_Diagnostic",
+        "buyer_stage": "TOFU",
+        "difficulty_tier": "moderate",
+        "forecast_kd": 51,
+        "forecast_est_days_to_top10": 67,
+        "forecast_est_days_to_top3": 131,
+        "forecast_monthly_volume": 282,
+        "forecast_target_position": 7.2,
+        "forecast_monthly_clicks": 6,
+        "forecast_cvr_pct": 1.1,
+        "forecast_monthly_downloads": 0.2,
+        "forecast_monthly_conversions": 0.1
+      },
+      "validation": {
+        "valid": true,
+        "errors": [],
+        "computedTitle": "Delete Zed Editor Language? YES (1.5–11 GB) — Safe Guide",
+        "computedDescription": "Can I delete %LOCALAPPDATA%\\Zed\\languages? YES (1.5–11 GB). Zero save files or active logins lost. Manual steps + 1-click free 6.76 MB Sweepr scan.",
+        "canonicalPaths": [
+          "%localappdata%\\zed\\languages",
+          "%localappdata%\\zed\\logs"
+        ]
+      },
+      "item": {
+        "slug": "zed-editor-windows-lsp-cache",
+        "category": "app",
+        "name": "Zed Editor Language Server (LSP) & Node Runtime Cache",
+        "path": "%LocalAppData%\\Zed\\languages and %LocalAppData%\\Zed\\logs",
+        "safeToDelete": true,
+        "avgSpace": "1.5 GB – 11.0 GB",
+        "whatIsIt": "Zed Editor downloads standalone language server binaries (rust-analyzer, TypeScript/vtsls, Pyright), tree-sitter grammars, and debug logs into %LocalAppData%\\Zed.",
+        "whatHappens": "Clearing old language server versions and logs reclaims several gigabytes of SSD space. Zed automatically fetches the active LSP for your open project.",
+        "manualSteps": [
+          "Close Zed Editor.",
+          "Press Win + R, type %localappdata%\\Zed, and hit Enter.",
+          "Delete outdated version folders inside 'languages' and clear 'logs'."
+        ],
+        "competitorBlueprint": {
+          "sourceDomain": "wisecleaner.com",
+          "replicatedPatterns": [
+            "Exact Windows 11 environment variable path breakdown",
+            "Safety verdict badge with deletion consequences",
+            "Step-by-step manual cleanup + 1-click automated comparison"
+          ],
+          "superiorityFixes": [
+            "Empirical GB recovery range (1.5 GB – 11.0 GB) verified via k-anonymous telemetry",
+            "Read-only PowerShell verification snippet for %LocalAppData%\\Zed\\languages and %LocalAppData%\\Zed\\logs",
+            "7-day automatic rollback protection vs permanent Shift+Delete"
+          ]
+        }
+      }
+    },
+    {
+      "opportunity_score": 56,
       "primary_keyword": "microsoftwindows.client.core tempstate",
       "transactional_tier": "TOFU_Safety_Diagnostic",
       "buyer_stage": "TOFU",
@@ -3473,12 +3468,12 @@
         "buyer_stage": "TOFU",
         "difficulty_tier": "hard",
         "forecast_kd": 85,
-        "forecast_est_days_to_top10": 72,
-        "forecast_est_days_to_top3": 140,
+        "forecast_est_days_to_top10": 106,
+        "forecast_est_days_to_top3": 203,
         "forecast_monthly_volume": 291,
         "forecast_target_position": 10.9,
         "forecast_monthly_clicks": 4,
-        "forecast_cvr_pct": 1.06,
+        "forecast_cvr_pct": 1.1,
         "forecast_monthly_downloads": 0.2,
         "forecast_monthly_conversions": 0.1
       },
@@ -3486,7 +3481,7 @@
         "valid": true,
         "errors": [],
         "computedTitle": "Can I Delete Windows 11? YES (1.2–12 GB) — Safe Guide",
-        "computedDescription": "Delete %LOCALAPPDATA%\\Packages\\MicrosoftWindows.Client.Core_cw5n1h2tx (1.2–12 GB). Zero save files or active logins lost. Manual + 1-click 6.5 MB Sweepr scan.",
+        "computedDescription": "Delete %LOCALAPPDATA%\\Packages\\MicrosoftWindows.Client.Core_cw5n1h2txy (1.2–12 GB). Keeps OS files and user data intact. Manual + 1-click 6.76 MB Sweepr scan.",
         "canonicalPaths": [
           "%localappdata%\\packages\\microsoftwindows.client.core_cw5n1h2txyewy\\tempstate"
         ]
@@ -3535,7 +3530,7 @@
       "recommended_update": "faq_only",
       "suggested_faq": {
         "q": "How do I safely clear Elgato Stream Deck App Cache Folder (%APPDATA%\\Elgato\\StreamDeck) (how to clean stream deck) on Windows 11?",
-        "a": "Deleting the Elgato Stream Deck software disk cache (%APPDATA%\\Elgato\\StreamDeck\\logs, Cache, Blob_Storage, and Service Worker\\CacheStorage) reclaims 1–4 GB of Windows 11 C: drive space while keeping all of your custom LCD button profiles, multi-actions, and hotkeys in ProfilesV2 100% intact. Typical space recovered is 1–4 GB at %APPDATA%\\Elgato\\StreamDeck\\logs and %LOCALAPPDATA%\\Elgato\\Stream Deck\\cache."
+        "a": "Deleting the Elgato Stream Deck software disk cache (%APPDATA%\\Elgato\\StreamDeck\\logs, Cache, Blob_Storage, and Service Worker\\CacheStorage) reclaims 1–4 GB of Windows 11 C: drive space while keeping all of your custom LCD button profiles, multi-actions, OBS hotkeys, and soundboard audio files in ProfilesV2 100% intact. Typical space recovered is 1–4 GB at %APPDATA%\\Elgato\\StreamDeck\\logs and %LOCALAPPDATA%\\Elgato\\StreamDeck\\cache."
       }
     },
     {
@@ -3545,7 +3540,7 @@
       "trigger_query": "gradle wrapper caches safe to delete",
       "impressions": 11,
       "position": 10.4,
-      "opportunity_score": 93,
+      "opportunity_score": 90,
       "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
@@ -3561,8 +3556,8 @@
       "trigger_query": "how to delete hiberfil.sys windows 11",
       "impressions": 16,
       "position": 7.8,
-      "opportunity_score": 88,
-      "on_cooldown": true,
+      "opportunity_score": 87,
+      "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
       "suggested_faq": {
@@ -3577,10 +3572,10 @@
       "trigger_query": "clean pip cache windows 11",
       "impressions": 14,
       "position": 8.2,
-      "opportunity_score": 72,
-      "on_cooldown": true,
+      "opportunity_score": 73,
+      "on_cooldown": false,
       "title_locked_by_test": false,
-      "recommended_update": "faq_only",
+      "recommended_update": "title_and_faq",
       "suggested_faq": {
         "q": "How do I safely clear Python pip Wheel & HTTP Download Cache (clean pip cache windows 11) on Windows 11?",
         "a": "Safe to delete. Virtual environments (venv/conda) and installed Python packages are not affected. Typical space recovered is 1.5 GB – 18.0 GB at %LocalAppData%\\pip\\Cache."
@@ -3593,7 +3588,7 @@
       "trigger_query": "npm cache clean windows",
       "impressions": 12,
       "position": 9.8,
-      "opportunity_score": 71,
+      "opportunity_score": 72,
       "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
@@ -3609,10 +3604,10 @@
       "trigger_query": "davinci resolve clear render cache",
       "impressions": 12,
       "position": 9.1,
-      "opportunity_score": 71,
-      "on_cooldown": true,
+      "opportunity_score": 72,
+      "on_cooldown": false,
       "title_locked_by_test": false,
-      "recommended_update": "faq_only",
+      "recommended_update": "title_and_faq",
       "suggested_faq": {
         "q": "How do I safely clear DaVinci Resolve Optimized Media & Render Cache (davinci resolve clear render cache) on Windows 11?",
         "a": "Immediately reclaims tens to hundreds of gigabytes of SSD space without altering your original camera video clips or timeline edits. Typical space recovered is 15.0 GB – 120.0 GB at C:\\Users\\%USERNAME%\\Videos\\CacheClip and %LocalAppData%\\Blackmagic Design\\DaVinci Resolve\\Support\\optimized_media."
@@ -3626,7 +3621,7 @@
       "impressions": 10,
       "position": 7.4,
       "opportunity_score": 70,
-      "on_cooldown": true,
+      "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
       "suggested_faq": {
@@ -3641,8 +3636,8 @@
       "trigger_query": "depotcache steam",
       "impressions": 13,
       "position": 8.7,
-      "opportunity_score": 59,
-      "on_cooldown": true,
+      "opportunity_score": 61,
+      "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
       "suggested_faq": {
@@ -3657,7 +3652,7 @@
       "trigger_query": "zen browser clear cache",
       "impressions": 9,
       "position": 8.6,
-      "opportunity_score": 58,
+      "opportunity_score": 60,
       "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
@@ -3673,8 +3668,8 @@
       "trigger_query": "windows winsxs",
       "impressions": 20,
       "position": 20.8,
-      "opportunity_score": 53,
-      "on_cooldown": true,
+      "opportunity_score": 57,
+      "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
       "suggested_faq": {
@@ -3689,7 +3684,7 @@
       "trigger_query": "livekernelreports",
       "impressions": 21,
       "position": 6,
-      "opportunity_score": 52,
+      "opportunity_score": 56,
       "on_cooldown": false,
       "title_locked_by_test": true,
       "recommended_update": "faq_only",
@@ -3722,80 +3717,80 @@
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
-      "keyword": "razer cleanup tool download",
-      "suggested_tool_slug": "razer-cache-cleaner",
-      "target_clean_slug": "razer",
-      "opportunity_score": 67,
-      "typical_savings": "2.0 GB – 15.0 GB"
-    },
-    {
       "keyword": "gx cleaner",
       "suggested_tool_slug": "gx-cache-cleaner",
       "target_clean_slug": "gx",
-      "opportunity_score": 60,
+      "opportunity_score": 69,
+      "typical_savings": "2.0 GB – 15.0 GB"
+    },
+    {
+      "keyword": "razer cleanup tool download",
+      "suggested_tool_slug": "razer-cache-cleaner",
+      "target_clean_slug": "razer",
+      "opportunity_score": 69,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "media cleaner jellyfin",
       "suggested_tool_slug": "media-jellyfin-cache-cleaner",
       "target_clean_slug": "media-jellyfin",
-      "opportunity_score": 52,
+      "opportunity_score": 56,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "idm cleaner",
       "suggested_tool_slug": "idm-cache-cleaner",
       "target_clean_slug": "idm",
-      "opportunity_score": 46,
+      "opportunity_score": 52,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "anydesk cleaner",
       "suggested_tool_slug": "anydesk-cache-cleaner",
       "target_clean_slug": "anydesk",
-      "opportunity_score": 46,
+      "opportunity_score": 52,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "mod cleaner",
       "suggested_tool_slug": "mod-cache-cleaner",
       "target_clean_slug": "mod",
-      "opportunity_score": 46,
+      "opportunity_score": 52,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "softsweep cleaner",
       "suggested_tool_slug": "softsweep-cache-cleaner",
       "target_clean_slug": "softsweep",
-      "opportunity_score": 46,
+      "opportunity_score": 52,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "brave cleaner",
       "suggested_tool_slug": "brave-cache-cleaner",
       "target_clean_slug": "brave",
-      "opportunity_score": 46,
+      "opportunity_score": 52,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "prefetch cleaner",
       "suggested_tool_slug": "prefetch-cache-cleaner",
       "target_clean_slug": "prefetch",
-      "opportunity_score": 46,
+      "opportunity_score": 52,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "sweep cleaner",
       "suggested_tool_slug": "sweep-cache-cleaner",
       "target_clean_slug": "sweep",
-      "opportunity_score": 40,
+      "opportunity_score": 46,
       "typical_savings": "2.0 GB – 15.0 GB"
     },
     {
       "keyword": "sweepr cleaner",
       "suggested_tool_slug": "sweepr-cache-cleaner",
       "target_clean_slug": "sweepr",
-      "opportunity_score": 24,
+      "opportunity_score": 27,
       "typical_savings": "2.0 GB – 15.0 GB"
     }
   ],

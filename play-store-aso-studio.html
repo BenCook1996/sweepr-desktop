@@ -1,0 +1,1722 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SWEEPR Play Store Studio — 5 Taste Directions Each (Real App Screenshots)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..900;1,9..40,400..900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --studio-bg: #F4F5F6;
+    --studio-surface: #FFFFFF;
+    --studio-subtle: #EAECEF;
+    --studio-line: rgba(15, 23, 19, 0.08);
+    --studio-line-strong: rgba(15, 23, 19, 0.14);
+    --studio-ink: #0D120F;
+    --studio-ink-2: #4A524D;
+    --studio-ink-3: #767F79;
+    --studio-accent: #059669;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    background: var(--studio-bg);
+    color: var(--studio-ink);
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    padding-bottom: 96px;
+  }
+  button { font: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+  /* Sticky Top Studio Navigation Bar (App Workbench Chrome) */
+  .studio-nav {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(244, 245, 246, 0.94);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--studio-line);
+    padding: 12px 28px;
+  }
+  .studio-nav-inner {
+    max-width: 1560px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .studio-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .studio-brand h1 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .studio-brand span {
+    font-size: 12px;
+    color: var(--studio-ink-2);
+    font-weight: 500;
+  }
+
+  .app-switcher {
+    display: inline-flex;
+    background: var(--studio-subtle);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--studio-line);
+  }
+  .app-switch-btn {
+    padding: 7px 16px;
+    border-radius: 7px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--studio-ink-2);
+    transition: background 140ms ease, color 140ms ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .app-switch-btn img {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+  }
+  .app-switch-btn.active {
+    background: var(--studio-ink);
+    color: #FFFFFF;
+  }
+
+  .dir-filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .dir-jump-btn {
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--studio-ink-2);
+    border: 1px solid var(--studio-line);
+    background: var(--studio-surface);
+    transition: all 120ms ease;
+  }
+  .dir-jump-btn:hover {
+    border-color: var(--studio-ink);
+    color: var(--studio-ink);
+  }
+  .dir-jump-btn.active {
+    background: var(--studio-ink);
+    color: #FFFFFF;
+    border-color: var(--studio-ink);
+  }
+
+  /* Main Container */
+  .studio-main {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 28px 28px 0;
+  }
+
+  /* App Overview Strip */
+  .app-overview-strip {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 20px;
+    padding: 20px 24px;
+    background: var(--studio-surface);
+    border: 1px solid var(--studio-line);
+    border-radius: 14px;
+    margin-bottom: 28px;
+  }
+  .app-overview-icon {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+    border: 1px solid var(--studio-line);
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .app-overview-icon img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .app-overview-meta h2 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .app-overview-meta p {
+    font-size: 13px;
+    color: var(--studio-ink-2);
+    margin-top: 3px;
+    max-width: 78ch;
+  }
+
+  /* Direction Section Block */
+  .direction-block {
+    background: var(--studio-surface);
+    border: 1px solid var(--studio-line);
+    border-radius: 16px;
+    padding: 26px;
+    margin-bottom: 32px;
+  }
+  .direction-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--studio-line);
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+  }
+  .direction-title-col h3 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    color: var(--studio-ink);
+  }
+  .direction-title-col p {
+    font-size: 13px;
+    color: var(--studio-ink-2);
+    margin-top: 4px;
+    max-width: 76ch;
+  }
+  .direction-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .btn-export {
+    padding: 8px 14px;
+    border-radius: 8px;
+    background: var(--studio-ink);
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 700;
+    transition: opacity 120ms ease;
+  }
+  .btn-export:hover { opacity: 0.88; }
+  .btn-export-sub {
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--studio-subtle);
+    border: 1px solid var(--studio-line);
+    color: var(--studio-ink);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .btn-export-sub:hover { border-color: var(--studio-ink); }
+
+  /* Top Row inside Direction: Feature Graphic (1024x500) + Tablet (1920x1200) */
+  .top-banners-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 1180px) {
+    .top-banners-grid { grid-template-columns: 1fr; }
+  }
+  .asset-box-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--studio-ink-2);
+  }
+
+  /* 5 Phone Screenshots Strip (1080x1920, 9:16 aspect ratio) */
+  .phones-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 1320px) {
+    .phones-strip {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  @media (max-width: 780px) {
+    .phones-strip {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  /* ============================================================================
+     PLAY STORE CANVAS CARDS (9:16 Phone, 1024:500 Feature, 16:10 Tablet)
+     Strictly following design-taste-frontend & better-ui:
+     - Zero eyebrow pills, zero emoji clutter, zero index numbering
+     - Concentric border radii (R_outer = R_inner + bezel)
+     - Real high-DPI app screenshots inside every frame
+     ============================================================================ */
+  .ps-phone-card {
+    aspect-ratio: 9 / 16;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(15, 23, 19, 0.08);
+    user-select: none;
+  }
+
+  .ps-feature-card {
+    aspect-ratio: 1024 / 500;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    border: 1px solid rgba(15, 23, 19, 0.08);
+    user-select: none;
+  }
+
+  .ps-tablet-card {
+    aspect-ratio: 16 / 10;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(15, 23, 19, 0.08);
+    user-select: none;
+  }
+
+  /* Common Typographic Header inside Phone Slide */
+  .slide-copy {
+    padding: 20px 20px 12px;
+    position: relative;
+    z-index: 3;
+    flex-shrink: 0;
+  }
+  .slide-copy h4 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 20px;
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    font-weight: 800;
+    text-wrap: balance;
+  }
+  .slide-copy p {
+    font-size: 11.5px;
+    line-height: 1.35;
+    margin-top: 5px;
+    font-weight: 500;
+    opacity: 0.78;
+  }
+
+  /* Common Screen Stage inside Phone Slide */
+  .slide-stage {
+    flex: 1;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  /* ============================================================================
+     DIRECTION 1: `product-performs` ("The Product Performs")
+     Zoomed real interface crops at 1:1 readable scale, no floating phone frame,
+     sitting directly on a flat architectural stage with a 1px structural border.
+     ============================================================================ */
+  .dir-product-performs {
+    background: #F4F5F6;
+    color: #0C120E;
+  }
+  .dir-product-performs .slide-copy {
+    padding: 18px 18px 10px;
+    border-bottom: 1px solid rgba(12, 18, 14, 0.08);
+  }
+  .dir-product-performs .slide-copy h4 {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+  .dir-product-performs .slide-stage {
+    padding: 12px 10px 0;
+    background: #E9ECEF;
+  }
+  .dir-product-performs .screen-crop {
+    width: 100%;
+    height: 100%;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    border: 1px solid rgba(12, 18, 14, 0.09);
+    border-bottom: none;
+    box-shadow: 0 10px 28px rgba(12, 18, 14, 0.10);
+    background: #FFFFFF;
+  }
+  .dir-product-performs .screen-crop img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+
+  /* ============================================================================
+     DIRECTION 2: `quiet-instrument` ("The Quiet Instrument")
+     Cool archival paper (#F7F8F9), understated medium-weight headline,
+     hairline spec rule, generous breathing room, concentric titanium hardware frame.
+     ============================================================================ */
+  .dir-quiet-instrument {
+    background: #F7F8F9;
+    color: #111613;
+  }
+  .dir-quiet-instrument .slide-spec-line {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 18px 0;
+    font-family: 'Manrope', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    color: #5B635E;
+    letter-spacing: 0.01em;
+  }
+  .dir-quiet-instrument .slide-copy {
+    padding: 10px 18px 14px;
+  }
+  .dir-quiet-instrument .slide-copy h4 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 18.5px;
+    font-weight: 600;
+    letter-spacing: -0.028em;
+    line-height: 1.12;
+  }
+  .dir-quiet-instrument .slide-stage {
+    padding: 0 20px;
+  }
+  /* Concentric Hardware Bezel: Outer 24px, Padding 5px -> Inner 19px */
+  .dir-quiet-instrument .hw-frame {
+    width: 100%;
+    height: 100%;
+    background: #1A1F1C;
+    padding: 5px 5px 0 5px;
+    border-radius: 24px 24px 0 0;
+    box-shadow: 0 4px 10px rgba(15, 23, 19, 0.06), 0 20px 44px rgba(15, 23, 19, 0.16);
+  }
+  .dir-quiet-instrument .hw-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 19px 19px 0 0;
+    display: block;
+  }
+
+  /* ============================================================================
+     DIRECTION 3: `dark-room` ("The Dark Room")
+     Single carbon/obsidian ground (#070B09 / #070B14), sparse alabaster type,
+     and the real Dark-Mode app screen lit like an object in a dark gallery.
+     ============================================================================ */
+  .dir-dark-room {
+    background: #070B09;
+    color: #F2F5F3;
+    border-color: rgba(255, 255, 255, 0.10);
+  }
+  .dir-dark-room.vpn-ground {
+    background: #070B14;
+  }
+  .dir-dark-room .slide-copy {
+    padding: 20px 18px 12px;
+  }
+  .dir-dark-room .slide-copy h4 {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #F8FAFC;
+  }
+  .dir-dark-room .slide-copy p {
+    color: #94A3B8;
+    opacity: 1;
+  }
+  .dir-dark-room .slide-stage {
+    padding: 0 16px;
+  }
+  .dir-dark-room .lit-frame {
+    width: 100%;
+    height: 100%;
+    padding: 4px 4px 0 4px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: none;
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  }
+  .dir-dark-room .lit-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    border-radius: 18px 18px 0 0;
+    display: block;
+  }
+
+  /* ============================================================================
+     DIRECTION 4: `colour-chapters` ("Colour Chapters")
+     Floor-to-ceiling flat colour fields drawn from the brand's own palette.
+     Every slide is a distinct chapter colour; headings start on the exact same left grid.
+     ============================================================================ */
+  .dir-colour-chapters .slide-copy {
+    padding: 20px 18px 12px;
+  }
+  .dir-colour-chapters .slide-copy h4 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.038em;
+    line-height: 1.04;
+  }
+  .dir-colour-chapters .slide-stage {
+    padding: 0 16px;
+  }
+  .dir-colour-chapters .chapter-frame {
+    width: 100%;
+    height: 100%;
+    border-radius: 20px 20px 0 0;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: none;
+  }
+  .dir-colour-chapters .chapter-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+
+  /* ============================================================================
+     DIRECTION 5: `loud-flat-poster` ("Loud & Flat")
+     Heavy stacked statement flush-left, high-impact flat ground, and the real
+     app screenshot cut out and tilted (-3.5deg / +3.5deg) overlapping from bottom-right.
+     ============================================================================ */
+  .dir-loud-poster .slide-copy {
+    padding: 18px 16px 8px;
+  }
+  .dir-loud-poster .slide-copy h4 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 23px;
+    font-weight: 900;
+    line-height: 0.92;
+    letter-spacing: -0.045em;
+    text-transform: uppercase;
+  }
+  .dir-loud-poster .slide-copy p {
+    font-size: 11px;
+    font-weight: 700;
+    margin-top: 6px;
+  }
+  .dir-loud-poster .slide-stage {
+    padding: 6px 10px 0;
+  }
+  .dir-loud-poster .poster-cutout {
+    width: 96%;
+    height: 98%;
+    border-radius: 18px 18px 0 0;
+    overflow: hidden;
+    border: 1px solid rgba(0, 0, 0, 0.10);
+    border-bottom: none;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.28);
+    transform-origin: bottom center;
+  }
+  .dir-loud-poster .poster-cutout img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+
+  /* Feature Graphic Left Column & Right Visual Stage */
+  .fg-copy {
+    padding: 28px 26px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    z-index: 2;
+  }
+  .fg-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .fg-brand-row img {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+  }
+  .fg-brand-row span {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .fg-headline {
+    font-family: 'DM Sans', sans-serif;
+    font-size: clamp(22px, 2.3vw, 31px);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.038em;
+    margin: 10px 0 8px;
+  }
+  .fg-sub {
+    font-size: 12.5px;
+    opacity: 0.82;
+    max-width: 38ch;
+    font-weight: 500;
+  }
+  .fg-metrics {
+    display: flex;
+    gap: 18px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(128, 128, 128, 0.22);
+    font-size: 11.5px;
+  }
+  .fg-metrics strong {
+    display: block;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .fg-stage {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 18px 18px 0;
+    gap: 10px;
+  }
+  .fg-phone-primary {
+    width: 58%;
+    height: 94%;
+    border-radius: 16px 16px 0 0;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.30);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: none;
+    flex-shrink: 0;
+    z-index: 2;
+  }
+  .fg-phone-secondary {
+    width: 46%;
+    height: 82%;
+    border-radius: 14px 14px 0 0;
+    overflow: hidden;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-bottom: none;
+    margin-left: -16%;
+    opacity: 0.94;
+    z-index: 1;
+  }
+  .fg-phone-primary img, .fg-phone-secondary img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+
+  /* Tablet Card Layout */
+  .tab-top {
+    padding: 14px 20px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .tab-top h4 {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .tab-top span {
+    font-size: 11px;
+    opacity: 0.75;
+    font-weight: 600;
+  }
+  .tab-stage {
+    flex: 1;
+    padding: 0 18px;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+  }
+  .tab-bezel {
+    width: 100%;
+    height: 100%;
+    border-radius: 14px 14px 0 0;
+    overflow: hidden;
+    border: 1px solid rgba(128, 128, 128, 0.18);
+    border-bottom: none;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.22);
+  }
+  .tab-bezel img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+  }
+</style>
+</head>
+<body>
+
+<header class="studio-nav">
+  <div class="studio-nav-inner">
+    <div class="studio-brand">
+      <h1>SWEEPR Play Store Studio</h1>
+      <span>5 Directions Each · Real App Screenshots · design-taste-frontend &amp; better-ui</span>
+    </div>
+
+    <div class="app-switcher" role="tablist" aria-label="Select application">
+      <button type="button" class="app-switch-btn active" id="btnAppCleaner" onclick="switchApp('cleaner')">
+        <img src="play-store-icon-cleaner-512.png" alt="" />
+        <span>SWEEPR Cleaner (5 Mockups)</span>
+      </button>
+      <button type="button" class="app-switch-btn" id="btnAppVpn" onclick="switchApp('vpn')">
+        <img src="aso-real-screens/vpn-mobile-connected-dark.png" alt="" style="object-position:top left;" />
+        <span>SWEEPR VPN (5 Mockups)</span>
+      </button>
+      <button type="button" class="app-switch-btn" id="btnAppBoth" onclick="switchApp('both')">
+        <span>Show All 10 Mockups</span>
+      </button>
+    </div>
+
+    <div class="dir-filter-bar" role="toolbar" aria-label="Filter direction">
+      <button type="button" class="dir-jump-btn active" onclick="filterDirection('all', this)">All 5 Directions</button>
+      <button type="button" class="dir-jump-btn" onclick="filterDirection(1, this)">I · Product Performs</button>
+      <button type="button" class="dir-jump-btn" onclick="filterDirection(2, this)">II · Quiet Instrument</button>
+      <button type="button" class="dir-jump-btn" onclick="filterDirection(3, this)">III · Dark Room</button>
+      <button type="button" class="dir-jump-btn" onclick="filterDirection(4, this)">IV · Colour Chapters</button>
+      <button type="button" class="dir-jump-btn" onclick="filterDirection(5, this)">V · Loud &amp; Flat Poster</button>
+    </div>
+  </div>
+</header>
+
+<main class="studio-main" id="studioMount"></main>
+
+<script>
+const APPS = {
+  cleaner: {
+    id: 'cleaner',
+    name: 'SWEEPR Cleaner: Storage & Junk',
+    pkg: 'com.sweepr.app',
+    icon: 'play-store-icon-cleaner-512.png',
+    summary: 'All 5 directions below use real high-DPI screenshots of the actual SWEEPR Cleaner Android app (QuickCleanRing +14.8 GB, 4-Segment Storage Strip, 2×2 Vector Bento Cards, AI Best Shot burst inspector, 3D Swipe Photo Deck, HEVC Video Compressor, and Battery Care 80% Charge Guard).',
+    directions: [
+      {
+        num: 1,
+        roman: 'I',
+        id: 'product-performs',
+        title: 'Direction I — The Product Performs (Oversized Real UI Crops)',
+        archetype: 'product-performs · No device bezel · 1:1 readable interface scale on warm stone (#F2F1EC)',
+        desc: 'Follows design-taste-frontend §6 ("Software shows its own interface, cropped at actual readable size with no shrunk floating phone frame"). Every label inside the real Dashboard, Best Shot grid, Swipe deck, and Video Compressor reads clearly even in small Play Store search thumbnails.',
+        fg: {
+          bg: '#F2F1EC',
+          ink: '#0C120E',
+          stageBg: '#E5E3DC',
+          headline: 'Reclaim 14.8 GB in one tap.',
+          sub: 'On-device duplicate detection, 3D photo swipe triage, and lossless 4K video compression.',
+          m1: ['+14.8 GB', 'Avg space freed'],
+          m2: ['100% Local', 'Zero cloud uploads'],
+          m3: ['80% Guard', 'Battery charge limit'],
+          img1: 'aso-real-screens/cleaner-dashboard-light.png',
+          img2: 'aso-real-screens/cleaner-bestshot-light.png'
+        },
+        tablet: {
+          bg: '#F2F1EC',
+          ink: '#0C120E',
+          title: 'Two-pane tablet workspace for burst comparison & 4K HEVC compression',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/cleaner-tablet-light.png'
+        },
+        slides: [
+          {
+            h: 'Free 14.8 GB in a single tap.',
+            s: 'Live 4-segment breakdown across Photos, Videos, and Apps.',
+            img: 'aso-real-screens/cleaner-dashboard-light.png',
+            cropPos: 'top center'
+          },
+          {
+            h: 'Best Shot keeps the sharpest frame.',
+            s: 'Scores focus and exposure across burst sets automatically.',
+            img: 'aso-real-screens/cleaner-bestshot-light.png',
+            cropPos: 'top center'
+          },
+          {
+            h: 'Swipe left to trash. Right to keep.',
+            s: 'Triage camera rolls by month with instant undo.',
+            img: 'aso-real-screens/cleaner-swipe-light.png',
+            cropPos: 'top center'
+          },
+          {
+            h: 'Shrink 4K video by 77% on-device.',
+            s: 'Hardware HEVC encoding saves gigabytes without deleting clips.',
+            img: 'aso-real-screens/cleaner-videoshrink-light.png',
+            cropPos: 'top center'
+          },
+          {
+            h: '80% charge guard & contact merge.',
+            s: 'Stop lithium heat wear and unify duplicate address cards.',
+            img: 'aso-real-screens/cleaner-battery-light.png',
+            cropPos: 'top center'
+          }
+        ]
+      },
+      {
+        num: 2,
+        roman: 'II',
+        id: 'quiet-instrument',
+        title: 'Direction II — The Quiet Instrument (Swiss Archival Restraint)',
+        archetype: 'quiet-instrument · Archival paper (#F7F6F2) · Concentric titanium frame (R24 → R19)',
+        desc: 'Radical understatement where every competing cleaner app shouts with neon sirens. Calm medium-weight typography, a 1px tabular telemetry header, generous negative space, and the real light-theme Android screens in precision-milled concentric hardware frames.',
+        fg: {
+          bg: '#F7F6F2',
+          ink: '#111613',
+          stageBg: '#ECEAE3',
+          headline: 'Quiet, exact storage care for Android.',
+          sub: 'No adware, no fake RAM boosters, and no background telemetry. Just clean storage.',
+          m1: ['198.4 GB', 'Scanned in 1.2s'],
+          m2: ['312 Sets', 'Best Shot AI'],
+          m3: ['0 Bytes', 'Sent off-device'],
+          img1: 'aso-real-screens/cleaner-dashboard-light.png',
+          img2: 'aso-real-screens/cleaner-swipe-light.png'
+        },
+        tablet: {
+          bg: '#F7F6F2',
+          ink: '#111613',
+          title: 'Archival precision across phone and tablet storage',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/cleaner-tablet-light.png'
+        },
+        slides: [
+          {
+            specL: 'STORAGE TELEMETRY',
+            specR: '+14.8 GB',
+            h: 'Every gigabyte accounted for.',
+            s: 'Clear breakdown of photos, 4K clips, screenshots, and system space.',
+            img: 'aso-real-screens/cleaner-dashboard-light.png'
+          },
+          {
+            specL: 'BURST DEDUPLICATION',
+            specR: '312 SETS',
+            h: 'Preserves your sharpest shot.',
+            s: 'Automatically selects duplicate and motion-blurred frames for removal.',
+            img: 'aso-real-screens/cleaner-bestshot-light.png'
+          },
+          {
+            specL: 'BINARY PHOTO TRIAGE',
+            specR: '1,420 ITEMS',
+            h: 'Review a month of photos in a minute.',
+            s: '56dp thumb controls and non-destructive trash tray.',
+            img: 'aso-real-screens/cleaner-swipe-light.png'
+          },
+          {
+            specL: 'HEVC MEDIA ENGINE',
+            specR: '-77% SIZE',
+            h: 'Keep every 4K memory at a quarter the size.',
+            s: '842 MB clip compressed to 194 MB with full 60fps clarity.',
+            img: 'aso-real-screens/cleaner-videoshrink-light.png'
+          },
+          {
+            specL: 'BATTERY & CONTACTS',
+            specR: '80% LIMIT',
+            h: 'Protect battery health and clean contacts.',
+            s: 'Real-time USB-PD wattage, thermal guard, and 1-tap contact merge.',
+            img: 'aso-real-screens/cleaner-battery-light.png'
+          }
+        ]
+      },
+      {
+        num: 3,
+        roman: 'III',
+        id: 'dark-room',
+        title: 'Direction III — The Dark Room (Exhibition-Lit Native Dark UI)',
+        archetype: 'dark-room · Deep carbon ground (#070B09) · Lit dark-mode Android screens',
+        desc: 'One continuous carbon ground from top to bottom. The real dark-theme Android screens (#0B1210 surface, emerald QuickCleanRing, and high-contrast photography) appear as lit exhibits inside a 1px translucent rim.',
+        fg: {
+          bg: '#070B09',
+          ink: '#F2F5F3',
+          stageBg: '#0C1410',
+          headline: 'Built for OLED dark mode.',
+          sub: 'True-black surfaces paired with on-device duplicate analysis and 80% battery charge protection.',
+          m1: ['+14.8 GB', 'Reclaimable space'],
+          m2: ['-77% Size', '4K HEVC shrink'],
+          m3: ['33.8°C', 'Thermal guard'],
+          img1: 'aso-real-screens/cleaner-dashboard-dark.png',
+          img2: 'aso-real-screens/cleaner-swipe-dark.png'
+        },
+        tablet: {
+          bg: '#070B09',
+          ink: '#F2F5F3',
+          title: 'Native dark-theme master-detail inspector on Android tablets',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/cleaner-tablet-dark.png'
+        },
+        slides: [
+          {
+            h: 'Instant storage clarity in true dark mode.',
+            s: '198.4 GB analyzed locally with zero background drain.',
+            img: 'aso-real-screens/cleaner-dashboard-dark.png'
+          },
+          {
+            h: 'Spot duplicate bursts at a glance.',
+            s: 'Emerald Best Shot badge locks your sharpest photo safe.',
+            img: 'aso-real-screens/cleaner-bestshot-dark.png'
+          },
+          {
+            h: '3D stacked swipe deck.',
+            s: 'Fast thumb triage across camera rolls, videos, and screenshots.',
+            img: 'aso-real-screens/cleaner-swipe-dark.png'
+          },
+          {
+            h: 'Lossless 4K to 720p/1080p video shrink.',
+            s: 'Reclaim 5.1 GB across 18 large clips without deleting a single video.',
+            img: 'aso-real-screens/cleaner-videoshrink-dark.png'
+          },
+          {
+            h: '80% charge limit & address book care.',
+            s: 'Prevent overnight battery degradation and merge 19 duplicate contacts.',
+            img: 'aso-real-screens/cleaner-battery-dark.png'
+          }
+        ]
+      },
+      {
+        num: 4,
+        roman: 'IV',
+        id: 'colour-chapters',
+        title: 'Direction IV — Colour Chapters (Floor-to-Ceiling Palette Fields)',
+        archetype: 'colour-chapters · 5 distinct brand palette chapters · Locked left typographic axis',
+        desc: 'Reads like five architectural posters hung in a row. Each slide is a floor-to-ceiling flat colour chapter drawn directly from SWEEPR Cleaner’s semantic tokens (Deep Pine #08291E, Warm Stone #EFECE6, Emerald #047857, Slate Ink #0F172A, and Mint Paper #E8F0EC).',
+        fg: {
+          bg: '#08291E',
+          ink: '#F4F7F5',
+          stageBg: '#0D3B2B',
+          headline: 'Clean storage. Keep every memory.',
+          sub: 'Five specialized cleanup engines inside one privacy-first Android utility.',
+          m1: ['+6.4 GB', 'Duplicates & blur'],
+          m2: ['+5.1 GB', 'Video shrink'],
+          m3: ['+2.1 GB', 'Old screenshots'],
+          img1: 'aso-real-screens/cleaner-dashboard-light.png',
+          img2: 'aso-real-screens/cleaner-bestshot-dark.png'
+        },
+        tablet: {
+          bg: '#08291E',
+          ink: '#F4F7F5',
+          title: 'Full-screen tablet dashboard and side-by-side burst comparison',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/cleaner-tablet-light.png'
+        },
+        slides: [
+          {
+            bg: '#08291E',
+            ink: '#FFFFFF',
+            h: 'One tap frees 14.8 GB.',
+            s: 'Smart Ring + 4-segment storage bar.',
+            img: 'aso-real-screens/cleaner-dashboard-light.png'
+          },
+          {
+            bg: '#EFECE6',
+            ink: '#0F172A',
+            h: 'Keep only the sharpest shot.',
+            s: '312 duplicate photos pre-selected safely.',
+            img: 'aso-real-screens/cleaner-bestshot-dark.png'
+          },
+          {
+            bg: '#047857',
+            ink: '#FFFFFF',
+            h: 'Swipe through 1,420 photos.',
+            s: 'Left to trash, right to keep, instant undo.',
+            img: 'aso-real-screens/cleaner-swipe-dark.png'
+          },
+          {
+            bg: '#0F172A',
+            ink: '#F8FAFC',
+            h: 'Shrink 4K video by 77%.',
+            s: '842 MB down to 194 MB with hardware HEVC.',
+            img: 'aso-real-screens/cleaner-videoshrink-light.png'
+          },
+          {
+            bg: '#E6EFEA',
+            ink: '#092218',
+            h: '80% battery guard & contacts.',
+            s: 'Unplug alerts at 80% plus 1-tap contact merge.',
+            img: 'aso-real-screens/cleaner-battery-dark.png'
+          }
+        ]
+      },
+      {
+        num: 5,
+        roman: 'V',
+        id: 'loud-flat-poster',
+        title: 'Direction V — Loud & Flat Poster (Stacked Heavy Type + Tilted Real Screens)',
+        archetype: 'loud-flat-poster · Ultra-heavy stacked headlines · Tilted real screen cut-outs (-3° / +3°)',
+        desc: 'Direct street-poster energy: blunt spoken statements stacked at 0.92 line-height flush left, high-contrast flat grounds, and real app screenshots tilted 3 degrees overlapping from the bottom edge.',
+        fg: {
+          bg: '#10B981',
+          ink: '#062218',
+          stageBg: '#059669',
+          headline: 'PHONE FULL? FREE 14.8 GB NOW.',
+          sub: 'Real on-device photo deduplication, 4K video compression, and swipe cleanup.',
+          m1: ['14.8 GB', 'Freed in 1 tap'],
+          m2: ['77% Smaller', '4K video shrink'],
+          m3: ['Zero Cloud', '100% on-device'],
+          img1: 'aso-real-screens/cleaner-dashboard-dark.png',
+          img2: 'aso-real-screens/cleaner-swipe-light.png'
+        },
+        tablet: {
+          bg: '#0C1410',
+          ink: '#F4F7F5',
+          title: 'STOP DELETING MEMORIES. SHRINK & DEDUPLICATE ON TABLET.',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/cleaner-tablet-dark.png'
+        },
+        slides: [
+          {
+            bg: '#10B981',
+            ink: '#052016',
+            tilt: '-2.8deg',
+            h: 'FREE 14.8 GB IN ONE TAP.',
+            s: 'No cloud uploads. Nothing deleted without confirmation.',
+            img: 'aso-real-screens/cleaner-dashboard-dark.png'
+          },
+          {
+            bg: '#0C1410',
+            ink: '#F4F7F5',
+            tilt: '2.6deg',
+            h: 'KILL 312 DUPLICATES.',
+            s: 'Best Shot AI locks the sharpest photo in every burst.',
+            img: 'aso-real-screens/cleaner-bestshot-light.png'
+          },
+          {
+            bg: '#F4F3EE',
+            ink: '#0C1410',
+            tilt: '-2.5deg',
+            h: 'SWIPE LEFT TO TRASH.',
+            s: 'Triage 1,420 camera roll items in minutes.',
+            img: 'aso-real-screens/cleaner-swipe-dark.png'
+          },
+          {
+            bg: '#064E3B',
+            ink: '#ECFDF5',
+            tilt: '2.8deg',
+            h: 'SHRINK 4K VIDEO BY 77%.',
+            s: '842 MB clip compressed to 194 MB on-device.',
+            img: 'aso-real-screens/cleaner-videoshrink-light.png'
+          },
+          {
+            bg: '#EAE7DF',
+            ink: '#0F172A',
+            tilt: '-2.4deg',
+            h: 'CAP CHARGE AT 80%.',
+            s: 'Protect lithium health & merge 19 duplicate contacts.',
+            img: 'aso-real-screens/cleaner-battery-dark.png'
+          }
+        ]
+      }
+    ]
+  },
+
+  vpn: {
+    id: 'vpn',
+    name: 'SWEEPR VPN: Fast WireGuard & Wi-Fi Shield',
+    pkg: 'com.sweepr.vpn',
+    icon: 'aso-real-screens/vpn-mobile-connected-dark.png',
+    summary: 'All 5 directions below use real high-DPI screenshots captured directly from the actual SWEEPR VPN app (app-ui.html & SweeprVpnScreen.kt: Connected London 8 ms Emerald Panel, 8 Global WireGuard Countries with SVG Flags, Home Wi-Fi & Smart-TV Tracker Shield, Live Android Network Diagnostics, and 3-Column Tablet UI).',
+    directions: [
+      {
+        num: 1,
+        roman: 'I',
+        id: 'product-performs',
+        title: 'Direction I — The Product Performs (Oversized Real VPN Interface Crops)',
+        archetype: 'product-performs · No device bezel · Full-width readable interface crops on cool stone (#EEF2F5)',
+        desc: 'Puts the real working SWEEPR VPN interface at full readable scale with no tiny phone frame. Users immediately read "Connected to stay private · London, UK · 8 ms", the 8 country ping rows, the Smart-TV Wi-Fi shield, and the Android network diagnostics.',
+        fg: {
+          bg: '#EEF2F5',
+          ink: '#0B1220',
+          stageBg: '#DCE4EC',
+          headline: 'Private WireGuard VPN. 8 ms London ping.',
+          sub: 'One-tap encrypted tunnel plus automatic Smart-TV & home Wi-Fi tracker blocking.',
+          m1: ['8 ms', 'UK-LON-01 ping'],
+          m2: ['1.1.1.2', 'Malware DNS shield'],
+          m3: ['0 Logs', 'RAM-only nodes'],
+          img1: 'aso-real-screens/vpn-mobile-connected-light.png',
+          img2: 'aso-real-screens/vpn-mobile-radar-light.png'
+        },
+        tablet: {
+          bg: '#EEF2F5',
+          ink: '#0B1220',
+          title: 'Three-column desktop & tablet command center with live server latency',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/vpn-tablet-light.png'
+        },
+        slides: [
+          {
+            h: 'Connected in one tap. 8 ms UK latency.',
+            s: 'High-speed WireGuard tunnel with live Wi-Fi safety check.',
+            img: 'aso-real-screens/vpn-mobile-connected-light.png',
+            cropPos: 'top center'
+          },
+          {
+            h: 'Block Smart-TV & Wi-Fi trackers.',
+            s: 'Stops Samsung, LG, and Roku ACR telemetry on your home network.',
+            img: 'aso-real-screens/vpn-mobile-radar-light.png',
+            cropPos: 'top center'
+          },
+          {
+            h: '8 global 10 Gbps WireGuard hubs.',
+            s: 'Live latency across UK, Sweden, Netherlands, Germany, US, SG & JP.',
+            img: 'aso-real-screens/vpn-mobile-countries-dark.png',
+            cropPos: 'top center'
+          },
+          {
+            h: 'Native Android tunnel telemetry.',
+            s: 'Inspect live download/upload bytes, tunnel IP, and 1.1.1.2 DNS.',
+            img: 'aso-real-screens/vpn-android-tunnel.png',
+            cropPos: 'top center'
+          },
+          {
+            h: 'Live gateway & kill-switch shields.',
+            s: 'Verify captive portals, router gateway, and local LAN bypass.',
+            img: 'aso-real-screens/vpn-android-shields.png',
+            cropPos: 'top center'
+          }
+        ]
+      },
+      {
+        num: 2,
+        roman: 'II',
+        id: 'quiet-instrument',
+        title: 'Direction II — The Quiet Instrument (Technical Spec Sheet & Light UI)',
+        archetype: 'quiet-instrument · Archival off-white (#F6F7F5) · Monospace network spec header · Concentric bezel',
+        desc: 'Treats a privacy tool like a precision instrument rather than a hacker cliché. Clean off-white ground, exact network specifications in monospace at the top edge, and the real light-theme SWEEPR VPN interface inside a concentric hardware frame.',
+        fg: {
+          bg: '#F6F7F5',
+          ink: '#0F172A',
+          stageBg: '#E6EAE6',
+          headline: 'Verifiable privacy. Zero noise.',
+          sub: 'Audited WireGuard cryptography, Cloudflare 1.1.1.2 DNS filtering, and LAN device inspection.',
+          m1: ['Curve25519', 'ChaCha20Poly1305'],
+          m2: ['8 Countries', '10 Gbps bare-metal'],
+          m3: ['3 Devices', 'Instant QR link'],
+          img1: 'aso-real-screens/vpn-mobile-connected-light.png',
+          img2: 'aso-real-screens/vpn-mobile-account-light.png'
+        },
+        tablet: {
+          bg: '#F6F7F5',
+          ink: '#0F172A',
+          title: 'Clean light-mode split view for location switching and LAN inspection',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/vpn-tablet-light.png'
+        },
+        slides: [
+          {
+            specL: 'TUNNEL · UK-LON-01',
+            specR: '8 MS RTT',
+            h: 'Encrypted in under 90 milliseconds.',
+            s: 'Instant WireGuard handshake with quick-pick country cards.',
+            img: 'aso-real-screens/vpn-mobile-connected-light.png'
+          },
+          {
+            specL: 'HOME LAN AUDITOR',
+            specR: '4 DEVICES SAFE',
+            h: 'Know every device on your Wi-Fi.',
+            s: 'Audits Smart TVs, routers, and speakers for unencrypted tracking.',
+            img: 'aso-real-screens/vpn-mobile-radar-light.png'
+          },
+          {
+            specL: 'GLOBAL ROUTING TABLE',
+            specR: '8 LOCATIONS',
+            h: 'Switch countries without dropping packets.',
+            s: 'Real-time millisecond ping badges before you connect.',
+            img: 'aso-real-screens/vpn-mobile-countries-light.png'
+          },
+          {
+            specL: 'ANDROID NETWORK STACK',
+            specR: '1.1.1.2 DNS',
+            h: 'Full transparency down to the gateway IP.',
+            s: 'Shows active transport, local IP, gateway, and HTTPS validation.',
+            img: 'aso-real-screens/vpn-android-shields.png'
+          },
+          {
+            specL: 'MULTI-DEVICE SYNC',
+            specR: '3 SLOTS',
+            h: 'One key protects phone, laptop, and tablet.',
+            s: 'Link Android, iOS, Windows, and macOS with no password tracking.',
+            img: 'aso-real-screens/vpn-mobile-account-light.png'
+          }
+        ]
+      },
+      {
+        num: 3,
+        roman: 'III',
+        id: 'dark-room',
+        title: 'Direction III — The Dark Room (Obsidian Slate & Emerald Telemetry)',
+        archetype: 'dark-room · Deep midnight ground (#070B14) · Native dark-mode VPN screens',
+        desc: 'Built directly around SWEEPR VPN’s dark slate (#0B1120) and deep emerald (#047857) native themes. The glowing connected shield panel, dark country drawer, and Android telemetry cards sit inside a unified midnight room.',
+        fg: {
+          bg: '#070B14',
+          ink: '#F8FAFC',
+          stageBg: '#0B1220',
+          headline: 'Engineered for zero-log speed.',
+          sub: 'Native Android WireGuard tunnel with Smart-TV telemetry blocking and emergency kill switch.',
+          m1: ['1.84 GB', 'Zero-throttle stream'],
+          m2: ['8 ms', 'London bare-metal'],
+          m3: ['10.64.0.2', 'Isolated tunnel IP'],
+          img1: 'aso-real-screens/vpn-mobile-connected-dark.png',
+          img2: 'aso-real-screens/vpn-android-tunnel.png'
+        },
+        tablet: {
+          bg: '#070B14',
+          ink: '#F8FAFC',
+          title: 'Dark-theme tablet command deck with 8 global nodes and live tunnel status',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/vpn-tablet-dark.png'
+        },
+        slides: [
+          {
+            h: 'One tap to stay private.',
+            s: 'Connected to London (8 ms) with 4 home Wi-Fi devices verified.',
+            img: 'aso-real-screens/vpn-mobile-connected-dark.png'
+          },
+          {
+            h: 'Native WireGuard kernel speed.',
+            s: 'Live session timer, throughput telemetry, and 1.1.1.2 DNS shield.',
+            img: 'aso-real-screens/vpn-android-tunnel.png'
+          },
+          {
+            h: 'Choose from 8 low-latency hubs.',
+            s: 'UK (8 ms), Netherlands (12 ms), Germany (15 ms), Sweden (19 ms) & more.',
+            img: 'aso-real-screens/vpn-mobile-countries-dark.png'
+          },
+          {
+            h: 'Silence Smart-TV spyware at home.',
+            s: 'Blocks Samsung, LG, and Roku viewing trackers across your Wi-Fi.',
+            img: 'aso-real-screens/vpn-mobile-radar-dark.png'
+          },
+          {
+            h: 'Always-on kill switch & LAN bypass.',
+            s: 'Keep local printers and Chromecast working while blocking leaks.',
+            img: 'aso-real-screens/vpn-android-shields.png'
+          }
+        ]
+      },
+      {
+        num: 4,
+        roman: 'IV',
+        id: 'colour-chapters',
+        title: 'Direction IV — Colour Chapters (Emerald, Midnight & Ice Fields)',
+        archetype: 'colour-chapters · 5 contrasting flat colour chapters · Unified left typographic grid',
+        desc: 'Five bold colour chapters derived from SWEEPR VPN’s connect panel and surface tokens (#047857 Emerald, #0B1220 Midnight, #EEF2F6 Crisp Ice, #064E3B Deep Forest, and #1E293B Slate). Every headline starts on the exact same left grid coordinate.',
+        fg: {
+          bg: '#064E3B',
+          ink: '#ECFDF5',
+          stageBg: '#047857',
+          headline: 'Private tunnel out. Safe Wi-Fi in.',
+          sub: 'Combines an 8-country WireGuard VPN with a live home Wi-Fi & Smart-TV privacy shield.',
+          m1: ['8 ms Ping', 'London & EU hubs'],
+          m2: ['Smart-TV Shield', 'Blocks ACR trackers'],
+          m3: ['Kill Switch', 'Zero leak guarantee'],
+          img1: 'aso-real-screens/vpn-mobile-connected-dark.png',
+          img2: 'aso-real-screens/vpn-mobile-radar-light.png'
+        },
+        tablet: {
+          bg: '#064E3B',
+          ink: '#ECFDF5',
+          title: 'Full-screen tablet VPN & Wi-Fi protection across all your devices',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/vpn-tablet-dark.png'
+        },
+        slides: [
+          {
+            bg: '#047857',
+            ink: '#FFFFFF',
+            h: 'Connected in 1 tap.',
+            s: 'London, UK · 8 ms · 4 Wi-Fi devices safe.',
+            img: 'aso-real-screens/vpn-mobile-connected-dark.png'
+          },
+          {
+            bg: '#EEF2F6',
+            ink: '#0F172A',
+            h: 'Stop Smart-TV tracking.',
+            s: 'Scans your Wi-Fi and blocks LG, Samsung & Roku telemetry.',
+            img: 'aso-real-screens/vpn-mobile-radar-light.png'
+          },
+          {
+            bg: '#0B1220',
+            ink: '#F8FAFC',
+            h: '8 global 10 Gbps hubs.',
+            s: 'Instant switching across Europe, North America & Asia.',
+            img: 'aso-real-screens/vpn-mobile-countries-dark.png'
+          },
+          {
+            bg: '#064E3B',
+            ink: '#ECFDF5',
+            h: 'Live WireGuard telemetry.',
+            s: 'Real-time download, upload, and Cloudflare 1.1.1.2 DNS status.',
+            img: 'aso-real-screens/vpn-android-tunnel.png'
+          },
+          {
+            bg: '#1E293B',
+            ink: '#F8FAFC',
+            h: 'Network diagnostics & shields.',
+            s: 'Auto-shield on untrusted Wi-Fi plus local LAN bypass.',
+            img: 'aso-real-screens/vpn-android-shields.png'
+          }
+        ]
+      },
+      {
+        num: 5,
+        roman: 'V',
+        id: 'loud-flat-poster',
+        title: 'Direction V — Loud & Flat Poster (Bold Statements + Tilted Real VPN Screens)',
+        archetype: 'loud-flat-poster · Heavy condensed statements · Tilted real screen cut-outs (-3° / +3°)',
+        desc: 'Blunt, high-conviction privacy statements set in 900-weight stacked type flush left, paired with tilted cut-outs of the real SWEEPR VPN mobile and Android screens.',
+        fg: {
+          bg: '#059669',
+          ink: '#041E15',
+          stageBg: '#047857',
+          headline: 'YOUR TV IS WATCHING. BLOCK IT IN 1 TAP.',
+          sub: '8 ms WireGuard VPN + Smart-TV tracker shield for Android, iOS, Windows & Mac.',
+          m1: ['8 MS PING', 'London UK node'],
+          m2: ['0 LOGS', 'RAM-only servers'],
+          m3: ['1.1.1.2', 'Malware & TV shield'],
+          img1: 'aso-real-screens/vpn-mobile-connected-dark.png',
+          img2: 'aso-real-screens/vpn-mobile-radar-dark.png'
+        },
+        tablet: {
+          bg: '#0B1220',
+          ink: '#F8FAFC',
+          title: 'ENCRYPT YOUR TRAFFIC. SILENCE SMART-TV TRACKERS.',
+          spec: '1920 × 1200 · 16:10 Tablet Screenshot',
+          img: 'aso-real-screens/vpn-tablet-dark.png'
+        },
+        slides: [
+          {
+            bg: '#10B981',
+            ink: '#042016',
+            tilt: '-2.8deg',
+            h: 'ENCRYPTED IN ONE TAP.',
+            s: 'London 8 ms WireGuard tunnel with zero speed throttling.',
+            img: 'aso-real-screens/vpn-mobile-connected-dark.png'
+          },
+          {
+            bg: '#0B1220',
+            ink: '#F8FAFC',
+            tilt: '2.6deg',
+            h: 'NO TVS TRACKING YOU.',
+            s: 'Blocks Samsung, LG & Roku ACR telemetry on home Wi-Fi.',
+            img: 'aso-real-screens/vpn-mobile-radar-light.png'
+          },
+          {
+            bg: '#F1F5F9',
+            ink: '#0B1220',
+            tilt: '-2.5deg',
+            h: '8 COUNTRIES. REAL PING.',
+            s: 'UK 8 ms · NL 12 ms · DE 15 ms · SE 19 ms · US 68 ms.',
+            img: 'aso-real-screens/vpn-mobile-countries-dark.png'
+          },
+          {
+            bg: '#064E3B',
+            ink: '#ECFDF5',
+            tilt: '2.8deg',
+            h: 'REAL WIREGUARD TELEMETRY.',
+            s: 'Verify your tunnel IP, throughput, and 1.1.1.2 DNS shield.',
+            img: 'aso-real-screens/vpn-android-tunnel.png'
+          },
+          {
+            bg: '#E2E8F0',
+            ink: '#0F172A',
+            tilt: '-2.4deg',
+            h: 'KILL SWITCH + LAN BYPASS.',
+            s: 'Auto-shield on public Wi-Fi without breaking local AirPrint.',
+            img: 'aso-real-screens/vpn-android-shields.png'
+          }
+        ]
+      }
+    ]
+  }
+};
+
+let currentAppFilter = 'cleaner';
+let currentDirFilter = 'all';
+
+function renderPhoneSlide(dir, slide, idx) {
+  if (dir.id === 'product-performs') {
+    return `
+      <div class="ps-phone-card dir-product-performs" id="slide-${dir.appId}-${dir.num}-${idx}">
+        <div class="slide-copy">
+          <h4>${slide.h}</h4>
+          <p>${slide.s}</p>
+        </div>
+        <div class="slide-stage">
+          <div class="screen-crop">
+            <img src="${slide.img}" alt="" />
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (dir.id === 'quiet-instrument') {
+    return `
+      <div class="ps-phone-card dir-quiet-instrument" id="slide-${dir.appId}-${dir.num}-${idx}">
+        <div class="slide-spec-line">
+          <span>${slide.specL}</span>
+          <span>${slide.specR}</span>
+        </div>
+        <div class="slide-copy">
+          <h4>${slide.h}</h4>
+          <p>${slide.s}</p>
+        </div>
+        <div class="slide-stage">
+          <div class="hw-frame">
+            <img src="${slide.img}" alt="" />
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (dir.id === 'dark-room') {
+    return `
+      <div class="ps-phone-card dir-dark-room ${dir.appId === 'vpn' ? 'vpn-ground' : ''}" id="slide-${dir.appId}-${dir.num}-${idx}">
+        <div class="slide-copy">
+          <h4>${slide.h}</h4>
+          <p>${slide.s}</p>
+        </div>
+        <div class="slide-stage">
+          <div class="lit-frame">
+            <img src="${slide.img}" alt="" />
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  if (dir.id === 'colour-chapters') {
+    return `
+      <div class="ps-phone-card dir-colour-chapters" id="slide-${dir.appId}-${dir.num}-${idx}" style="background:${slide.bg};color:${slide.ink};">
+        <div class="slide-copy">
+          <h4>${slide.h}</h4>
+          <p>${slide.s}</p>
+        </div>
+        <div class="slide-stage">
+          <div class="chapter-frame">
+            <img src="${slide.img}" alt="" />
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // Direction 5: loud-flat-poster
+  return `
+    <div class="ps-phone-card dir-loud-poster" id="slide-${dir.appId}-${dir.num}-${idx}" style="background:${slide.bg};color:${slide.ink};">
+      <div class="slide-copy">
+        <h4>${slide.h}</h4>
+        <p>${slide.s}</p>
+      </div>
+      <div class="slide-stage">
+        <div class="poster-cutout" style="transform:rotate(${slide.tilt});">
+          <img src="${slide.img}" alt="" />
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderDirectionBlock(app, dir) {
+  dir.appId = app.id;
+  const fg = dir.fg;
+  const tab = dir.tablet;
+
+  return `
+    <section class="direction-block" data-dir="${dir.num}">
+      <div class="direction-header">
+        <div class="direction-title-col">
+          <h3>${dir.title}</h3>
+          <p><strong>${dir.archetype}</strong> — ${dir.desc}</p>
+        </div>
+        <div class="direction-actions">
+          <button type="button" class="btn-export" onclick="exportDirectionPack('${app.id}', ${dir.num})">
+            Download Direction ${dir.roman} PNG Pack (7 Assets)
+          </button>
+        </div>
+      </div>
+
+      <div class="top-banners-grid">
+        <div>
+          <div class="asset-box-head">
+            <span>Feature Graphic · 1024 × 500 px (2.048:1)</span>
+            <button type="button" class="btn-export-sub" onclick="exportSingleAsset('${app.id}', ${dir.num}, 'fg', 0)">Download 1024×500 PNG</button>
+          </div>
+          <div class="ps-feature-card" id="fg-${app.id}-${dir.num}" style="background:${fg.bg};color:${fg.ink};">
+            <div class="fg-copy">
+              <div>
+                <div class="fg-brand-row">
+                  <img src="${app.icon}" alt="" />
+                  <span>${app.name.split(':')[0]}</span>
+                </div>
+                <div class="fg-headline">${fg.headline}</div>
+                <div class="fg-sub">${fg.sub}</div>
+              </div>
+              <div class="fg-metrics">
+                <div><strong>${fg.m1[0]}</strong><span>${fg.m1[1]}</span></div>
+                <div><strong>${fg.m2[0]}</strong><span>${fg.m2[1]}</span></div>
+                <div><strong>${fg.m3[0]}</strong><span>${fg.m3[1]}</span></div>
+              </div>
+            </div>
+            <div class="fg-stage" style="background:${fg.stageBg};">
+              <div class="fg-phone-primary"><img src="${fg.img1}" alt="" /></div>
+              <div class="fg-phone-secondary"><img src="${fg.img2}" alt="" /></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="asset-box-head">
+            <span>${tab.spec}</span>
+            <button type="button" class="btn-export-sub" onclick="exportSingleAsset('${app.id}', ${dir.num}, 'tab', 0)">Download 1920×1200 PNG</button>
+          </div>
+          <div class="ps-tablet-card" id="tab-${app.id}-${dir.num}" style="background:${tab.bg};color:${tab.ink};">
+            <div class="tab-top">
+              <h4>${tab.title}</h4>
+              <span>${app.pkg}</span>
+            </div>
+            <div class="tab-stage">
+              <div class="tab-bezel"><img src="${tab.img}" alt="" /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="asset-box-head" style="margin-bottom:10px;">
+        <span>5 Phone Screenshots · 1080 × 1920 px (9:16 Portrait) — Built with Real App Screenshots</span>
+        <span>Click any slide’s button below to export at 1080 × 1920 px</span>
+      </div>
+
+      <div class="phones-strip">
+        ${dir.slides.map((sl, idx) => `
+          <div>
+            ${renderPhoneSlide(dir, sl, idx)}
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+              <span style="font-size:11px;font-weight:600;color:var(--studio-ink-2);">Slide ${idx + 1} · 1080×1920</span>
+              <button type="button" class="btn-export-sub" onclick="exportSingleAsset('${app.id}', ${dir.num}, 'slide', ${idx})">PNG</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </section>
+  `;
+}
+
+function renderStudio() {
+  const mount = document.getElementById('studioMount');
+  const appsToRender = currentAppFilter === 'both'
+    ? [APPS.cleaner, APPS.vpn]
+    : [APPS[currentAppFilter]];
+
+  mount.innerHTML = appsToRender.map(app => {
+    const dirs = currentDirFilter === 'all'
+      ? app.directions
+      : app.directions.filter(d => d.num === Number(currentDirFilter));
+
+    return `
+      <div class="app-overview-strip">
+        <div class="app-overview-icon"><img src="${app.icon}" alt="" /></div>
+        <div class="app-overview-meta">
+          <h2>${app.name} <span style="font-weight:500;font-size:14px;color:var(--studio-ink-2);">(${app.pkg})</span></h2>
+          <p>${app.summary}</p>
+        </div>
+        <div>
+          <button type="button" class="btn-export" onclick="switchApp('${app.id === 'cleaner' ? 'vpn' : 'cleaner'}')">
+            Switch to ${app.id === 'cleaner' ? 'SWEEPR VPN (5 Mockups)' : 'SWEEPR Cleaner (5 Mockups)'} →
+          </button>
+        </div>
+      </div>
+      ${dirs.map(d => renderDirectionBlock(app, d)).join('')}
+    `;
+  }).join('<hr style="border:none;border-top:2px solid var(--studio-line-strong);margin:48px 0;" />');
+}
+
+function switchApp(appKey) {
+  currentAppFilter = appKey;
+  document.getElementById('btnAppCleaner').classList.toggle('active', appKey === 'cleaner');
+  document.getElementById('btnAppVpn').classList.toggle('active', appKey === 'vpn');
+  document.getElementById('btnAppBoth').classList.toggle('active', appKey === 'both');
+  renderStudio();
+}
+
+function filterDirection(dirVal, btnEl) {
+  currentDirFilter = dirVal;
+  document.querySelectorAll('.dir-jump-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderStudio();
+}
+
+// High-DPI Canvas Exporter using real loaded screenshot images
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function drawCoverImage(ctx, img, x, y, w, h) {
+  const imgRatio = img.width / img.height;
+  const boxRatio = w / h;
+  let sx = 0, sy = 0, sw = img.width, sh = img.height;
+  if (imgRatio > boxRatio) {
+    sw = img.height * boxRatio;
+    sx = (img.width - sw) / 2;
+  } else {
+    sh = img.width / boxRatio;
+    sy = 0; // top-aligned crop
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+}
+
+async function exportSingleAsset(appId, dirNum, kind, slideIdx) {
+  const app = APPS[appId];
+  const dir = app.directions.find(d => d.num === dirNum);
+  if (!dir) return;
+
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+
+  if (kind === 'slide') {
+    canvas.width = 1080;
+    canvas.height = 1920;
+    const sl = dir.slides[slideIdx];
+    const bg = sl.bg || (dir.id === 'dark-room' ? (appId === 'vpn' ? '#070B14' : '#070B09') : dir.id === 'quiet-instrument' ? '#F7F6F2' : '#F2F1EC');
+    const ink = sl.ink || (dir.id === 'dark-room' ? '#F8FAFC' : '#0C120E');
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    ctx.fillStyle = ink;
+    ctx.font = '800 68px "DM Sans", Inter, sans-serif';
+    ctx.fillText(sl.h, 64, 130, 952);
+
+    ctx.globalAlpha = 0.78;
+    ctx.font = '500 36px Inter, sans-serif';
+    ctx.fillText(sl.s, 64, 195, 952);
+    ctx.globalAlpha = 1;
+
+    const img = await loadImage(sl.img);
+    ctx.save();
+    if (dir.id === 'loud-flat-poster' && sl.tilt) {
+      ctx.translate(540, 1920);
+      ctx.rotate((parseFloat(sl.tilt) * Math.PI) / 180);
+      ctx.translate(-540, -1920);
+    }
+    const sx = dir.id === 'product-performs' ? 36 : 64;
+    const sy = 250;
+    const sw = 1080 - sx * 2;
+    const sh = 1920 - sy;
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, sw, sh + 40, 48);
+    ctx.clip();
+    drawCoverImage(ctx, img, sx, sy, sw, sh);
+    ctx.restore();
+
+    triggerDownload(canvas, `${appId}-dir${dirNum}-slide${slideIdx + 1}-1080x1920.png`);
+  } else if (kind === 'fg') {
+    canvas.width = 1024;
+    canvas.height = 500;
+    const fg = dir.fg;
+    ctx.fillStyle = fg.bg;
+    ctx.fillRect(0, 0, 1024, 500);
+
+    ctx.fillStyle = fg.stageBg;
+    ctx.fillRect(540, 0, 484, 500);
+
+    ctx.fillStyle = fg.ink;
+    ctx.font = '800 42px "DM Sans", Inter, sans-serif';
+    ctx.fillText(fg.headline, 44, 180, 460);
+    ctx.globalAlpha = 0.82;
+    ctx.font = '500 18px Inter, sans-serif';
+    ctx.fillText(fg.sub, 44, 230, 460);
+    ctx.globalAlpha = 1;
+
+    const img1 = await loadImage(fg.img1);
+    const img2 = await loadImage(fg.img2);
+    drawCoverImage(ctx, img2, 740, 70, 240, 430);
+    drawCoverImage(ctx, img1, 565, 34, 250, 466);
+
+    triggerDownload(canvas, `${appId}-dir${dirNum}-feature-1024x500.png`);
+  } else if (kind === 'tab') {
+    canvas.width = 1920;
+    canvas.height = 1200;
+    const tab = dir.tablet;
+    ctx.fillStyle = tab.bg;
+    ctx.fillRect(0, 0, 1920, 1200);
+    ctx.fillStyle = tab.ink;
+    ctx.font = '800 44px "DM Sans", Inter, sans-serif';
+    ctx.fillText(tab.title, 72, 82, 1776);
+
+    const img = await loadImage(tab.img);
+    drawCoverImage(ctx, img, 72, 124, 1776, 1076);
+    triggerDownload(canvas, `${appId}-dir${dirNum}-tablet-1920x1200.png`);
+  }
+}
+
+async function exportDirectionPack(appId, dirNum) {
+  await exportSingleAsset(appId, dirNum, 'fg', 0);
+  await exportSingleAsset(appId, dirNum, 'tab', 0);
+  for (let i = 0; i < 5; i++) {
+    await new Promise(r => setTimeout(r, 180));
+    await exportSingleAsset(appId, dirNum, 'slide', i);
+  }
+}
+
+function triggerDownload(canvas, filename) {
+  canvas.toBlob(blob => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }, 'image/png');
+}
+
+renderStudio();
+</script>
+</body>
+</html>
